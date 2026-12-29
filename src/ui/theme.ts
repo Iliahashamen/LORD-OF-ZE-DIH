@@ -6,6 +6,7 @@ const FILES = {
   '--img-btn-down': 'btn-down.webp',
   '--img-portrait': 'portrait-ring.webp',
   '--img-minimap': 'minimap-ring.webp',
+  '--img-parchment': 'parchment.webp',
 } as const;
 
 export function applyUiTheme(): void {

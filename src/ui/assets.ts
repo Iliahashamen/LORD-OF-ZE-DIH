@@ -22,6 +22,7 @@ export const UI = {
   minimapRing: uiAsset('minimap-ring.webp'),
   star: uiAsset('star.webp'),
   starEmpty: uiAsset('star-empty.webp'),
+  parchment: uiAsset('parchment.webp'),
   cross: uiAsset('cross.webp'),
   apple: uiAsset('item-apple.webp'),
   sword: uiAsset('sword.webp'),

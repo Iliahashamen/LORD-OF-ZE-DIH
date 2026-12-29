@@ -13,11 +13,11 @@ export type SceneName = keyof typeof SCENES;
 
 export function backdrop(folder: SceneName): string {
   const files = SCENES[folder];
-  return `<div class="scene-bg" aria-hidden="true">${files
-    .map((file, i) => `<img src="${screenAsset(folder, file)}" alt="" style="--i:${i}" />`)
-    .join('')}</div>`;
+  return `<div class="scene-bg scene-${folder}" aria-hidden="true">${files
+    .map((file) => `<img src="${screenAsset(folder, file)}" alt="" />`)
+    .join('')}<div class="scene-veil"></div></div>`;
 }
 
 export function menuSky(): string {
-  return `<div class="parallax" aria-hidden="true"><img src="./assets/craftpix/menu/sky.webp" alt="" /></div>`;
+  return backdrop('setup');
 }

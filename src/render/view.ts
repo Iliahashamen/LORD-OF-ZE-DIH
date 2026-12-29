@@ -202,6 +202,16 @@ export class View {
     this.dist = THREE.MathUtils.clamp(this.dist + delta, 18, 78);
   }
 
+  screenPoint(x: number, z: number): { x: number; y: number } {
+    const rect = this.canvas.getBoundingClientRect();
+    const y = this.map ? heightAt(this.map, x, z) : 0;
+    const v = new THREE.Vector3(x, y, z).project(this.camera);
+    return {
+      x: rect.left + (v.x * 0.5 + 0.5) * rect.width,
+      y: rect.top + (-v.y * 0.5 + 0.5) * rect.height,
+    };
+  }
+
   groundPoint(clientX: number, clientY: number): { x: number; z: number } | null {
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);

@@ -39,6 +39,7 @@ export interface Building {
   level: number;
   burn: number;
   state: BuildingState;
+  lastHitTeam: TeamId | -1;
 }
 
 export interface Unit {

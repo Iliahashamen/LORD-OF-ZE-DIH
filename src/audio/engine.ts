@@ -55,6 +55,7 @@ export class AudioEngine {
   private fightHeat = 0;
   private lastFightMs = 0;
   private inMatch = false;
+  private lastPlayed = new Map<SoundId, number>();
 
   constructor(settings: Settings) {
     this.manager = createAudioManager({
@@ -96,6 +97,11 @@ export class AudioEngine {
   }
 
   private playSound(id: SoundId, x?: number, listenerX?: number, z?: number): void {
+    const now = performance.now();
+    const last = this.lastPlayed.get(id) ?? Number.NEGATIVE_INFINITY;
+    if (now - last < 40) return;
+    this.lastPlayed.set(id, now);
+
     if (id === "ui_click" || id === "ui_hover" || id === "panel_open" || id === "panel_close") {
       this.manager.play(id);
       if (this.manager.getMusic() === "victory" || this.manager.getMusic() === "defeat") {

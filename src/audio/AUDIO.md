@@ -19,7 +19,7 @@
 | `play('alert')` | `under_attack` |
 | `play('victory'/'defeat')` | stingers + music |
 
-`onGameCue` is also subscribed, using the cue names in `src/game/events.ts` (`building_complete`, `unit_trained`, `gem`, `levelup`, `under_attack`, …).
+`onGameCue` is also subscribed, using the cue names in `src/game/events.ts` (`building_complete`, `unit_trained`, `gem`, `levelup`, `under_attack`, …). If `main.ts` both plays a sound and emits the matching cue, the engine drops the duplicate within 40 ms.
 
 Music: menu loop after unlock, battle bed once a match sound plays, intense bed when fights stack, victory/defeat stingers at match end.
 

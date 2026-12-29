@@ -132,11 +132,11 @@ button.tiny { min-height: 36px; padding: 4px 8px; font-size: 13px; }
 .res img, .cmd img, .item-row img { width: 22px; height: 22px; image-rendering: pixelated; object-fit: contain; }
 .res.gems b { color: #d7b6f0; }
 
-.bottom { position: absolute; left: 12px; right: 12px; bottom: 12px; display: grid; grid-template-columns: 188px minmax(280px, 1fr) 268px; gap: 12px; align-items: end; }
+.bottom { position: absolute; left: 12px; right: 12px; bottom: 12px; display: grid; grid-template-columns: 188px minmax(240px, 1fr) 348px; gap: 12px; align-items: end; }
 .minimap-wrap { position: relative; width: 188px; height: 188px; }
 .minimap-wrap::before { content: ''; position: absolute; inset: 0; background: var(--img-minimap) center / contain no-repeat; pointer-events: none; }
 .minimap { position: absolute; left: 18px; top: 18px; width: 152px; height: 152px; border-radius: 50%; display: block; background: #24301c; }
-.portrait { min-height: 148px; padding: 2px 8px 8px; }
+.portrait { min-height: 118px; padding: 2px 8px 8px; }
 .hero-panel { display: flex; gap: 12px; align-items: center; }
 .round-portrait { position: relative; width: 84px; height: 84px; flex: none; }
 .round-portrait::before { content: ''; position: absolute; inset: -6px; background: var(--img-portrait) center / contain no-repeat; pointer-events: none; }
@@ -148,16 +148,17 @@ button.tiny { min-height: 36px; padding: 4px 8px; font-size: 13px; }
 .ability-ring button { position: relative; width: 72px; height: 72px; min-height: 72px; border-radius: 50%; padding: 6px; font-size: 11px; border-image: none; border: 2px solid var(--gold); background: var(--wood); }
 .cd { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(20,12,8,0.72) calc(var(--cd) * 1%), transparent 0); pointer-events: none; }
 
-.commands { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 2px; min-height: 148px; }
-.cmd { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 68px; padding: 4px; font-size: 11px; overflow: hidden; }
-.cmd span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.commands { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 2px; min-height: 118px; }
+.cmd { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 74px; padding: 4px; font-size: 10px; overflow: hidden; }
+.cmd span { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.15; text-align: center; }
 .cmd img { width: 36px; height: 36px; }
 .cmd .hk { position: absolute; top: 6px; right: 8px; font-size: 10px; color: var(--gold-lt); }
 .cmd { position: relative; }
 .hero-ring { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .hero-ring button { min-height: 36px; font-size: 12px; padding: 3px 6px; }
 
-.build-ring { position: absolute; left: 50%; bottom: 168px; transform: translateX(-50%); width: 280px; height: 280px; pointer-events: none; }
+.build-ring { position: absolute; left: 50%; bottom: 156px; transform: translateX(-50%); width: 280px; height: 280px; pointer-events: none; z-index: 4; }
+.build-ring::before { content: ''; position: absolute; inset: 78px; border: 2px solid var(--gold); border-radius: 50%; opacity: 0.7; }
 .build-ring > div { position: absolute; pointer-events: auto; }
 .build-ring .cmd { width: 72px; height: 72px; min-height: 72px; border-radius: 50%; }
 .build-ring .cmd span { display: none; }

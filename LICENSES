@@ -1,0 +1,24 @@
+LORD OF ZE DIH uses the following third-party material.
+
+CraftPix free game assets
+License: https://craftpix.net/file-licenses/
+Used files live under public/assets/craftpix/.
+- Houses and warehouses, Level 1-4
+- Top-down summer tileset props, banners, bridges, ground tiles
+- Watchtowers and magic towers, Level 1-4
+- Card frames, character illustrations, and item icons
+- Mountain parallax backgrounds
+- Layered battleground backgrounds, Bright and Pale
+- Pixel GUI kit: icons, stars, and reference styling for panels and buttons
+
+Fonts, SIL Open Font License 1.1, self-hosted subsets in public/fonts/
+- UnifrakturMaguntia, j. 'mach' wust and Peter Wiegel. Latin display for the logo, titles, and headers. This face has no Cyrillic.
+- Ruslan Display, Oleg Snarsky, Denis Masharov, and Vladimir Rabdu. Cyrillic display paired with UnifrakturMaguntia so Russian titles use a medieval ustav face. The shipped file is a subset and is renamed Lozd Display.
+- Old Standard TT, The Old Standard Project Authors. Old-style serif for body text, tooltips, and HUD numbers, with Latin and Cyrillic.
+License texts: public/fonts/licenses/
+
+Three.js
+MIT License
+https://github.com/mrdoob/three.js
+
+All sound is generated in the browser with the Web Audio API. No audio files are bundled.

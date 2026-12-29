@@ -35,9 +35,25 @@ export type SoundId =
   | "ability_cast"
   | "under_attack"
   | "victory"
-  | "defeat";
+  | "defeat"
+  | "sword_clash_4"
+  | "sword_clash_5"
+  | "fire_arrow_shot"
+  | "fire_arrow_hit"
+  | "heavy_step"
+  | "body_fling"
+  | "vo_resource_attack"
+  | "vo_base_under_attack"
+  | "vo_building_complete"
+  | "vo_unit_ready"
+  | "vo_hero_level"
+  | "vo_power_ready"
+  | "vo_victory"
+  | "vo_defeat";
 
 export type LoadGroup = "ui" | "game";
+
+export type VoiceLang = "en" | "ru";
 
 export interface AudioSettings {
   master: number;
@@ -77,6 +93,8 @@ export interface AudioManagerOptions {
   musicCrossfade?: number;
   /** Per-sound cooldown overrides in milliseconds. */
   cooldowns?: Partial<Record<SoundId, number>>;
+  /** Announcer language. Default "en". */
+  language?: VoiceLang;
 }
 
 export interface SoundDef {

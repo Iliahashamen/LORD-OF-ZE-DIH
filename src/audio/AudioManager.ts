@@ -26,6 +26,7 @@ import {
   type MusicState,
   type PlayOptions,
   type SoundId,
+  type VoiceLang,
 } from "./types";
 import { applyMuted, applyVolume, normalizeSettings } from "./volume";
 
@@ -118,8 +119,11 @@ export class AudioManager {
 
   private musicState: MusicState = "none";
   private musicVoice: MusicVoice | null = null;
+  private battleCalm: MusicVoice | null = null;
+  private battleIntense: MusicVoice | null = null;
   private pendingMusic: MusicState | null = null;
   private intensity = 0;
+  private language: VoiceLang = "en";
 
   private readonly onGesture = () => {
     void this.unlock();
@@ -138,6 +142,7 @@ export class AudioManager {
     };
     this.maxVoices = options.maxVoices ?? 28;
     this.musicCrossfade = options.musicCrossfade ?? 1.2;
+    this.language = options.language ?? "en";
     this.pool = new VoicePool<Voice>(this.maxVoices);
     for (const def of Object.values(SOUND_CATALOG)) {
       this.cooldowns.set(def.id, def.minIntervalMs);
@@ -204,7 +209,7 @@ export class AudioManager {
     if (this.disposed) return;
     this.musicState = state;
     if (state === "battle_intense") this.intensity = 1;
-    if (state === "battle" || state === "battle_calm") this.intensity = 0;
+    if (state === "battle" || state === "battle_calm") this.intensity = Math.min(this.intensity, 0.35);
     void this.setMusicInternal(state);
   }
 
@@ -220,8 +225,17 @@ export class AudioManager {
     const next = Math.min(1, Math.max(0, value));
     this.intensity = next;
     if (this.musicState === "battle" || this.musicState === "battle_calm" || this.musicState === "battle_intense") {
-      this.setMusic(next >= 0.55 ? "battle_intense" : "battle_calm");
+      this.musicState = "battle";
+      this.applyBattleMix();
     }
+  }
+
+  setLanguage(language: VoiceLang): void {
+    this.language = language === "ru" ? "ru" : "en";
+  }
+
+  getLanguage(): VoiceLang {
+    return this.language;
   }
 
   getBattleIntensity(): number {
@@ -241,6 +255,8 @@ export class AudioManager {
       this.cooldowns.set("sword_clash_1", value);
       this.cooldowns.set("sword_clash_2", value);
       this.cooldowns.set("sword_clash_3", value);
+      this.cooldowns.set("sword_clash_4", value);
+      this.cooldowns.set("sword_clash_5", value);
     }
   }
 
@@ -433,6 +449,14 @@ export class AudioManager {
     return null;
   }
 
+  private pickFile(def: { id: SoundId; files: string[] }): string {
+    if (def.id.startsWith("vo_")) {
+      const match = def.files.find((file) => file.includes(`/vo/${this.language}/`) || file.startsWith(`vo/${this.language}/`));
+      return match ?? def.files[0]!;
+    }
+    return def.files[Math.floor(Math.random() * def.files.length)] ?? def.files[0]!;
+  }
+
   private limitState(id: SoundId): RateLimitState {
     let state = this.limits.get(id);
     if (!state) {
@@ -457,7 +481,7 @@ export class AudioManager {
       void this.preloadUi();
     }
 
-    const file = def.files[Math.floor(Math.random() * def.files.length)] ?? def.files[0];
+    const file = this.pickFile(def);
     const buffer = this.buffers.get(file) ?? (await this.loadFile(file));
     if (!buffer) return;
 
@@ -581,13 +605,18 @@ export class AudioManager {
       this.fadeOutMusic();
       return;
     }
+    if (resolved === "battle_calm" || resolved === "battle_intense" || state === "battle") {
+      await this.startBattleBeds();
+      return;
+    }
+    this.stopBattleBeds(true);
     if (this.musicVoice?.state === resolved) return;
 
     const file = MUSIC_FILES[resolved];
     const buffer = this.buffers.get(file) ?? (await this.loadFile(file));
     if (!buffer || !this.ctx || !this.buses) return;
 
-    const loop = resolved === "menu" || resolved === "battle_calm" || resolved === "battle_intense";
+    const loop = resolved === "menu";
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.loop = loop;
@@ -621,7 +650,86 @@ export class AudioManager {
     }
   }
 
+  private async startBattleBeds(): Promise<void> {
+    const ctx = this.ctx;
+    const buses = this.buses;
+    if (!ctx || !buses) return;
+    if (this.battleCalm && this.battleIntense) {
+      this.applyBattleMix();
+      return;
+    }
+    this.stopMusicImmediate();
+    const calmBuf = this.buffers.get(MUSIC_FILES.battle_calm) ?? (await this.loadFile(MUSIC_FILES.battle_calm));
+    const intenseBuf = this.buffers.get(MUSIC_FILES.battle_intense) ?? (await this.loadFile(MUSIC_FILES.battle_intense));
+    if (!calmBuf || !intenseBuf || !this.ctx || !this.buses) return;
+    this.battleCalm = this.spawnLoop(calmBuf, "battle_calm");
+    this.battleIntense = this.spawnLoop(intenseBuf, "battle_intense");
+    const now = this.ctx.currentTime;
+    this.battleCalm.source.start(now);
+    this.battleIntense.source.start(now);
+    this.applyBattleMix(true);
+  }
+
+  private spawnLoop(buffer: AudioBuffer, state: "battle_calm" | "battle_intense"): MusicVoice {
+    const ctx = this.ctx!;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    source.connect(gain);
+    gain.connect(this.buses!.music);
+    return { state, source, gain };
+  }
+
+  private applyBattleMix(fadeIn = false): void {
+    if (!this.ctx || !this.battleCalm || !this.battleIntense) return;
+    const now = this.ctx.currentTime;
+    const calm = 1 - this.intensity;
+    const intense = this.intensity;
+    const ramp = fadeIn ? this.musicCrossfade : 0.35;
+    for (const [voice, target] of [
+      [this.battleCalm, calm],
+      [this.battleIntense, intense],
+    ] as const) {
+      voice.gain.gain.cancelScheduledValues(now);
+      voice.gain.gain.setValueAtTime(voice.gain.gain.value, now);
+      voice.gain.gain.linearRampToValueAtTime(target, now + ramp);
+    }
+  }
+
+  private stopBattleBeds(fade: boolean): void {
+    if (!this.ctx) {
+      this.battleCalm = null;
+      this.battleIntense = null;
+      return;
+    }
+    const now = this.ctx.currentTime;
+    for (const voice of [this.battleCalm, this.battleIntense]) {
+      if (!voice) continue;
+      if (fade) {
+        voice.gain.gain.cancelScheduledValues(now);
+        voice.gain.gain.setValueAtTime(voice.gain.gain.value, now);
+        voice.gain.gain.linearRampToValueAtTime(0, now + this.musicCrossfade);
+        try {
+          voice.source.stop(now + this.musicCrossfade + 0.05);
+        } catch {
+          /* ignore */
+        }
+      } else {
+        try {
+          voice.source.stop();
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+    this.battleCalm = null;
+    this.battleIntense = null;
+  }
+
   private fadeOutMusic(): void {
+    this.stopBattleBeds(true);
     if (!this.ctx || !this.musicVoice) {
       this.musicVoice = null;
       return;
@@ -640,6 +748,7 @@ export class AudioManager {
   }
 
   private stopMusicImmediate(): void {
+    this.stopBattleBeds(false);
     if (!this.musicVoice) return;
     try {
       this.musicVoice.source.stop();

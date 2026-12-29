@@ -1,5 +1,7 @@
 import type { MusicState, SoundDef, SoundId } from "./types";
 
+export type { SoundDef };
+
 export const SOUND_CATALOG: Record<SoundId, SoundDef> = {
   ui_click: {
     id: "ui_click",
@@ -111,7 +113,13 @@ export const SOUND_CATALOG: Record<SoundId, SoundDef> = {
   },
   sword_clash: {
     id: "sword_clash",
-    files: ["sfx/sword_clash_1.wav", "sfx/sword_clash_2.wav", "sfx/sword_clash_3.wav"],
+    files: [
+      "sfx/sword_clash_1.wav",
+      "sfx/sword_clash_2.wav",
+      "sfx/sword_clash_3.wav",
+      "sfx/sword_clash_4.wav",
+      "sfx/sword_clash_5.wav",
+    ],
     bus: "sfx",
     group: "game",
     minIntervalMs: 120,
@@ -265,7 +273,66 @@ export const SOUND_CATALOG: Record<SoundId, SoundDef> = {
     positional: false,
     gain: 1,
   },
+  sword_clash_4: clashDef("sword_clash_4", "sfx/sword_clash_4.wav"),
+  sword_clash_5: clashDef("sword_clash_5", "sfx/sword_clash_5.wav"),
+  fire_arrow_shot: sfxDef("fire_arrow_shot", "sfx/fire_arrow_shot.wav", 50, 4, 0.8),
+  fire_arrow_hit: sfxDef("fire_arrow_hit", "sfx/fire_arrow_hit.wav", 70, 4, 0.9),
+  heavy_step: sfxDef("heavy_step", "sfx/heavy_step.wav", 180, 3, 0.92),
+  body_fling: sfxDef("body_fling", "sfx/body_fling.wav", 140, 3, 0.9),
+  vo_resource_attack: voDef("vo_resource_attack", "resource_attack"),
+  vo_base_under_attack: voDef("vo_base_under_attack", "base_under_attack"),
+  vo_building_complete: voDef("vo_building_complete", "building_complete"),
+  vo_unit_ready: voDef("vo_unit_ready", "unit_ready"),
+  vo_hero_level: voDef("vo_hero_level", "hero_level"),
+  vo_power_ready: voDef("vo_power_ready", "power_ready"),
+  vo_victory: voDef("vo_victory", "victory"),
+  vo_defeat: voDef("vo_defeat", "defeat"),
 };
+
+function clashDef(id: SoundId, file: string): SoundDef {
+  return {
+    id,
+    files: [file],
+    bus: "sfx",
+    group: "game",
+    minIntervalMs: 120,
+    maxVoices: 3,
+    pitchVar: 0.06,
+    volumeVar: 0.08,
+    positional: true,
+    gain: 0.82,
+  };
+}
+
+function sfxDef(id: SoundId, file: string, minIntervalMs: number, maxVoices: number, gain: number): SoundDef {
+  return {
+    id,
+    files: [file],
+    bus: "sfx",
+    group: "game",
+    minIntervalMs,
+    maxVoices,
+    pitchVar: 0.05,
+    volumeVar: 0.06,
+    positional: true,
+    gain,
+  };
+}
+
+function voDef(id: SoundId, key: string): SoundDef {
+  return {
+    id,
+    files: [`vo/en/${key}.mp3`, `vo/ru/${key}.mp3`],
+    bus: "sfx",
+    group: "game",
+    minIntervalMs: 5000,
+    maxVoices: 1,
+    pitchVar: 0,
+    volumeVar: 0,
+    positional: false,
+    gain: 1,
+  };
+}
 
 export const UI_SOUND_IDS: SoundId[] = (
   Object.values(SOUND_CATALOG) as SoundDef[]
@@ -294,9 +361,16 @@ export function resolveMusicState(state: MusicState): Exclude<MusicState, "battl
 
 /** Clash variants share one cooldown so a battle cannot fire two clashes inside 120 ms. */
 export function cooldownGroup(id: SoundId): SoundId {
-  if (id === "sword_clash_1" || id === "sword_clash_2" || id === "sword_clash_3") {
+  if (
+    id === "sword_clash_1" ||
+    id === "sword_clash_2" ||
+    id === "sword_clash_3" ||
+    id === "sword_clash_4" ||
+    id === "sword_clash_5"
+  ) {
     return "sword_clash";
   }
+  if (id.startsWith("vo_")) return "vo_base_under_attack";
   return id;
 }
 

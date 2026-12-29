@@ -274,9 +274,9 @@ def gem_pickup() -> np.ndarray:
 # --- Combat ---
 
 def sword_clash(variant: int) -> np.ndarray:
-    sr, dur = SFX_SR, 0.28
+    sr, dur = SFX_SR, 0.34
     n = int(sr * dur)
-    base = (980, 1240, 1480)[variant]
+    base = (860, 1040, 1240, 1480, 1720)[variant]
     metal = highpass(noise(n), 1200, sr) * env_exp(n, sr, 0.035)
     ring = np.zeros(n)
     for i, ratio in enumerate((1.0, 1.47, 2.13, 2.76, 3.41)):
@@ -284,7 +284,8 @@ def sword_clash(variant: int) -> np.ndarray:
         ring += sine(freq, n, sr) * env_exp(n, sr, 0.07 + i * 0.015) * (0.28 / (i + 1))
     body = resonator(noise(n) * env_exp(n, sr, 0.02), base * 0.5, sr, 0.04) * 0.35
     scrape = bandpass(noise(n), 2500, 6000, sr) * env_exp(n, sr, 0.02) * 0.2
-    return soft_clip(metal * 0.45 + ring + body + scrape, 1.4)
+    clang = sine(base * 0.5, n, sr) * env_exp(n, sr, 0.05) * 0.22
+    return soft_clip(metal * 0.55 + ring + body + scrape + clang, 1.55)
 
 
 def arrow_shot() -> np.ndarray:
@@ -511,9 +512,23 @@ def render_music_menu() -> np.ndarray:
     return loop_crossfade(out, sr, 0.4)
 
 
+def choir(note: float, duration: float, sr: int, gain: float = 0.12) -> np.ndarray:
+    n = int(sr * duration)
+    f = midi(note)
+    voice = sine(f, n, sr) * 0.55 + sine(f * 1.004, n, sr) * 0.3 + tri(f * 0.5, n, sr) * 0.15
+    voice = lowpass(voice, 1400, sr)
+    a = min(n, int(sr * 0.25))
+    r = min(n, int(sr * 0.3))
+    env = np.ones(n)
+    env[:a] *= np.linspace(0.0, 1.0, a)
+    env[-r:] *= np.linspace(1.0, 0.0, r)
+    return voice * env * gain
+
+
 def render_music_battle(intense: bool) -> np.ndarray:
+    """Same tempo and length so calm and intense beds can crossfade in sync."""
     sr = MUSIC_SR
-    bpm = 132 if intense else 100
+    bpm = 112
     beat = 60.0 / bpm
     bars = 8
     beats = bars * 4
@@ -521,40 +536,138 @@ def render_music_battle(intense: bool) -> np.ndarray:
     n = int(sr * (beats * beat + extra))
     out = np.zeros(n)
 
-    # D minor / D phrygian tension
-    roots = [38, 38, 36, 41] if not intense else [38, 41, 36, 37]
-    ostinato = [62, 65, 69, 65, 62, 60, 62, 65] if not intense else [62, 69, 65, 72, 70, 69, 65, 62]
+    roots = [38, 41, 36, 37]
+    ostinato = [62, 65, 69, 65, 62, 60, 62, 65]
 
     for bar in range(bars):
         root = roots[bar % 4]
         t_bar = bar * 4 * beat
-        mix_at(out, pad_chord([root + 12, root + 15, root + 19], 4 * beat + 0.1, sr, 0.16 if not intense else 0.2), int(t_bar * sr))
+        mix_at(out, pad_chord([root + 12, root + 15, root + 19, root + 24], 4 * beat + 0.12, sr, 0.2 if not intense else 0.16), int(t_bar * sr))
+        mix_at(out, choir(root + 24, 4 * beat, sr, 0.08 if not intense else 0.14), int(t_bar * sr))
         for b in range(4):
             t0 = t_bar + b * beat
-            bass = karplus(midi(root), beat * 0.9, sr, decay=0.99, brightness=0.2)
-            mix_at(out, bass, int(t0 * sr), 0.32 if not intense else 0.38)
-            mix_at(out, drum_hit("kick", sr), int(t0 * sr), 0.55 if not intense else 0.7)
+            bass = karplus(midi(root), beat * 0.92, sr, decay=0.99, brightness=0.18)
+            mix_at(out, bass, int(t0 * sr), 0.3 if not intense else 0.36)
+            mix_at(out, drum_hit("kick", sr), int(t0 * sr), 0.42 if not intense else 0.78)
             if b in (1, 3):
-                mix_at(out, drum_hit("snare", sr), int(t0 * sr), 0.32 if not intense else 0.48)
+                mix_at(out, drum_hit("snare", sr), int(t0 * sr), 0.22 if not intense else 0.55)
             if intense:
-                mix_at(out, drum_hit("tom", sr), int((t0 + beat * 0.5) * sr), 0.22)
+                mix_at(out, drum_hit("tom", sr), int((t0 + beat * 0.5) * sr), 0.28)
+                mix_at(out, drum_hit("snare", sr), int((t0 + beat * 0.75) * sr), 0.16)
 
     step = beat * 0.5
     steps = int(beats * 2)
     for i in range(steps):
         note = ostinato[i % len(ostinato)]
-        if intense:
-            note += 0 if i % 8 < 4 else 3
-        pluck = karplus(midi(note), 0.28, sr, decay=0.978, brightness=0.55)
-        mix_at(out, pluck, int(i * step * sr), 0.22 if not intense else 0.28)
-        if intense and i % 4 == 0:
-            mix_at(out, brass_note(note - 12, 0.22, sr, 0.18), int(i * step * sr))
+        if intense and i % 8 >= 4:
+            note += 3
+        if not intense:
+            pluck = karplus(midi(note), 0.32, sr, decay=0.98, brightness=0.4)
+            mix_at(out, pluck, int(i * step * sr), 0.16)
+        else:
+            mix_at(out, brass_note(note, 0.24, sr, 0.2), int(i * step * sr))
+            if i % 4 == 0:
+                mix_at(out, brass_note(note - 12, 0.28, sr, 0.22), int(i * step * sr))
 
     if intense:
         for bar in range(bars):
-            mix_at(out, brass_note(roots[bar % 4] + 24, beat * 1.5, sr, 0.16), int(bar * 4 * beat * sr))
+            mix_at(out, brass_note(roots[bar % 4] + 24, beat * 1.8, sr, 0.2), int(bar * 4 * beat * sr))
+            mix_at(out, choir(roots[bar % 4] + 31, beat * 2.2, sr, 0.1), int((bar * 4 + 2) * beat * sr))
 
     return loop_crossfade(out, sr, 0.28)
+
+
+def fire_whoosh() -> np.ndarray:
+    sr, dur = SFX_SR, 0.38
+    n = int(sr * dur)
+    t = np.arange(n) / sr
+    flame = bandpass(noise(n), 500, 4200, sr) * np.concatenate(
+        [np.linspace(0.15, 1.0, n // 3), np.linspace(1.0, 0.05, n - n // 3)]
+    )
+    crackle = highpass(noise(n), 2500, sr) * env_exp(n, sr, 0.12) * 0.35
+    body = np.sin(2 * np.pi * (180 + 90 * t) * t) * env_exp(n, sr, 0.16) * 0.2
+    return flame * 0.7 + crackle + body
+
+
+def fire_burst() -> np.ndarray:
+    sr, dur = SFX_SR, 0.55
+    n = int(sr * dur)
+    boom = sine(62, n, sr) * env_exp(n, sr, 0.14) * 0.7
+    boom += sine(98, n, sr) * env_exp(n, sr, 0.1) * 0.35
+    roar = bandpass(noise(n), 200, 1800, sr) * env_exp(n, sr, 0.2)
+    spit = highpass(noise(n), 2200, sr) * env_exp(n, sr, 0.08) * 0.4
+    return soft_clip(boom + roar * 0.55 + spit, 1.35)
+
+
+def heavy_step() -> np.ndarray:
+    sr, dur = SFX_SR, 0.42
+    n = int(sr * dur)
+    thud = sine(46, n, sr) * env_exp(n, sr, 0.16)
+    thud += sine(72, n, sr) * env_exp(n, sr, 0.1) * 0.45
+    dirt = lowpass(noise(n), 180, sr) * env_exp(n, sr, 0.12) * 0.55
+    grit = bandpass(noise(n), 300, 900, sr) * env_exp(n, sr, 0.05) * 0.18
+    return soft_clip(thud * 0.95 + dirt + grit, 1.25)
+
+
+def body_fling() -> np.ndarray:
+    sr, dur = SFX_SR, 0.48
+    n = int(sr * dur)
+    whoosh = bandpass(noise(n), 250, 1600, sr) * np.linspace(0.2, 1.0, n) * env_exp(n, sr, 0.2)
+    impact_n = int(sr * 0.22)
+    impact = np.zeros(n)
+    hit = lowpass(noise(impact_n), 400, sr) * env_exp(impact_n, sr, 0.07)
+    hit += sine(70, impact_n, sr) * env_exp(impact_n, sr, 0.08) * 0.6
+    mix_at(impact, hit, int(sr * 0.16), 0.9)
+    return whoosh * 0.4 + impact
+
+
+ANNOUNCER = {
+    "en": {
+        "resource_attack": "They're pissing on our gold, you idiots!",
+        "base_under_attack": "Our base is under attack! Move your arses!",
+        "building_complete": "Building's up. Try not to burn it down.",
+        "unit_ready": "Unit's ready. Point them at something expensive.",
+        "hero_level": "The hero leveled. Don't waste it, genius.",
+        "power_ready": "Power's ready. Use it before you forget, dumbass.",
+        "victory": "Victory! The enemy can lick the mud.",
+        "defeat": "Defeat. Sit down and think about what you did.",
+    },
+    "ru": {
+        "resource_attack": "Нашу шахту долбят, болваны!",
+        "base_under_attack": "Базу атакуют! Шевелитесь, черти!",
+        "building_complete": "Здание готово. Не спалите его, гении.",
+        "unit_ready": "Боец готов. Гоните его в драку.",
+        "hero_level": "Герой вырос. Не просрите это.",
+        "power_ready": "Сила готова. Жмите, пока не забыли.",
+        "victory": "Победа! Пусть враг жрет пыль.",
+        "defeat": "Поражение. Сядьте и подумайте, олухи.",
+    },
+}
+
+
+def render_announcer() -> None:
+    print("VO")
+    for lang, lines in ANNOUNCER.items():
+        voice = "en-us" if lang == "en" else "ru"
+        for key, text in lines.items():
+            wav = TMP / "vo" / lang / f"{key}.wav"
+            wav.parent.mkdir(parents=True, exist_ok=True)
+            subprocess.check_call(
+                ["espeak-ng", "-v", voice, "-s", "138", "-p", "28", "-a", "140", "-w", str(wav), text]
+            )
+            mp3 = OUT / "vo" / lang / f"{key}.mp3"
+            mp3.parent.mkdir(parents=True, exist_ok=True)
+            # Darken the synth into a battlefield announcer: lower, compressed, band-limited.
+            subprocess.check_call(
+                [
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-i", str(wav),
+                    "-af", "asetrate=22050*0.92,aresample=22050,highpass=f=120,lowpass=f=4200,acompressor=threshold=-18dB:ratio=4:attack=8:release=80,volume=1.6",
+                    "-ac", "1", "-codec:a", "libmp3lame", "-b:a", "48k",
+                    str(mp3),
+                ]
+            )
+            print(f"  vo/{lang}/{key}.mp3  {mp3.stat().st_size / 1024:.1f} KiB")
 
 
 def main() -> None:
@@ -577,10 +690,16 @@ def main() -> None:
     render("sword_clash_1", sword_clash(0), SFX_SR, "sfx", "56k", peak=0.88)
     render("sword_clash_2", sword_clash(1), SFX_SR, "sfx", "56k", peak=0.88)
     render("sword_clash_3", sword_clash(2), SFX_SR, "sfx", "56k", peak=0.88)
+    render("sword_clash_4", sword_clash(3), SFX_SR, "sfx", "56k", peak=0.9)
+    render("sword_clash_5", sword_clash(4), SFX_SR, "sfx", "56k", peak=0.9)
     render("arrow_shot", arrow_shot(), SFX_SR, "sfx", "56k", peak=0.8)
     render("arrow_hit", arrow_hit(), SFX_SR, "sfx", "56k", peak=0.84)
+    render("fire_arrow_shot", fire_whoosh(), SFX_SR, "sfx", "56k", peak=0.86)
+    render("fire_arrow_hit", fire_burst(), SFX_SR, "sfx", "56k", peak=0.92)
+    render("heavy_step", heavy_step(), SFX_SR, "sfx", "56k", peak=0.9)
+    render("body_fling", body_fling(), SFX_SR, "sfx", "56k", peak=0.88)
     render("catapult_impact", catapult_impact(), SFX_SR, "sfx", "56k", peak=0.9)
-    render("building_collapse", building_collapse(), SFX_SR, "sfx", "56k", peak=0.88)
+    render("building_collapse", building_collapse(), SFX_SR, "sfx", "56k", peak=0.92)
     render("hero_level_up", hero_level_up(), SFX_SR, "sfx", "64k", peak=0.84)
     render("ability_cast", ability_cast(), SFX_SR, "sfx", "56k", peak=0.8)
     render("under_attack", under_attack(), SFX_SR, "sfx", "64k", peak=0.86)
@@ -591,6 +710,7 @@ def main() -> None:
     render("battle_intense", render_music_battle(True), MUSIC_SR, "music", "56k", peak=0.82)
     render("victory", victory_stinger(), MUSIC_SR, "music", "64k", peak=0.86)
     render("defeat", defeat_stinger(), MUSIC_SR, "music", "64k", peak=0.82)
+    render_announcer()
 
     total = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())
     print(f"TOTAL {total / 1024:.1f} KiB ({total / (1024 * 1024):.2f} MiB)")

@@ -17,7 +17,9 @@ describe("catalog", () => {
   });
 
   it("exposes three sword clash variants through sword_clash", () => {
-    expect(SOUND_CATALOG.sword_clash.files.length).toBe(3);
+    expect(SOUND_CATALOG.sword_clash.files.length).toBe(5);
+    expect(SOUND_CATALOG.vo_victory.files.length).toBe(2);
+    expect(SOUND_CATALOG.fire_arrow_hit.files[0]).toBe("sfx/fire_arrow_hit.wav");
     expect(cooldownGroup("sword_clash_2")).toBe("sword_clash");
   });
 

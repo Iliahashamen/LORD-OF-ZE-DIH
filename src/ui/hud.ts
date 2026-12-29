@@ -23,7 +23,7 @@ export function hudHtml(match: Match, view: HudView): string {
   const building = sel && sel > 0 ? match.building(sel) : undefined;
   const plotId = sel && sel < 0 ? -sel : 0;
   const builders = selected.filter((id) => match.unit(id)?.kind === 'builder' && match.unit(id)?.team === 0);
-  let portrait = `<div class="help">${t('hud.idle')}</div>`;
+  let portrait = `<div class="idle-card"><b>${t('hud.idleTitle')}</b><div class="help">${t('hud.idle')}</div><div class="help">${t('hud.idleHint')}</div></div>`;
   let commands = '';
   let ring = '';
 

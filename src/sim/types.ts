@@ -79,7 +79,13 @@ export interface Unit {
   stanceCd: number;
   burn: number;
   soften: number;
+  flingVx: number;
+  flingVz: number;
+  airborne: number;
+  flingY: number;
 }
+
+export type FogState = 'hidden' | 'explored' | 'visible';
 
 export interface Projectile {
   id: number;
@@ -126,6 +132,7 @@ export type GameEvent =
   | { type: 'xp'; team: TeamId; amount: number; x: number; z: number }
   | { type: 'hit'; x: number; z: number; amount: number; fire: boolean }
   | { type: 'shot'; x: number; z: number; kind: 'arrow' | 'tower' | 'fire' | 'sword' }
+  | { type: 'fling'; id: number; x: number; z: number; force: number }
   | { type: 'death'; id: number; x: number; z: number; building: boolean }
   | { type: 'built'; id: number; x: number; z: number }
   | { type: 'placed'; id: number }

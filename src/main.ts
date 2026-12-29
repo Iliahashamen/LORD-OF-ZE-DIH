@@ -329,6 +329,7 @@ function orderAt(cx: number, cy: number): void {
   }
   for (const b of match.buildings) {
     if (!b.alive) continue;
+    if (b.team === 1 && !match.exploredToPlayer(b.x, b.z)) continue;
     if (b.team === 1 && !match.visibleToPlayer(b.x, b.z)) continue;
     if (Math.hypot(b.x - ground.x, b.z - ground.z) < 3.2) {
       target = { id: b.id, enemy: b.team === 1, resource: b.kind === 'mine' || b.kind === 'crystal' || b.kind === 'sawmill' };
@@ -452,7 +453,10 @@ function handleEvents(): void {
     } else if (ev.type === 'gem' && ev.team === 0) view.floatText(`+${ev.amount}`, ev.x, ev.z, '#d7a6ff');
     else if (ev.type === 'xp' && ev.team === 0) view.floatText(`+${ev.amount}`, ev.x, ev.z, '#9ad0ff');
     else if (ev.type === 'hit') view.burst(ev.x, 1.4, ev.z, ev.fire ? 0xff7a32 : 0xffe0a0, 4, 0.35);
-    else if (ev.type === 'shot') audio.play(ev.kind === 'sword' ? 'sword' : 'arrow', ev.x, view.target.x);
+    else if (ev.type === 'shot') {
+      audio.play(ev.kind === 'sword' ? 'sword' : 'arrow', ev.x, view.target.x);
+      if (ev.kind === 'fire') emitGameCue('arrow', { x: ev.x, z: ev.z, kind: 'fire' });
+    } else if (ev.type === 'fling') emitGameCue('sword', { x: ev.x, z: ev.z, kind: 'heavy' });
     else if (ev.type === 'death' && ev.building) {
       view.burst(ev.x, 1.2, ev.z, 0xc2a27a, 10, 0.8);
       const fallen = match.buildings.find((b) => b.id === ev.id);

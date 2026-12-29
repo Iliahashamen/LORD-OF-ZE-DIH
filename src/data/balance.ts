@@ -36,6 +36,9 @@ export const CATAPULT_RANGE = 18;
 export const CATAPULT_COOLDOWN = 2.6;
 export const BURN_DPS = 5;
 export const BURN_TIME = 3.2;
+export const FIRE_ARROW_DPS = 8;
+export const FIRE_ARROW_BURN = 4.4;
+export const FLING_GRAVITY = 18;
 export const HIGH_GROUND_RANGE = 1.18;
 export const HIGH_GROUND_DELTA = 0.55;
 

@@ -26,6 +26,9 @@ import {
   MINE_UPGRADE_COST,
   BURN_DPS,
   BURN_TIME,
+  FIRE_ARROW_DPS,
+  FIRE_ARROW_BURN,
+  FLING_GRAVITY,
   ECO_MAX_LEVEL,
   HIGH_GROUND_DELTA,
   HIGH_GROUND_RANGE,
@@ -84,6 +87,7 @@ export class Match {
   winner: TeamId | null = null;
   fogVisible: Uint8Array;
   fogExplored: Uint8Array;
+  treesChanged = 0;
   private nextId = 1;
   private gatherClock = 0;
   private crystalClock = 0;
@@ -224,6 +228,7 @@ export class Match {
     this.tickTowers(dt);
     this.tickProjectiles(dt);
     this.tickBuffs(dt);
+    this.tickFling(dt);
     this.separate();
     this.refreshBuildingStates();
 
@@ -334,6 +339,10 @@ export class Match {
       unit.carrying ??= false;
       unit.chopLeft ??= 0;
       unit.repath ??= 0;
+      unit.flingVx ??= 0;
+      unit.flingVz ??= 0;
+      unit.airborne ??= 0;
+      unit.flingY ??= 0;
     }
     if (data.trees) {
       for (let i = 0; i < match.map.trees.length; i++) match.map.trees[i].alive = data.trees[i] !== false;
@@ -440,6 +449,10 @@ export class Match {
       stanceCd: 0,
       burn: 0,
       soften: 0,
+      flingVx: 0,
+      flingVz: 0,
+      airborne: 0,
+      flingY: 0,
       command: UNIT_STATS[faction][kind].cap,
       bannerBearer: false,
       armorTier: 1,
@@ -821,6 +834,7 @@ export class Match {
       u.abilityCd[1] = Math.max(0, u.abilityCd[1] - dt);
       u.repath = Math.max(0, u.repath - dt);
       if (u.npc) continue;
+      if (u.airborne > 0) continue;
 
       if (u.order.kind === 'attack' || u.order.kind === 'attackMove') {
         const focus = u.order.targetId ? this.unit(u.order.targetId) ?? this.building(u.order.targetId) : null;
@@ -946,7 +960,8 @@ export class Match {
         if (target) {
           const attacker = { team: p.team, kind: p.attackerKind === 'tower' ? 'archer' : p.attackerKind, faction: this.players[p.team].faction, soften: 0 } as Unit;
           this.hurt(target, p.damage, attacker);
-          if (p.fire) this.ignite(target);
+          if (p.fire) this.ignite(target, p.attackerKind === 'archer');
+          if (p.kind === 'tower' && p.fire) this.flingAround(p.tx, p.tz, p.team, 3.4, 7.5);
           this.events.push({ type: 'hit', x: p.tx, z: p.tz, amount: p.damage, fire: p.fire });
         }
         p.speed = -1;
@@ -975,7 +990,7 @@ export class Match {
       u.soften = Math.max(0, u.soften - dt);
       if (u.burn > 0) {
         u.burn = Math.max(0, u.burn - dt);
-        u.hp -= BURN_DPS * dt;
+        u.hp -= (u.burn > BURN_TIME ? FIRE_ARROW_DPS : BURN_DPS) * dt;
         if (u.hp <= 0) {
           u.alive = false;
           u.hp = 0;
@@ -986,7 +1001,7 @@ export class Match {
     for (const b of this.buildings) {
       if (!b.alive || b.burn <= 0) continue;
       b.burn = Math.max(0, b.burn - dt);
-      b.hp -= BURN_DPS * 0.6 * dt;
+      b.hp -= (b.burn > BURN_TIME ? FIRE_ARROW_DPS : BURN_DPS) * 0.6 * dt;
       if (b.hp <= 0) this.destroyBuilding(b, b.lastHitTeam);
     }
   }
@@ -1315,6 +1330,7 @@ export class Match {
         jack.chopLeft -= dt;
         if (jack.chopLeft <= 0) {
           tree.alive = false;
+          this.treesChanged += 1;
           jack.carrying = true;
           jack.path = [];
         }
@@ -1364,12 +1380,31 @@ export class Match {
       }
     };
     for (const u of this.units) if (u.alive && u.team === 0) reveal(u.x, u.z, this.sight(u));
-    for (const b of this.buildings) if (b.alive && b.team === 0) reveal(b.x, b.z, b.kind === 'tower' ? 16 : 12);
+    for (const b of this.buildings) {
+      if (!b.alive || b.team !== 0) continue;
+      const radius = b.kind === 'tower' || b.kind === 'catapult' ? 16 : 12;
+      reveal(b.x, b.z, radius);
+    }
   }
 
   visibleToPlayer(x: number, z: number): boolean {
     const c = worldToCell(x, z);
     return this.fogVisible[c.cz * MAP_CELLS + c.cx] === 1;
+  }
+
+  exploredToPlayer(x: number, z: number): boolean {
+    const c = worldToCell(x, z);
+    return this.fogExplored[c.cz * MAP_CELLS + c.cx] === 1;
+  }
+
+  fogAt(x: number, z: number): 'hidden' | 'explored' | 'visible' {
+    if (this.visibleToPlayer(x, z)) return 'visible';
+    if (this.exploredToPlayer(x, z)) return 'explored';
+    return 'hidden';
+  }
+
+  treeAlive(index: number): boolean {
+    return this.map.trees[index]?.alive === true;
   }
 
   private checkEnd(): void {
@@ -1541,22 +1576,68 @@ export class Match {
     this.projectiles.push(shot);
   }
 
-  private ignite(target: Unit | Building): void {
-    target.burn = BURN_TIME;
+  private ignite(target: Unit | Building, fireArrow = false): void {
+    target.burn = fireArrow ? FIRE_ARROW_BURN : BURN_TIME;
     if (isBuilding(target) && target.alive) target.state = 'burning';
   }
 
   private knockback(attacker: Unit, prey: Unit | Building): void {
     if (isBuilding(prey)) return;
-    const dx = prey.x - attacker.x;
-    const dz = prey.z - attacker.z;
+    const charging = attacker.order.kind === 'attack' || attacker.order.kind === 'attackMove' || Math.hypot(attacker.x - attacker.px, attacker.z - attacker.pz) > 0.08;
+    const troll = attacker.faction === 'orcs';
+    const force = troll ? 9.2 : charging ? 8.4 : 5.6;
+    this.fling(prey, prey.x - attacker.x, prey.z - attacker.z, force);
+  }
+
+  private flingAround(x: number, z: number, team: TeamId, radius: number, force: number): void {
+    for (const unit of this.units) {
+      if (!unit.alive || unit.team === team) continue;
+      let dx = unit.x - x;
+      let dz = unit.z - z;
+      if (Math.hypot(dx, dz) <= radius) {
+        if (Math.hypot(dx, dz) < 0.25) {
+          dx = 1;
+          dz = 0.35;
+        }
+        this.fling(unit, dx, dz, force);
+      }
+    }
+  }
+
+  private fling(prey: Unit, dx: number, dz: number, force: number): void {
     const d = Math.hypot(dx, dz) || 1;
-    const nx = prey.x + (dx / d) * 1.15;
-    const nz = prey.z + (dz / d) * 1.15;
-    const cell = worldToCell(nx, nz);
-    if (!this.nav.walkable(cell.cx, cell.cz, prey.team)) return;
-    prey.x = nx;
-    prey.z = nz;
+    prey.flingVx = (dx / d) * force;
+    prey.flingVz = (dz / d) * force;
+    prey.airborne = Math.max(prey.airborne, 0.42);
+    prey.flingY = Math.max(prey.flingY, 0.35);
+    prey.path = [];
+    prey.pathI = 0;
+    this.events.push({ type: 'fling', id: prey.id, x: prey.x, z: prey.z, force });
+  }
+
+  private tickFling(dt: number): void {
+    for (const unit of this.units) {
+      if (!unit.alive || unit.airborne <= 0) {
+        unit.flingY = 0;
+        continue;
+      }
+      unit.airborne = Math.max(0, unit.airborne - dt);
+      unit.flingY = Math.max(0, unit.flingY + FLING_GRAVITY * 0.08 * dt - FLING_GRAVITY * (0.42 - unit.airborne) * dt);
+      const nx = unit.x + unit.flingVx * dt;
+      const nz = unit.z + unit.flingVz * dt;
+      const cell = worldToCell(nx, nz);
+      if (this.nav.walkable(cell.cx, cell.cz, unit.team)) {
+        unit.x = nx;
+        unit.z = nz;
+      }
+      unit.flingVx *= 0.86;
+      unit.flingVz *= 0.86;
+      if (unit.airborne <= 0) {
+        unit.flingVx = 0;
+        unit.flingVz = 0;
+        unit.flingY = 0;
+      }
+    }
   }
 
   private destroyBuilding(target: Building, attackerTeam: TeamId | -1): void {

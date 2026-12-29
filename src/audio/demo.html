@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LORD OF ZE DIH — Audio Demo</title>
+    <link rel="stylesheet" href="./demo.css" />
+  </head>
+  <body>
+    <main>
+      <h1>LORD OF ZE DIH</h1>
+      <p class="sub">Audio audition board — Humans vs Orcs. Click anything once to unlock Safari/Web Audio.</p>
+
+      <section>
+        <h2>Session</h2>
+        <div class="row">
+          <button id="unlock" type="button">Unlock + load UI</button>
+          <button id="preload-game" type="button">Lazy-load battle + music</button>
+          <button id="mute" type="button">Mute all</button>
+          <button id="spam-battle" type="button">Spam battle (rate limit)</button>
+        </div>
+        <p class="hint">UI sounds load first. Battle SFX and music stay unloaded until the second button or the first battle play/music call.</p>
+        <p class="status" id="status"></p>
+      </section>
+
+      <section>
+        <h2>Mix</h2>
+        <div class="row">
+          <label>Master <input id="vol-master" type="range" min="0" max="1" step="0.01" /></label>
+          <label>Music <input id="vol-music" type="range" min="0" max="1" step="0.01" /></label>
+          <label>SFX <input id="vol-sfx" type="range" min="0" max="1" step="0.01" /></label>
+          <label>UI <input id="vol-ui" type="range" min="0" max="1" step="0.01" /></label>
+          <label>Battle intensity <input id="intensity" type="range" min="0" max="1" step="0.01" value="0" /></label>
+        </div>
+      </section>
+
+      <section>
+        <h2>Music</h2>
+        <div class="grid" id="music-buttons"></div>
+      </section>
+
+      <section>
+        <h2>Sounds</h2>
+        <div class="grid" id="sfx-buttons"></div>
+      </section>
+    </main>
+    <script type="module" src="./demo.ts"></script>
+  </body>
+</html>

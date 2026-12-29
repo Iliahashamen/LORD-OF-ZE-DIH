@@ -1,0 +1,93 @@
+:root {
+  --ink: #2a2118;
+  --parchment: #f3e6c8;
+  --panel: #e7d3a8;
+  --wood: #6b4226;
+  --gold: #c4922a;
+  --orc: #4d6a32;
+  --human: #3d5a80;
+  --shadow: rgba(42, 33, 24, 0.18);
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(1200px 600px at 10% -10%, #f7edd4 0%, transparent 55%),
+    radial-gradient(900px 500px at 110% 10%, #d7c39a 0%, transparent 50%),
+    linear-gradient(180deg, #efe0bc, #dcc79a);
+  min-height: 100vh;
+}
+
+main {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 28px 20px 60px;
+}
+
+h1 {
+  margin: 0 0 6px;
+  font-size: 2rem;
+  letter-spacing: 0.04em;
+}
+
+.sub {
+  margin: 0 0 22px;
+  opacity: 0.8;
+}
+
+section {
+  background: color-mix(in srgb, var(--panel) 88%, white);
+  border: 1px solid #cbb48a;
+  border-radius: 14px;
+  padding: 16px 16px 18px;
+  margin-bottom: 16px;
+  box-shadow: 0 8px 24px var(--shadow);
+}
+
+h2 {
+  margin: 0 0 12px;
+  font-size: 1.1rem;
+}
+
+.row, .grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.grid button, .row button, button {
+  appearance: none;
+  border: 1px solid #8a6238;
+  background: linear-gradient(#f6e7c4, #e2c992);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+  font: inherit;
+}
+
+button:hover { filter: brightness(1.05); }
+button:active { transform: translateY(1px); }
+button.music { border-color: var(--human); }
+button.danger { border-color: #8a3030; }
+
+label {
+  display: grid;
+  gap: 4px;
+  min-width: 140px;
+  font-size: 0.92rem;
+}
+
+input[type="range"] { width: 160px; }
+
+.status {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+  margin-top: 10px;
+}
+
+.hint { font-size: 0.9rem; opacity: 0.75; margin: 8px 0 0; }

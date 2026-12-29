@@ -10,6 +10,7 @@ Used files live under public/assets/craftpix/.
 - Mountain parallax backgrounds
 - Layered battleground backgrounds, Bright and Pale
 - Pixel GUI kit: icons, stars, and reference styling for panels and buttons
+- UI sprites used by the HUD and menus live in public/ui/. Panel frames, buttons, and command icons are original drawings in the same wood, parchment, and gold palette. Hero and scene portraits are CraftPix card art.
 
 Fonts, SIL Open Font License 1.1, self-hosted subsets in public/fonts/
 - UnifrakturMaguntia, j. 'mach' wust and Peter Wiegel. Latin display for the logo, titles, and headers. This face has no Cyrillic.

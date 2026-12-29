@@ -1,7 +1,6 @@
 import './style.css';
-import { BUILDING_COST, DIFFICULTY, HERO_RECRUIT_GEMS, HERO_REVIVE_GEMS, MINE_UPGRADE_COST, UNIT_STATS } from './data/balance';
-import type { BuildingKind, Difficulty, FactionId, ItemId, UnitKind } from './data/ids';
-import { ITEMS } from './data/items';
+import { BUILDING_COST } from './data/balance';
+import type { BuildingKind, Difficulty, FactionId } from './data/ids';
 import { generateValley } from './data/map';
 import { AudioEngine } from './audio/engine';
 import { Controls } from './input/controls';
@@ -10,14 +9,14 @@ import { View } from './render/view';
 import { clearMatch, exportSave, importSave, loadMatch, loadSettings, storeMatch, storeSettings, type MatchSave, type Settings } from './save/storage';
 import { Match } from './sim/match';
 import type { Command } from './sim/types';
-import { buildingDesc, buildingName, unitDesc, unitName } from './ui/labels';
+import { buildingName } from './ui/labels';
+import { GameUi, type Screen } from './ui/shell';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const overlay = document.querySelector<HTMLDivElement>('#overlay')!;
-const ui = document.querySelector<HTMLDivElement>('#ui')!;
+const uiRoot = document.querySelector<HTMLDivElement>('#ui')!;
 
 let settings: Settings = loadSettings();
-setLang(settings.lang);
 const audio = new AudioEngine(settings);
 const view = new View(canvas, overlay);
 view.setQuality(settings.quality);
@@ -25,7 +24,7 @@ view.loadMap(generateValley());
 
 let match: Match | null = null;
 let paused = false;
-let screen: 'loading' | 'menu' | 'modes' | 'setup' | 'game' | 'end' = 'loading';
+let screen: Screen = 'loading';
 let setup = { playerFaction: 'humans' as FactionId, enemyFaction: 'orcs' as FactionId, difficulty: 'normal' as Difficulty };
 let buildKind: BuildingKind | null = null;
 let freeBuild: BuildingKind | null = null;
@@ -35,6 +34,40 @@ let toastTimer = 0;
 let autosave = 0;
 let last = performance.now();
 let acc = 0;
+
+const ui = new GameUi({
+  root: uiRoot,
+  getMatch: () => match,
+  getScreen: () => screen,
+  isPaused: () => paused,
+  getSetup: () => setup,
+  getSettings: () => settings,
+  getSelected: () => view.selected,
+  hasSave: () => !!loadMatch(),
+  loadSave: () => loadMatch(),
+  exportText: (save) => exportSave(save),
+  importText: (text) => importSave(text),
+  storeSave: (save) => storeMatch(save),
+  onAct: (name) => act(name),
+  onBuild: (kind) => {
+    buildKind = kind;
+    toast(t('hud.plotHint'));
+  },
+  onFree: (kind) => {
+    freeBuild = kind;
+    toast(buildingName(kind, match?.players[0].faction ?? 'humans'));
+  },
+  onCommand: (cmd) => issue(cmd),
+  onSettings: (next) => {
+    settings = next;
+    applySettings(false);
+  },
+  onLang: (lang) => {
+    settings = { ...settings, lang };
+    applySettings(false);
+  },
+  onToast: (text) => toast(text),
+});
 
 const controls = new Controls(canvas, {
   onSelectClick: (x, y, additive) => selectAt(x, y, additive),
@@ -51,13 +84,13 @@ function unlock(): void {
 window.addEventListener('pointerdown', unlock, { once: false });
 window.addEventListener('keydown', unlock, { once: false });
 
-function applySettings(): void {
+function applySettings(rerender = true): void {
   storeSettings(settings);
-  setLang(settings.lang);
+  if (getLang() !== settings.lang) setLang(settings.lang);
   audio.apply(settings);
   view.setQuality(settings.quality);
   document.body.style.filter = `brightness(${settings.brightness})`;
-  render();
+  if (rerender) render();
 }
 
 function saveNow(): void {
@@ -82,14 +115,15 @@ function startMatch(fromSave?: MatchSave): void {
   paused = false;
   buildKind = null;
   freeBuild = null;
+  ui.settingsOpen = false;
+  ui.confirmNew = false;
   toast(t('notify.grace'));
   render();
 }
 
-function toast(text: string): void {
+function toast(text: string, alert = false): void {
   toastTimer = 2.6;
-  const el = ui.querySelector('.toast');
-  if (el) el.textContent = text;
+  ui.showToast(text, alert);
 }
 
 function selectedUnits(): number[] {
@@ -211,6 +245,19 @@ function orderAt(cx: number, cy: number): void {
 
 function onKey(key: string, ctrl: boolean): void {
   if (key === 'escape') {
+    if (ui.dialog) {
+      ui.closeDialog();
+      return;
+    }
+    if (ui.confirmNew) {
+      ui.confirmNew = false;
+      render();
+      return;
+    }
+    if (ui.settingsOpen) {
+      ui.closeSettings();
+      return;
+    }
     if (screen === 'game') {
       paused = !paused;
       render();
@@ -242,249 +289,14 @@ function issue(cmd: Command): void {
   render();
 }
 
-function backdrop(folder: string, files: string[]): string {
-  return `<div class="scene-bg" aria-hidden="true">${files.map((file, i) => `<img src="./assets/craftpix/screens/${folder}/${file}" alt="" style="--i:${i}" />`).join('')}</div>`;
-}
-
-const SCENES = {
-  load: ['1-sky.webp', '2-jungle.webp', '3-tree.webp', '4-trees.webp', '5-road.webp', '6-grass.webp', '7-lianas.webp', '8-fireflies.webp'],
-  setup: ['1-sky.webp', '2-hills.webp', '3-ruins-bg.webp', '4-ruins.webp', '5-ruins2.webp', '6-statue.webp', '7-ground.webp'],
-  victory: ['1-bg.webp', '2-mountains.webp', '3-wall.webp', '4-columns.webp', '5-dragon.webp', '6-candles.webp', '7-floor.webp'],
-  defeat: ['1-sky.webp', '2-trees.webp', '3-wall.webp', '4-crypt.webp', '5-tree.webp', '6-graves.webp', '7-ground.webp', '8-bones.webp'],
-  pause: ['1-sky.webp', '2-hills.webp', '3-ruins-bg.webp', '4-ruins.webp', '5-statue.webp', '6-ground.webp'],
-  settings: ['1-bg.webp', '2-mountains.webp', '3-wall.webp', '4-columns.webp', '5-dragon.webp', '6-floor.webp'],
-};
-
 function render(): void {
-  const save = loadMatch();
-  if (screen === 'loading') {
-    ui.innerHTML = `<div class="screen">${backdrop('load', SCENES.load)}<div class="stack"><h1 class="title">${t('game.title')}</h1><div class="subtitle">${t('menu.loading')}</div></div></div>`;
-  } else if (screen === 'menu') {
-    ui.innerHTML = `
-      <div class="screen">
-        <div class="parallax" aria-hidden="true">
-          <img src="./assets/craftpix/menu/sky.webp" alt="" />
-        </div>
-        <div class="stack menu-panel">
-          <h1 class="title">${t('game.title')}</h1>
-          <div class="subtitle">${t('map.name')}</div>
-          ${save ? `<button data-act="continue">${t('menu.continue')}</button><button data-act="new">${t('menu.newGame')}</button>` : `<button data-act="play">${t('menu.play')}</button>`}
-        </div>
-        <button class="gear" data-act="settings" aria-label="${t('menu.settings')}">⚙</button>
-      </div>`;
-  } else if (screen === 'modes') {
-    ui.innerHTML = `
-      <div class="screen">${backdrop('setup', SCENES.setup)}<div class="stack">
-        <h1 class="title">${t('menu.modes')}</h1>
-        <button class="choice" data-act="skirmish">${t('menu.skirmish')}</button>
-        <button class="choice soon" disabled>${t('menu.story')}<small>${t('menu.storyGood')} · ${t('menu.storyBad')} · ${t('menu.comingSoon')}</small></button>
-        <button class="choice soon" disabled>${t('menu.multiplayer')}<small>${t('menu.comingSoon')}</small></button>
-        <button data-act="back">${t('menu.back')}</button>
-      </div></div>`;
-  } else if (screen === 'setup') {
-    ui.innerHTML = `
-      <div class="screen">${backdrop('setup', SCENES.setup)}<div class="modal">
-        <h2>${t('setup.title')}</h2>
-        <div class="row"><span>${t('setup.yourFaction')}</span><span>
-          <button data-act="pf-humans">${t('faction.humans')}</button>
-          <button data-act="pf-orcs">${t('faction.orcs')}</button>
-        </span></div>
-        <div class="help">${t(setup.playerFaction === 'humans' ? 'faction.humans.blurb' : 'faction.orcs.blurb')}</div>
-        <div class="row"><span>${t('setup.enemyFaction')}</span><span>
-          <button data-act="ef-humans">${t('faction.humans')}</button>
-          <button data-act="ef-orcs">${t('faction.orcs')}</button>
-        </span></div>
-        <div class="row"><span>${t('setup.difficulty')}</span><span>
-          <button data-act="d-easy">${t('diff.easy')}</button>
-          <button data-act="d-normal">${t('diff.normal')}</button>
-          <button data-act="d-hard">${t('diff.hard')}</button>
-        </span></div>
-        <div class="actions"><button data-act="begin">${t('setup.begin')}</button><button data-act="back">${t('menu.back')}</button></div>
-      </div></div>`;
-  } else if (screen === 'end' && match) {
-    const win = match.winner === 0;
-    ui.innerHTML = `
-      <div class="screen">${backdrop(win ? 'victory' : 'defeat', win ? SCENES.victory : SCENES.defeat)}<div class="modal">
-        <div class="stars">${win ? '<img src="./assets/craftpix/gui/star.webp" alt="" /><img src="./assets/craftpix/gui/star.webp" alt="" /><img src="./assets/craftpix/gui/star.webp" alt="" />' : '<img class="cross" src="./assets/craftpix/gui/cross.webp" alt="" />'}</div>
-        <h2>${t(win ? 'end.victory' : 'end.defeat')}</h2>
-        <p>${t(win ? 'end.victoryBody' : 'end.defeatBody')}</p>
-        <div>${t('end.time')}: ${formatTime(match.stats.time)}</div>
-        <div>${t('end.gold')}: ${match.stats.goldGathered[0]}</div>
-        <div>${t('end.gems')}: ${match.stats.gemsGathered[0]}</div>
-        <div>${t('end.trained')}: ${match.stats.unitsTrained[0]}</div>
-        <div>${t('end.lost')}: ${match.stats.buildingsLost[0]}</div>
-        <div>${t('end.kills')}: ${match.stats.kills[0]}</div>
-        <div class="actions"><button data-act="again">${t('end.again')}</button><button data-act="menu">${t('hud.toMenu')}</button></div>
-      </div></div>`;
-  } else if (screen === 'game' && match) {
-    ui.innerHTML = hudHtml(match, paused);
-    drawMinimap(match);
-  }
-  bind();
-}
-
-function hudHtml(m: Match, isPaused: boolean): string {
-  const p = m.players[0];
-  const sel = [...view.selected][0];
-  const unit = sel ? m.unit(sel) : undefined;
-  const building = sel && sel > 0 ? m.building(sel) : undefined;
-  const plotId = sel && sel < 0 ? -sel : 0;
-  let portrait = `<div class="help">${t('hud.idle')}</div>`;
-  let commands = '';
-  if (unit) {
-    const art = unit.kind === 'hero' ? `./assets/craftpix/cards/hero-${unit.faction === 'humans' ? 'human' : 'orc'}.webp` : `./assets/craftpix/cards/scene-${unit.faction === 'humans' ? 'human' : 'orc'}.webp`;
-    const pct = Math.max(0, Math.min(100, (unit.hp / unit.maxHp) * 100));
-    portrait = `<div class="hero-panel"><div class="round-portrait"><img src="${art}" alt="" /></div><div><b>${unitName(unit.kind, unit.faction)}</b><div class="bar"><i style="width:${pct}%"></i></div><div class="help">${unitDesc(unit.kind, unit.faction)}</div></div></div>`;
-    if (unit.kind === 'hero') {
-      portrait += `<div>${t('hud.level')} ${unit.level}</div><div class="circle-menu">
-        <button data-act="ab0">${t(`ability.${unit.faction}.0` as MsgKey)}</button>
-        <button data-act="ab1">${t(`ability.${unit.faction}.1` as MsgKey)}</button>
-      </div>`;
-    }
-  } else if (building) {
-    const faction = building.team === 1 ? m.players[1].faction : p.faction;
-    portrait = `<b>${buildingName(building.kind, faction)}</b><div class="help">${buildingDesc(building.kind, faction)}</div><div>${t('hud.hp')}: ${Math.ceil(building.hp)} / ${building.maxHp}</div>`;
-    if (building.kind === 'mine') portrait += `<div>${t('building.mine.level')}: ${building.level}</div>`;
-    if (building.team === 0 && building.progress >= 1) commands = buildingCommands(m, building.kind, building.id);
-  } else if (plotId) {
-    portrait = `<b>${t('hud.plot')}</b><div class="help">${t('hud.plotHint')}</div>`;
-    commands = (['house', 'sawmill', 'barracks', 'archery', 'heavy', 'tower'] as BuildingKind[])
-      .map((kind) => `<button data-build="${kind}">${buildingName(kind, p.faction)}<small>${BUILDING_COST[kind as 'house'].gold}</small></button>`)
-      .join('');
-  }
-  if (selectedBuilders().length) {
-    commands += `<button data-free="wall">${t('building.wall')}</button><button data-free="gate">${t('building.gate')}</button><button data-free="tower">${t('building.tower')}</button>`;
-  }
-  const hero = p.heroId ? m.unit(p.heroId) : undefined;
-  const heroCost = p.heroDead ? HERO_REVIVE_GEMS : HERO_RECRUIT_GEMS;
-  return `
-    <div class="hud-card topbar">
-      <span class="res"><img src="./assets/craftpix/items/coin.webp" alt="" /> ${t('hud.gold')} <b>${Math.floor(p.gold)}</b></span>
-      <span class="res"><img src="./assets/craftpix/items/gem.webp" alt="" /> ${t('hud.gems')} <b>${p.gems}</b></span>
-      <span>${t('hud.cap')} <b>${m.unitUsed(0)}/${m.unitCap(0)}</b></span>
-      <span>${t('town.rizhon')} · <b id="clock">${formatTime(m.time)}</b></span>
-      <button data-act="pause">${t('hud.menu')}</button>
-    </div>
-    <div class="hud-card toast ${toastTimer > 0 ? '' : 'hidden'}"></div>
-    <div class="bottom">
-      <canvas class="minimap" id="minimap" width="168" height="168"></canvas>
-      <div class="hud-card portrait">${portrait}
-        ${hero ? '' : `<button data-act="hero">${t(p.heroDead ? 'hud.revive' : 'hud.recruit')} (${heroCost})</button>`}
-        <div class="hero-ring item-row">${ITEMS.filter((i) => i.available).map((item) => `<button data-item="${item.id}"><img src="${itemIcon(item.id)}" alt="" /> ${t(`item.${item.id}` as MsgKey)} · ${item.gems}</button>`).join('')}</div>
-      </div>
-      <div class="hud-card commands hotbar">${commands}</div>
-    </div>
-    ${isPaused ? pauseHtml() : ''}`;
-}
-
-function buildingCommands(m: Match, kind: BuildingKind, id: number): string {
-  const faction = m.players[0].faction;
-  const train = (unit: UnitKind) => `<button data-train="${unit}" data-bid="${id}">${unitName(unit, faction)}<small>${UNIT_STATS[faction][unit].cost.gold}</small></button>`;
-  if (kind === 'townhall') return train('builder');
-  if (kind === 'barracks') return train('infantry') + `<button data-up="fireSwords" data-bid="${id}">${t('upgrade.fireSwords')}</button>`;
-  if (kind === 'archery') return train('archer') + `<button data-up="fireArrows" data-bid="${id}">${t('upgrade.fireArrows')}</button>`;
-  if (kind === 'heavy') return train('heavy');
-  if (kind === 'mine') {
-    const mine = m.building(id);
-    const cost = mine && mine.level < 3 ? MINE_UPGRADE_COST[mine.level] : 0;
-    return mine && mine.level < 3 ? `<button data-mine="${id}">${t('building.mine.upgrade')} · ${cost}</button>` : '';
-  }
-  return '';
-}
-
-function pauseHtml(): string {
-  return `<div class="screen">${backdrop('pause', SCENES.pause)}<div class="modal">
-    <h2>${t('hud.paused')}</h2>
-    <div class="actions">
-      <button data-act="resume">${t('hud.resume')}</button>
-      <button data-act="save">${t('hud.save')}</button>
-      <button data-act="load">${t('hud.load')}</button>
-      <button data-act="settings">${t('menu.settings')}</button>
-      <button data-act="menu">${t('hud.toMenu')}</button>
-    </div>
-    <p class="help">${t('settings.controlsBody')}</p>
-  </div></div>`;
-}
-
-function settingsHtml(): string {
-  return `<div class="screen">${backdrop('settings', SCENES.settings)}<div class="modal">
-    <h2>${t('settings.title')}</h2>
-    ${slider('master', settings.master)}
-    ${slider('music', settings.music)}
-    ${slider('sfx', settings.sfx)}
-    ${slider('brightness', settings.brightness)}
-    <div class="row"><span>${t('settings.mute')}</span><input data-set="mute" type="checkbox" ${settings.mute ? 'checked' : ''}/></div>
-    <div class="row"><span>${t('settings.quality')}</span><span>
-      <button data-q="low">${t('settings.quality.low')}</button>
-      <button data-q="medium">${t('settings.quality.medium')}</button>
-      <button data-q="high">${t('settings.quality.high')}</button>
-    </span></div>
-    <div class="row"><span>${t('settings.language')}</span><span>
-      <button data-lang="en">${t('settings.lang.en')}</button>
-      <button data-lang="ru">${t('settings.lang.ru')}</button>
-    </span></div>
-    <p class="help">${t('settings.saveHelp')}</p>
-    <div class="actions">
-      <button data-act="export">${t('settings.export')}</button>
-      <button data-act="import">${t('settings.import')}</button>
-      <button data-act="close-settings">${t('menu.back')}</button>
-    </div>
-    <p class="help">${t('settings.controlsBody')}</p>
-  </div></div>`;
-}
-
-function slider(key: 'master' | 'music' | 'sfx' | 'brightness', value: number): string {
-  const label = key === 'brightness' ? t('settings.brightness') : t(`settings.${key}` as MsgKey);
-  const max = key === 'brightness' ? 1.4 : 1;
-  return `<div class="row"><span>${label}</span><input data-set="${key}" type="range" min="0.4" max="${max}" step="0.01" value="${value}"/></div>`;
-}
-
-let settingsOpen = false;
-let settingsReturn: 'loading' | 'menu' | 'modes' | 'setup' | 'game' | 'end' = 'menu';
-
-function bind(): void {
-  ui.querySelectorAll<HTMLElement>('[data-act]').forEach((el) => el.addEventListener('click', () => act(el.dataset.act!)));
-  ui.querySelectorAll<HTMLElement>('[data-build]').forEach((el) => el.addEventListener('click', () => {
-    buildKind = el.dataset.build as BuildingKind;
-    toast(t('hud.plotHint'));
-  }));
-  ui.querySelectorAll<HTMLElement>('[data-free]').forEach((el) => el.addEventListener('click', () => {
-    freeBuild = el.dataset.free as BuildingKind;
-    toast(buildingName(freeBuild, match?.players[0].faction ?? 'humans'));
-  }));
-  ui.querySelectorAll<HTMLElement>('[data-train]').forEach((el) => el.addEventListener('click', () => issue({ type: 'train', buildingId: Number(el.dataset.bid), unit: el.dataset.train as UnitKind })));
-  ui.querySelectorAll<HTMLElement>('[data-up]').forEach((el) => el.addEventListener('click', () => issue({ type: 'upgrade', buildingId: Number(el.dataset.bid), upgrade: el.dataset.up as 'fireSwords' })));
-  ui.querySelectorAll<HTMLElement>('[data-mine]').forEach((el) => el.addEventListener('click', () => issue({ type: 'upgradeMine', buildingId: Number(el.dataset.mine) })));
-  ui.querySelectorAll<HTMLElement>('[data-item]').forEach((el) => el.addEventListener('click', () => {
-    const id = el.dataset.item as ItemId;
-    const def = ITEMS.find((i) => i.id === id);
-    if (def?.consumable && match?.players[0].items.includes(id)) issue({ type: 'useItem', item: id });
-    else issue({ type: 'buyItem', item: id });
-  }));
-  ui.querySelectorAll<HTMLInputElement>('[data-set]').forEach((el) => el.addEventListener('input', () => {
-    const key = el.dataset.set as keyof Settings;
-    if (key === 'mute') settings.mute = el.checked;
-    else (settings[key] as number) = Number(el.value);
-    applySettings();
-    openSettings();
-  }));
-  ui.querySelectorAll<HTMLElement>('[data-q]').forEach((el) => el.addEventListener('click', () => { settings.quality = el.dataset.q as Settings['quality']; applySettings(); openSettings(); }));
-  ui.querySelectorAll<HTMLElement>('[data-lang]').forEach((el) => el.addEventListener('click', () => { settings.lang = el.dataset.lang as Settings['lang']; applySettings(); openSettings(); }));
-}
-
-function openSettings(): void {
-  settingsOpen = true;
-  ui.innerHTML = settingsHtml();
-  bind();
+  ui.render();
 }
 
 function act(name: string): void {
   audio.play('click');
   if (name === 'play' || name === 'new') {
-    if (name === 'new' && loadMatch()) {
-      if (!confirm(`${t('menu.startOver')}\n${t('menu.startOverBody')}`)) return;
-      clearMatch();
-    }
+    if (name === 'new') clearMatch();
     screen = 'modes';
     render();
   } else if (name === 'continue') {
@@ -494,74 +306,21 @@ function act(name: string): void {
     screen = 'setup';
     render();
   } else if (name === 'back') {
-    screen = 'menu';
+    screen = screen === 'setup' ? 'modes' : 'menu';
     render();
   } else if (name === 'begin') startMatch();
   else if (name.startsWith('pf-')) { setup.playerFaction = name.endsWith('orcs') ? 'orcs' : 'humans'; render(); }
   else if (name.startsWith('ef-')) { setup.enemyFaction = name.endsWith('orcs') ? 'orcs' : 'humans'; render(); }
   else if (name.startsWith('d-')) { setup.difficulty = name.slice(2) as Difficulty; render(); }
-  else if (name === 'settings') { settingsReturn = screen; openSettings(); }
-  else if (name === 'close-settings') { settingsOpen = false; screen = settingsReturn; render(); }
   else if (name === 'pause') { paused = true; render(); }
   else if (name === 'resume') { paused = false; render(); }
   else if (name === 'save') { saveNow(); toast(t('notify.saved')); paused = false; render(); }
   else if (name === 'load') { const save = loadMatch(); if (save) startMatch(save); }
-  else if (name === 'menu' || name === 'again') { saveNow(); match = null; screen = name === 'again' ? 'setup' : 'menu'; render(); }
+  else if (name === 'menu' || name === 'again') { saveNow(); match = null; screen = name === 'again' ? 'setup' : 'menu'; paused = false; render(); }
   else if (name === 'hero') issue({ type: 'recruitHero' });
-  else if (name === 'ab0') abilityAim = 0;
-  else if (name === 'ab1') abilityAim = 1;
-  else if (name === 'export') {
-    const save = loadMatch();
-    if (save) void navigator.clipboard?.writeText(exportSave(save));
-    toast(t('settings.exported'));
-  } else if (name === 'import') {
-    const text = prompt(t('settings.import')) ?? '';
-    try {
-      const save = importSave(text);
-      storeMatch(save);
-      toast(t('settings.imported'));
-    } catch {
-      toast(t('settings.importFail'));
-    }
-  }
-}
-
-function drawMinimap(m: Match): void {
-  const c = ui.querySelector<HTMLCanvasElement>('#minimap');
-  if (!c) return;
-  const ctx = c.getContext('2d');
-  if (!ctx) return;
-  const w = c.width;
-  ctx.clearRect(0, 0, w, w);
-  ctx.fillStyle = '#6f8f45';
-  ctx.beginPath();
-  ctx.arc(w / 2, w / 2, w / 2, 0, Math.PI * 2);
-  ctx.fill();
-  const scale = w / 192;
-  for (const b of m.buildings) {
-    if (!b.alive) continue;
-    if (b.team === 1 && !m.fogExplored[Math.floor(b.z / 2.4) * 80 + Math.floor(b.x / 2.4)]) continue;
-    ctx.fillStyle = b.team === 0 ? '#4d86ff' : b.team === 1 ? '#d45348' : '#d4b06a';
-    ctx.fillRect(b.x * scale - 2, b.z * scale - 2, 4, 4);
-  }
-  for (const u of m.units) {
-    if (!u.alive || (u.team === 1 && !m.visibleToPlayer(u.x, u.z))) continue;
-    ctx.fillStyle = u.team === 0 ? '#9ec0ff' : '#ffb0a8';
-    ctx.fillRect(u.x * scale, u.z * scale, 2, 2);
-  }
-}
-
-function itemIcon(id: ItemId): string {
-  if (id === 'yablaka') return './assets/craftpix/items/apple.webp';
-  if (id === 'megaBihSword') return './assets/craftpix/gui/sword.webp';
-  if (id === 'braceletOfSoften') return './assets/craftpix/gui/shield.webp';
-  if (id === 'ringOfJu') return './assets/craftpix/gui/gem.webp';
-  return './assets/craftpix/items/gem.webp';
-}
-
-function formatTime(sec: number): string {
-  const s = Math.floor(sec);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  else if (name === 'stance') issue({ type: 'stance' } as unknown as Command);
+  else if (name === 'ab0') { abilityAim = 0; toast(t('hud.aim')); }
+  else if (name === 'ab1') { abilityAim = 1; toast(t('hud.aim')); }
 }
 
 function handleEvents(): void {
@@ -578,7 +337,7 @@ function handleEvents(): void {
     else if (ev.type === 'built') audio.play('built');
     else if (ev.type === 'trained' && ev.team === 0) audio.play('train');
     else if (ev.type === 'levelup') { audio.play('level'); view.burst(ev.x, 2, ev.z, 0xffe08a, 12, 0.7); }
-    else if (ev.type === 'underAttack') { audio.play('alert'); toast(t('notify.underAttack')); }
+    else if (ev.type === 'underAttack') { audio.play('alert'); toast(t('notify.underAttack'), true); }
     else if (ev.type === 'notify' && ev.key) toast(t(ev.key as MsgKey));
     else if (ev.type === 'end') {
       audio.play(ev.winner === 0 ? 'victory' : 'defeat');
@@ -607,17 +366,11 @@ function frame(now: number): void {
     }
     if (toastTimer > 0) {
       toastTimer -= dt;
-      const el = ui.querySelector('.toast');
-      if (el && toastTimer <= 0) el.classList.add('hidden');
+      if (toastTimer <= 0) ui.hideToast();
     }
     view.sync(match, dt, Math.min(1, acc / 0.05));
     view.draw();
-    if (Math.floor(now / 250) !== Math.floor((now - dt * 1000) / 250)) {
-      const gold = ui.querySelector('.topbar b');
-      if (gold && match) gold.textContent = String(Math.floor(match.players[0].gold));
-      const clock = ui.querySelector('#clock');
-      if (clock && match) clock.textContent = formatTime(match.time);
-    }
+    if (Math.floor(now / 250) !== Math.floor((now - dt * 1000) / 250)) ui.tickHud();
   } else if (screen !== 'game') {
     view.renderMenu(dt);
   } else if (match) {
@@ -628,15 +381,12 @@ function frame(now: number): void {
 }
 
 window.addEventListener('resize', () => view.resize());
-onLang(() => { if (!settingsOpen) render(); });
-applySettings();
-render();
-requestAnimationFrame(frame);
+onLang(() => render());
+applySettings(true);
 window.setTimeout(() => {
   if (screen === 'loading') {
     screen = 'menu';
     render();
   }
 }, 1400);
-void getLang;
-void DIFFICULTY;
+requestAnimationFrame(frame);

@@ -140,7 +140,7 @@ function buildingCommands(match: Match, kind: BuildingKind, id: number): string 
 
 function cmdIcon(attrs: string, icon: string, label: string, desc: string, cost: string, hotkey?: string): string {
   const tip = `${label}|${desc}|${cost}${hotkey ? ` · ${t('hud.hotkey', { key: hotkey })}` : ''}`;
-  return `<button class="cmd" ${attrs} data-tip="${escapeAttr(tip)}"><img src="${icon}" alt="" /><span>${label}</span>${hotkey ? `<i class="hk">${hotkey}</i>` : ''}</button>`;
+  return `<button class="cmd" ${attrs} data-tip="${escapeAttr(tip)}"><img src="${icon}" alt="" /><span>${label}</span>${cost ? `<small>${cost}</small>` : ''}${hotkey ? `<i class="hk">${hotkey}</i>` : ''}</button>`;
 }
 
 function itemCmd(id: ItemId, owned: boolean, gems: number, consumable: boolean): string {
@@ -148,7 +148,7 @@ function itemCmd(id: ItemId, owned: boolean, gems: number, consumable: boolean):
   const desc = t(`item.${id}.desc` as MsgKey);
   const action = owned && consumable ? t('hud.use') : t('cost.gems', { gems });
   const icon = id === 'yablaka' ? UI.apple : id === 'megaBihSword' ? UI.sword : id === 'braceletOfSoften' ? UI.shield : UI.ring;
-  return `<button class="cmd" data-item="${id}" data-tip="${escapeAttr(`${name}|${desc}|${action}`)}"><img src="${icon}" alt="" /><span>${name}</span></button>`;
+  return `<button class="cmd" data-item="${id}" data-tip="${escapeAttr(`${name}|${desc}|${action}`)}"><img src="${icon}" alt="" /><span>${name}</span><small>${action}</small></button>`;
 }
 
 function costLine(gold: number, time: number): string {

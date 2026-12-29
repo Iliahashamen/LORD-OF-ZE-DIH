@@ -4,7 +4,7 @@ import { ITEMS } from '../data/items';
 import { getLang, t, type MsgKey } from '../i18n';
 import type { Match } from '../sim/match';
 import { buildingDesc, buildingName, unitDesc, unitName } from './labels';
-import { buildingIcon, heroArt, iconAsset, UI, unitIcon } from './assets';
+import { abilityIcon, buildingIcon, commandIcon, heroArt, itemIcon, stanceIcon, unitIcon, upgradeIcon } from './assets';
 import { clampPct, formatTime, gemWord } from './format';
 
 export interface HudView {
@@ -28,7 +28,7 @@ export function hudHtml(match: Match, view: HudView): string {
   let ring = '';
 
   if (unit) {
-    const art = unit.kind === 'hero' ? heroArt(unit.faction) : unitIcon(unit.kind);
+    const art = unit.kind === 'hero' ? heroArt(unit.faction) : unitIcon(unit.kind, unit.faction);
     const members = UNIT_STATS[unit.faction][unit.kind].members;
     portrait = `<div class="hero-panel"><div class="round-portrait"><img src="${art}" alt="" /></div><div>
       <b>${unitName(unit.kind, unit.faction)}</b>
@@ -45,11 +45,11 @@ export function hudHtml(match: Match, view: HudView): string {
           ${abilityBtn(unit.faction, 0, unit.abilityCd[0], 18)}
           ${abilityBtn(unit.faction, 1, unit.abilityCd[1], 12)}
         </div>`;
-      commands += cmdIcon('data-act="stance"', iconAsset('stance'), t('hud.stance'), t('hud.stance.desc'), '', 'F');
+      commands += cmdIcon('data-act="stance"', stanceIcon(unit.stance), t('hud.stance'), t('hud.stance.desc'), '', 'Q');
     }
   } else if (building) {
     const faction = building.team === 1 ? match.players[1].faction : p.faction;
-    portrait = `<div class="hero-panel"><div class="round-portrait"><img src="${buildingIcon(building.kind)}" alt="" /></div><div>
+    portrait = `<div class="hero-panel"><div class="round-portrait"><img src="${buildingIcon(building.kind, faction)}" alt="" /></div><div>
       <b>${buildingName(building.kind, faction)}</b>
       <div class="bar"><i data-hp-bar style="width:${clampPct(building.hp, building.maxHp)}%"></i></div>
       <div class="help" data-hp-id="${building.id}">${t('hud.hp')}: ${Math.ceil(building.hp)} / ${building.maxHp}</div>
@@ -65,15 +65,15 @@ export function hudHtml(match: Match, view: HudView): string {
   }
 
   if (builders.length) {
-    commands += cmdIcon('data-free="wall"', buildingIcon('wall'), t('building.wall'), t('building.wall.desc'), costLine(BUILDING_COST.wall.gold, BUILDING_COST.wall.time), 'V');
-    commands += cmdIcon('data-free="gate"', buildingIcon('gate'), t('building.gate'), t('building.gate.desc'), costLine(BUILDING_COST.gate.gold, BUILDING_COST.gate.time), 'G');
-    commands += cmdIcon('data-free="tower"', buildingIcon('tower'), t('building.tower'), t('building.tower.desc'), costLine(BUILDING_COST.tower.gold, BUILDING_COST.tower.time), 'T');
+    commands += cmdIcon('data-free="wall"', buildingIcon('wall', p.faction), t('building.wall'), t('building.wall.desc'), costLine(BUILDING_COST.wall.gold, BUILDING_COST.wall.time), 'V');
+    commands += cmdIcon('data-free="gate"', buildingIcon('gate', p.faction), t('building.gate'), t('building.gate.desc'), costLine(BUILDING_COST.gate.gold, BUILDING_COST.gate.time), 'G');
+    commands += cmdIcon('data-free="tower"', buildingIcon('tower', p.faction), t('building.tower'), t('building.tower.desc'), costLine(BUILDING_COST.tower.gold, BUILDING_COST.tower.time), 'T');
   }
 
   const hero = p.heroId ? match.unit(p.heroId) : undefined;
   const heroCost = p.heroDead ? HERO_REVIVE_GEMS : HERO_RECRUIT_GEMS;
   if (!hero) {
-    commands += cmdIcon('data-act="hero"', iconAsset('hero'), t(p.heroDead ? 'hud.revive' : 'hud.recruit'), t(p.faction === 'humans' ? 'hero.humans.desc' : 'hero.orcs.desc'), gemCost(heroCost));
+    commands += cmdIcon('data-act="hero"', unitIcon('hero', p.faction), t(p.heroDead ? 'hud.revive' : 'hud.recruit'), t(p.faction === 'humans' ? 'hero.humans.desc' : 'hero.orcs.desc'), gemCost(heroCost));
   }
   for (const item of ITEMS.filter((i) => i.available)) {
     commands += itemCmd(item.id, p.items.includes(item.id), item.gems, item.consumable);
@@ -82,8 +82,8 @@ export function hudHtml(match: Match, view: HudView): string {
   const town = p.faction === 'humans' ? t('town.rizhon') : t('town.bomboklat');
   return `
     <div class="hud-card topbar">
-      <span class="res"><img src="${iconAsset('gold')}" alt="" /> ${t('hud.gold')} <b data-gold>${Math.floor(p.gold)}</b></span>
-      <span class="res gems"><img src="${iconAsset('gem')}" alt="" /> ${t('hud.gems')} <b data-gems>${p.gems}</b></span>
+      <span class="res"><img src="${commandIcon('gold')}" alt="" /> ${t('hud.gold')} <b data-gold>${Math.floor(p.gold)}</b></span>
+      <span class="res gems"><img src="${commandIcon('gem')}" alt="" /> ${t('hud.gems')} <b data-gems>${p.gems}</b></span>
       <span>${t('hud.cap')} <b data-cap>${match.unitUsed(0)}/${match.unitCap(0)}</b></span>
       <span>${town} · <b id="clock">${formatTime(match.time)}</b></span>
       <button data-act="pause" data-tip="${t('hud.menu')}">${t('hud.menu')}</button>
@@ -106,7 +106,7 @@ function buildRing(faction: 'humans' | 'orcs'): string {
     const rad = (angle * Math.PI) / 180;
     const x = 111 + Math.cos(rad) * 108;
     const y = 111 + Math.sin(rad) * 108;
-    return `<div style="left:${x}px;top:${y}px">${cmdIcon(`data-build="${kind}"`, buildingIcon(kind), buildingName(kind, faction), buildingDesc(kind, faction), t('cost.gold', { gold: cost.gold }), hotkeyFor(kind))}</div>`;
+    return `<div style="left:${x}px;top:${y}px">${cmdIcon(`data-build="${kind}"`, buildingIcon(kind, faction), buildingName(kind, faction), buildingDesc(kind, faction), t('cost.gold', { gold: cost.gold }), hotkeyFor(kind))}</div>`;
   }).join('');
   return `<div class="build-ring">${buttons}</div>`;
 }
@@ -116,27 +116,27 @@ function abilityBtn(faction: 'humans' | 'orcs', slot: 0 | 1, cd: number, max: nu
   const desc = t(`ability.${faction}.${slot}.desc` as MsgKey);
   const pct = cd > 0 ? Math.min(100, (cd / max) * 100) : 0;
   const cool = cd > 0 ? t('hud.cooldown', { time: Math.ceil(cd) }) : t('hud.ability');
-  return `<button data-act="ab${slot}" data-cd-max="${max}" data-tip="${name}|${desc}|${cool}" ${cd > 0 ? 'disabled' : ''}>${name}<small>${cool}</small><i class="cd" style="--cd:${pct}"></i></button>`;
+  return `<button data-act="ab${slot}" data-cd-max="${max}" data-tip="${name}|${desc}|${cool}" ${cd > 0 ? 'disabled' : ''}><img src="${abilityIcon(faction, slot)}" alt="" />${name}<small>${cool}</small><i class="cd" style="--cd:${pct}"></i></button>`;
 }
 
 function buildingCommands(match: Match, kind: BuildingKind, id: number): string {
   const faction = match.players[0].faction;
   const train = (unit: UnitKind) => {
     const stats = UNIT_STATS[faction][unit];
-    return cmdIcon(`data-train="${unit}" data-bid="${id}"`, unitIcon(unit), unitName(unit, faction), unitDesc(unit, faction), costLine(stats.cost.gold, stats.cost.time));
+    return cmdIcon(`data-train="${unit}" data-bid="${id}"`, unitIcon(unit, faction), unitName(unit, faction), unitDesc(unit, faction), costLine(stats.cost.gold, stats.cost.time));
   };
   if (kind === 'townhall') return train('builder');
   if (kind === 'barracks') {
-    return train('infantry') + cmdIcon(`data-up="fireSwords" data-bid="${id}"`, iconAsset('upgrade'), t('upgrade.fireSwords'), t('upgrade.fireSwords.desc'), costLine(UPGRADE_COST.fireSwords.gold, UPGRADE_COST.fireSwords.time));
+    return train('infantry') + cmdIcon(`data-up="fireSwords" data-bid="${id}"`, upgradeIcon('fireSwords'), t('upgrade.fireSwords'), t('upgrade.fireSwords.desc'), costLine(UPGRADE_COST.fireSwords.gold, UPGRADE_COST.fireSwords.time));
   }
   if (kind === 'archery') {
-    return train('archer') + cmdIcon(`data-up="fireArrows" data-bid="${id}"`, iconAsset('upgrade'), t('upgrade.fireArrows'), t('upgrade.fireArrows.desc'), costLine(UPGRADE_COST.fireArrows.gold, UPGRADE_COST.fireArrows.time));
+    return train('archer') + cmdIcon(`data-up="fireArrows" data-bid="${id}"`, upgradeIcon('fireArrows'), t('upgrade.fireArrows'), t('upgrade.fireArrows.desc'), costLine(UPGRADE_COST.fireArrows.gold, UPGRADE_COST.fireArrows.time));
   }
   if (kind === 'heavy') return train('heavy');
   if (kind === 'mine') {
     const mine = match.building(id);
     const cost = mine && mine.level < 3 ? MINE_UPGRADE_COST[mine.level] : 0;
-    return mine && mine.level < 3 ? cmdIcon(`data-mine="${id}"`, iconAsset('mine'), t('building.mine.upgrade'), t('building.mine.desc'), costLine(cost, 10)) : '';
+    return mine && mine.level < 3 ? cmdIcon(`data-mine="${id}"`, upgradeIcon('mine'), t('building.mine.upgrade'), t('building.mine.desc'), costLine(cost, 10)) : '';
   }
   return '';
 }
@@ -150,8 +150,7 @@ function itemCmd(id: ItemId, owned: boolean, gems: number, consumable: boolean):
   const name = t(`item.${id}` as MsgKey);
   const desc = t(`item.${id}.desc` as MsgKey);
   const action = owned && consumable ? t('hud.use') : gemCost(gems);
-  const icon = id === 'yablaka' ? UI.apple : id === 'megaBihSword' ? UI.sword : id === 'braceletOfSoften' ? UI.shield : UI.ring;
-  return `<button class="cmd" data-item="${id}" data-tip="${escapeAttr(`${name}|${desc}|${action}`)}"><img src="${icon}" alt="" /><span>${name}</span><small>${action}</small></button>`;
+  return `<button class="cmd" data-item="${id}" data-tip="${escapeAttr(`${name}|${desc}|${action}`)}"><img src="${itemIcon(id)}" alt="" /><span>${name}</span><small>${action}</small></button>`;
 }
 
 function gemCost(gems: number): string {

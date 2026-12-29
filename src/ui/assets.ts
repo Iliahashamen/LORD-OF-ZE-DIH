@@ -1,3 +1,6 @@
+import type { FactionId, ItemId } from '../data/ids';
+import { iconSrc, type IconId } from './iconset';
+
 const BASE = './ui';
 
 export function uiAsset(name: string): string {
@@ -42,26 +45,55 @@ export function sceneArt(faction: 'humans' | 'orcs'): string {
   return faction === 'humans' ? UI.sceneHuman : UI.sceneOrc;
 }
 
-export function buildingIcon(kind: string): string {
-  const map: Record<string, string> = {
-    house: 'house',
-    sawmill: 'sawmill',
-    barracks: 'barracks',
-    archery: 'archery',
-    heavy: 'heavy',
-    tower: 'tower',
-    wall: 'wall',
-    gate: 'gate',
-    townhall: 'house',
-    mine: 'mine',
-  };
-  return iconAsset(map[kind] ?? 'house');
+export function commandIcon(id: IconId): string {
+  return iconSrc(id);
 }
 
-export function unitIcon(kind: string): string {
-  if (kind === 'builder') return iconAsset('builder');
-  if (kind === 'infantry') return iconAsset('infantry');
-  if (kind === 'archer') return iconAsset('archer');
-  if (kind === 'heavy') return iconAsset('heavy');
-  return iconAsset('hero');
+export function buildingIcon(kind: string, faction: FactionId = 'humans'): string {
+  if (kind === 'house') return iconSrc(faction === 'orcs' ? 'burrow' : 'house');
+  if (kind === 'heavy') return iconSrc(faction === 'orcs' ? 'beastpit' : 'stables');
+  if (kind === 'townhall') return iconSrc('townhall');
+  if (kind === 'mine') return iconSrc('mine');
+  if (kind === 'sawmill') return iconSrc('sawmill');
+  if (kind === 'barracks') return iconSrc('barracks');
+  if (kind === 'archery') return iconSrc('archery');
+  if (kind === 'tower') return iconSrc('tower');
+  if (kind === 'wall') return iconSrc('wall');
+  if (kind === 'gate') return iconSrc('gate');
+  if (kind === 'crystal') return iconSrc('crystal');
+  if (kind === 'catapult') return iconSrc('catapult');
+  return iconSrc('house');
+}
+
+export function unitIcon(kind: string, faction: FactionId = 'humans'): string {
+  if (kind === 'builder') return iconSrc('builder');
+  if (kind === 'infantry') return iconSrc(faction === 'orcs' ? 'orcgrunt' : 'swordsman');
+  if (kind === 'archer') return iconSrc(faction === 'orcs' ? 'orcarcher' : 'archer');
+  if (kind === 'spear' || kind === 'spearman') return iconSrc('spearman');
+  if (kind === 'heavy') return iconSrc(faction === 'orcs' ? 'troll' : 'cavalry');
+  if (kind === 'hero') return iconSrc(faction === 'orcs' ? 'zazi' : 'king');
+  return iconSrc('hero');
+}
+
+export function abilityIcon(faction: FactionId, slot: 0 | 1): string {
+  if (faction === 'orcs') return iconSrc(slot === 0 ? 'warhowl' : 'toothsmash');
+  return iconSrc(slot === 0 ? 'rally' : 'crownstrike');
+}
+
+export function stanceIcon(stance: 'melee' | 'ranged' = 'melee'): string {
+  return iconSrc(stance === 'ranged' ? 'stanceBow' : 'stanceSword');
+}
+
+export function itemIcon(id: ItemId): string {
+  if (id === 'ringOfJu') return iconSrc('ringOfJu');
+  if (id === 'megaBihSword') return iconSrc('megaBihSword');
+  if (id === 'yablaka') return iconSrc('yablaka');
+  if (id === 'braceletOfSoften') return iconSrc('braceletOfSoften');
+  return iconSrc('hero');
+}
+
+export function upgradeIcon(id: 'fireSwords' | 'fireArrows' | 'mine'): string {
+  if (id === 'fireSwords') return iconSrc('fireSwords');
+  if (id === 'fireArrows') return iconSrc('fireArrows');
+  return iconSrc('mineUpgrade');
 }

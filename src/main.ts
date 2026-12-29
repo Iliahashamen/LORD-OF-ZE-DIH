@@ -12,10 +12,13 @@ import { Match } from './sim/match';
 import type { Command } from './sim/types';
 import { buildingName } from './ui/labels';
 import { GameUi, type Screen } from './ui/shell';
+import { resetTimeline, sampleTimeline } from './ui/timeline';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 canvas.tabIndex = 0;
 (window as unknown as { __lozdCamera: () => { x: number; z: number; dist: number } }).__lozdCamera = () => ({ x: view.target.x, z: view.target.z, dist: view.dist });
+(window as unknown as { __lozdMatch: () => Match | null }).__lozdMatch = () => match;
+(window as unknown as { __lozdScreen: (x: number, z: number) => { x: number; y: number } }).__lozdScreen = (x, z) => view.screenPoint(x, z);
 const overlay = document.querySelector<HTMLDivElement>('#overlay')!;
 const uiRoot = document.querySelector<HTMLDivElement>('#ui')!;
 
@@ -58,6 +61,12 @@ const ui = new GameUi({
   onAct: (name) => act(name),
   onBuild: (kind) => {
     buildKind = kind;
+    const plotId = [...view.selected].find((id) => id < 0);
+    const plot = plotId && match ? match.map.plots.find((p) => p.id === -plotId) : undefined;
+    if (plot) {
+      placeAt(plot.x, plot.z);
+      return;
+    }
     toast(t('hud.plotHint'));
   },
   onFree: (kind) => {
@@ -149,6 +158,8 @@ function saveNow(): void {
 
 function startMatch(fromSave?: MatchSave): void {
   match = fromSave ? Match.deserialize(fromSave.raw) : new Match({ ...setup, seed: Date.now() % 100000 });
+  resetTimeline();
+  sampleTimeline(match, true);
   view.loadMap(match.map);
   view.focusTown(match.map.playerTown.x, match.map.playerTown.z);
   view.selected.clear();
@@ -175,6 +186,13 @@ function selectedUnits(): number[] {
 function selectedBuilders(): number[] {
   if (!match) return [];
   return selectedUnits().filter((id) => match!.unit(id)?.kind === 'builder');
+}
+
+function buildersForBuild(): number[] {
+  const selected = selectedBuilders();
+  if (selected.length) return selected;
+  if (!match) return [];
+  return match.units.filter((u) => u.alive && u.team === 0 && u.kind === 'builder').map((u) => u.id);
 }
 
 function selectAt(cx: number, cy: number, additive: boolean): void {
@@ -228,7 +246,7 @@ function boxSelect(x0: number, y0: number, x1: number, y1: number, additive: boo
 
 function placeAt(x: number, z: number): void {
   if (!match) return;
-  const builders = selectedBuilders();
+  const builders = buildersForBuild();
   if (!builders.length) {
     toast(t('notify.needBuilders'));
     return;
@@ -390,6 +408,7 @@ function handleEvents(): void {
     else if (ev.type === 'notify' && ev.key) toast(t(ev.key as MsgKey));
     else if (ev.type === 'end') {
       audio.play(ev.winner === 0 ? 'victory' : 'defeat');
+      if (match) sampleTimeline(match, true);
       clearMatch();
       screen = 'end';
       render();
@@ -424,6 +443,7 @@ function frame(now: number): void {
     view.sync(match, dt, Math.min(1, acc / 0.05));
     view.draw();
     if (Math.floor(now / 250) !== Math.floor((now - dt * 1000) / 250)) ui.tickHud();
+    sampleTimeline(match);
   } else if (screen !== 'game') {
     view.renderMenu(dt);
   } else if (match) {
@@ -457,5 +477,5 @@ window.setTimeout(() => {
     screen = 'menu';
     render();
   }
-}, 1400);
+}, 2200);
 requestAnimationFrame(frame);

@@ -6,10 +6,12 @@ import type { Match } from '../sim/match';
 import type { Command } from '../sim/types';
 import { hudHtml, patchHud } from './hud';
 import { hintCount, hintHtml, hintsDone, markHintsDone } from './hints';
-import { confirmHtml, endHtml, loadingHtml, menuHtml, modesHtml, pauseHtml, saveDialogHtml, setupHtml, type SetupState } from './menus';
+import { confirmHtml, endHtml, loadTipCount, loadTipKey, loadingHtml, menuHtml, modesHtml, pauseHtml, saveDialogHtml, setupHtml, type SetupState } from './menus';
+import { drawStatGraph } from './graph';
 import { drawMinimap } from './minimap';
 import { settingsHtml } from './settings';
 import { applyUiTheme } from './theme';
+import { timelineSamples } from './timeline';
 
 export type Screen = 'loading' | 'menu' | 'modes' | 'setup' | 'game' | 'end';
 
@@ -45,6 +47,8 @@ export class GameUi {
   dialog: 'export' | 'import' | null = null;
   dialogText = '';
   settingsReturn: Screen = 'menu';
+  private loadTip = 0;
+  private loadTimer = 0;
 
   constructor(private host: UiHost) {
     applyUiTheme();
@@ -77,8 +81,10 @@ export class GameUi {
     } else if (this.settingsOpen) {
       this.host.root.innerHTML = settingsHtml(this.host.getSettings());
     } else if (screen === 'loading') {
-      this.host.root.innerHTML = loadingHtml();
+      this.host.root.innerHTML = loadingHtml(this.loadTip);
+      this.startLoadTips();
     } else if (screen === 'menu') {
+      this.stopLoadTips();
       this.host.root.innerHTML = menuHtml(this.host.hasSave());
     } else if (screen === 'modes') {
       this.host.root.innerHTML = modesHtml();
@@ -86,7 +92,11 @@ export class GameUi {
       this.host.root.innerHTML = setupHtml(this.host.getSetup());
     } else if (screen === 'end' && match) {
       this.host.root.innerHTML = endHtml(match);
-    } else if (screen === 'game' && match) {
+      drawStatGraph(this.host.root, timelineSamples());
+    } else {
+      this.stopLoadTips();
+    }
+    if (screen === 'game' && match && !this.dialog && !this.confirmNew && !this.settingsOpen) {
       this.host.root.innerHTML = hudHtml(match, {
         selected: this.host.getSelected(),
         toast: this.toast,
@@ -138,6 +148,25 @@ export class GameUi {
     this.dialog = null;
     this.dialogText = '';
     this.render();
+  }
+
+  private startLoadTips(): void {
+    if (this.loadTimer) return;
+    this.loadTimer = window.setInterval(() => {
+      if (this.host.getScreen() !== 'loading') {
+        this.stopLoadTips();
+        return;
+      }
+      this.loadTip = (this.loadTip + 1) % loadTipCount();
+      const el = this.host.root.querySelector('[data-load-tip]');
+      if (el) el.textContent = t(loadTipKey(this.loadTip));
+    }, 1600);
+  }
+
+  private stopLoadTips(): void {
+    if (!this.loadTimer) return;
+    window.clearInterval(this.loadTimer);
+    this.loadTimer = 0;
   }
 
   private bind(): void {

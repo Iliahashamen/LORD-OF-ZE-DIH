@@ -45,6 +45,16 @@ describe('side match', () => {
     expect(match.players[0].cap).toBeGreaterThan(12);
   });
 
+  it('keeps a quiet Normal opening and leaves the town hall standing after the first raid window', () => {
+    const match = fresh(6);
+    for (let i = 0; i < Math.floor(240 / 0.05); i++) match.tick();
+    const hall = match.buildings.find((b) => b.team === 0 && b.kind === 'townhall')!;
+    expect(match.winner).toBeNull();
+    expect(hall.alive).toBe(true);
+    expect(hall.hp).toBeGreaterThan(hall.maxHp * 0.45);
+    expect(match.time).toBeGreaterThan(DIFFICULTY.normal.gracePeriod);
+  }, 30000);
+
   it('declares victory when the enemy town hall falls', () => {
     const match = fresh(2);
     const hall = match.buildings.find((b) => b.team === 1 && b.kind === 'townhall')!;

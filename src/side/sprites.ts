@@ -94,6 +94,8 @@ export function buildAtlas(): Atlas {
   props.set('banner0', drawBanner(PAL.blue));
   props.set('banner1', drawBanner(PAL.red));
   props.set('plot', drawPlot());
+  props.set('shroom', drawShroom());
+  props.set('stalag', drawStalag());
   const icons = new Map<string, string>();
   for (const [k, c] of buildings) icons.set(k, c.toDataURL());
   return { tiles, units, buildings, props, icons };
@@ -197,8 +199,10 @@ function drawUnitSheet(faction: FactionId, kind: UnitKind): HTMLCanvasElement[] 
 }
 
 function drawUnit(faction: FactionId, kind: UnitKind, frame: number): HTMLCanvasElement {
-  const tall = kind === 'heavy' && faction === 'orcs' ? 32 : kind === 'hero' ? 30 : 26;
-  const wide = kind === 'heavy' ? 26 : 18;
+  const troll = kind === 'heavy' && faction === 'orcs';
+  const rider = kind === 'heavy' && faction === 'humans';
+  const tall = troll ? 34 : kind === 'hero' ? 32 : rider ? 28 : 28;
+  const wide = troll ? 28 : rider ? 30 : 20;
   const { c, g } = make(wide, tall);
   const orc = faction === 'orcs';
   const skin = orc ? PAL.orc : PAL.skin;
@@ -206,56 +210,93 @@ function drawUnit(faction: FactionId, kind: UnitKind, frame: number): HTMLCanvas
   const team = orc ? PAL.red : PAL.blue;
   const teamD = orc ? PAL.redD : PAL.blueD;
   const walk = frame % 4;
-  const bob = frame < 4 ? (walk === 1 || walk === 3 ? 1 : 0) : 0;
-  const y0 = tall - 22 + bob;
-  if (kind === 'heavy' && !orc) {
-    r(g, 2, y0 + 10, 16, 7, '#8a5a30');
-    r(g, 1, y0 + 16, 4, 4, PAL.out);
-    r(g, 14, y0 + 16, 4, 4, PAL.out);
-    r(g, 6, y0 + 4, 8, 8, skin);
-    r(g, 5, y0 + 3, 10, 3, team);
-    r(g, 14, y0 + 6, 6, 2, PAL.steel);
+  const attacking = frame >= 6;
+  const bob = !attacking && (walk === 1 || walk === 3) ? 1 : 0;
+  const y0 = tall - 24 + bob;
+
+  if (rider) {
+    const step = walk === 1 ? 1 : walk === 3 ? -1 : 0;
+    r(g, 3, 16, 22, 8, PAL.out);
+    r(g, 4, 17, 20, 6, '#8a5a30');
+    r(g, 5, 18, 8, 3, '#a87440');
+    r(g, 22, 14, 6, 6, '#8a5a30');
+    r(g, 24, 12, 4, 4, '#6a4220');
+    r(g, 6, 23 + step, 3, 5, PAL.out);
+    r(g, 18, 23 - step, 3, 5, PAL.out);
+    r(g, 10, 8, 8, 8, skin);
+    r(g, 9, 6, 10, 3, '#3a2a18');
+    r(g, 9, 14, 10, 6, team);
+    r(g, 18, 12, 10, 2, PAL.steel);
+    p(g, 15, 11, PAL.out);
     return c;
   }
-  if (kind === 'heavy' && orc) {
-    r(g, 3, 8, 16, 14, skin);
-    r(g, 4, 4, 14, 8, skin);
-    r(g, 6, 2, 10, 4, '#d8c8a0');
-    p(g, 11, 10, PAL.white);
-    r(g, 2, 20, 6, 6, PAL.out);
-    r(g, 14, 20, 6, 6, PAL.out);
-    r(g, 4, 14, 14, 3, team);
+
+  if (troll) {
+    const step = walk === 1 ? 1 : 0;
+    r(g, 4, 10, 20, 16, PAL.out);
+    r(g, 5, 11, 18, 14, skin);
+    r(g, 6, 4, 16, 10, PAL.out);
+    r(g, 7, 5, 14, 8, skin);
+    r(g, 8, 3, 12, 3, '#d8c8a0');
+    r(g, 6, 2, 16, 3, skinD);
+    p(g, 11, 8, PAL.out);
+    p(g, 16, 8, PAL.out);
+    r(g, 13, 11, 3, 4, PAL.white);
+    r(g, 4, 18, 20, 3, team);
+    r(g, 6, 26 + step, 6, 7, PAL.out);
+    r(g, 16, 26 - step, 6, 7, PAL.out);
+    r(g, 7, 27 + step, 4, 5, skinD);
+    r(g, 17, 27 - step, 4, 5, skinD);
+    if (attacking) r(g, 20, 14, 7, 3, PAL.woodD);
     return c;
   }
+
   const leg = walk === 1 ? 1 : walk === 3 ? -1 : 0;
-  r(g, 4, y0 + 14, 3, 5, PAL.out);
-  r(g, 9, y0 + 14 + (leg > 0 ? 0 : 0), 3, 5, PAL.out);
-  r(g, 4 + (leg > 0 ? 1 : 0), y0 + 14, 3, 5, '#3a2a20');
-  r(g, 9 - (leg > 0 ? 1 : 0), y0 + 14, 3, 5, '#3a2a20');
-  r(g, 4, y0 + 7, 8, 8, team);
-  r(g, 5, y0 + 8, 6, 6, teamD);
-  r(g, 5, y0 + 2, 6, 6, skin);
-  r(g, 5, y0 + 1, 6, 2, orc ? '#2a2018' : '#3a2a18');
-  p(g, 9, y0 + 4, PAL.out);
-  if (orc) p(g, 6, y0 + 5, PAL.white);
+  r(g, 5, y0 + 16, 4, 7, PAL.out);
+  r(g, 11, y0 + 16, 4, 7, PAL.out);
+  r(g, 6 + (leg > 0 ? 1 : 0), y0 + 17, 2, 5, '#3a2a20');
+  r(g, 12 - (leg > 0 ? 1 : 0), y0 + 17, 2, 5, '#3a2a20');
+  r(g, 4, y0 + 8, 12, 10, PAL.out);
+  r(g, 5, y0 + 9, 10, 8, team);
+  r(g, 6, y0 + 10, 8, 5, teamD);
+  r(g, 5, y0 + 2, 10, 8, PAL.out);
+  r(g, 6, y0 + 3, 8, 6, skin);
+  r(g, 6, y0 + 2, 8, 2, orc ? '#2a2018' : kind === 'builder' ? '#c4a15a' : '#3a2a18');
+  p(g, 11, y0 + 5, PAL.out);
+  p(g, 8, y0 + 5, PAL.out);
+  if (orc) {
+    p(g, 7, y0 + 7, PAL.white);
+    p(g, 12, y0 + 7, PAL.white);
+    r(g, 5, y0 + 4, 2, 2, skinD);
+  }
   if (kind === 'builder') {
-    r(g, 12, y0 + 8, 2, 8, PAL.wood);
-    r(g, 11, y0 + 7, 4, 2, PAL.steel);
-  } else if (kind === 'archer' || (kind === 'hero' && frame >= 6)) {
-    r(g, 12, y0 + 5, 2, 10, PAL.wood);
-    p(g, 13, y0 + 4, PAL.steel);
+    const swing = attacking ? (frame % 2 === 0 ? 0 : 3) : 0;
+    r(g, 14, y0 + 8 - swing, 2, 9, PAL.wood);
+    r(g, 12, y0 + 6 - swing, 6, 3, PAL.steel);
+    r(g, 4, y0 + 8, 3, 4, '#c4a15a');
+  } else if (kind === 'archer') {
+    r(g, 15, y0 + 4, 2, 14, PAL.wood);
+    r(g, 14, y0 + 4, 4, 1, PAL.woodD);
+    r(g, 14, y0 + 17, 4, 1, PAL.woodD);
+    if (attacking) r(g, 16, y0 + 10, 4, 1, PAL.steel);
   } else if (kind === 'infantry' && !orc) {
-    r(g, 12, y0 + 4, 2, 12, PAL.woodD);
-    r(g, 11, y0 + 3, 4, 2, PAL.steel);
+    r(g, 15, y0 + 2, 2, 16, PAL.woodD);
+    r(g, 14, y0 + 1, 4, 3, PAL.steel);
+  } else if (kind === 'hero') {
+    r(g, 5, y0, 10, 3, PAL.gold);
+    r(g, 8, y0 - 1, 4, 2, '#fff2a0');
+    r(g, 4, y0 + 9, 12, 2, PAL.gold);
+    if (attacking) {
+      r(g, 15, y0 + 6, 4, 2, PAL.steel);
+      r(g, 16, y0 + 4, 2, 8, PAL.steel);
+    } else {
+      r(g, 15, y0 + 8, 3, 8, PAL.steel);
+    }
   } else {
-    r(g, 12, y0 + 8, 3, 2, PAL.steel);
-    r(g, 13, y0 + 6, 2, 6, PAL.steel);
+    const swing = attacking ? 2 : 0;
+    r(g, 15, y0 + 7 - swing, 3, 2, PAL.steel);
+    r(g, 16, y0 + 5 - swing, 2, 8, PAL.steel);
   }
-  if (kind === 'hero') {
-    r(g, 4, y0, 8, 2, PAL.gold);
-    r(g, 3, y0 + 8, 10, 2, PAL.gold);
-  }
-  void skinD;
   return c;
 }
 
@@ -265,10 +306,22 @@ function drawBuilding(faction: FactionId, kind: BuildingKind, stage: number): HT
   const { c, g } = make(w, h);
   const team = faction === 'orcs' ? PAL.red : PAL.blue;
   if (stage === 0) {
-    r(g, 4, h - 18, w - 8, 16, '#0000');
-    for (let x = 6; x < w - 6; x += 8) r(g, x, h - 28, 2, 26, PAL.wood);
-    r(g, 4, h - 28, w - 8, 2, PAL.woodD);
-    r(g, 4, h - 16, w - 8, 2, PAL.wood);
+    for (let x = 4; x < w - 4; x += 7) {
+      r(g, x, h - 30, 2, 28, PAL.woodD);
+      r(g, x, h - 30, 2, 28, PAL.wood);
+    }
+    r(g, 2, h - 30, w - 4, 2, PAL.woodD);
+    r(g, 2, h - 18, w - 4, 2, PAL.wood);
+    r(g, 2, h - 8, w - 4, 2, PAL.woodD);
+    r(g, 6, h - 6, 8, 4, PAL.dirt);
+    return c;
+  }
+  if (stage === 1) {
+    r(g, 4, h - 16, w - 8, 14, faction === 'orcs' ? '#5a4030' : '#c4a070');
+    r(g, 4, h - 16, w - 8, 2, PAL.woodD);
+    for (let x = 6; x < w - 6; x += 8) r(g, x, 8, 2, h - 16, PAL.wood);
+    r(g, 3, 8, w - 6, 2, PAL.woodD);
+    r(g, 0, h - 2, w, 2, PAL.out);
     return c;
   }
   if (kind === 'townhall') {
@@ -329,11 +382,6 @@ function drawBuilding(faction: FactionId, kind: BuildingKind, stage: number): HT
     r(g, 4, 8, 12, 20, '#1a1210');
     r(g, 1, 2, 18, 4, team);
   }
-  if (stage === 1) {
-    g.globalAlpha = 0.35;
-    r(g, 0, 0, w, h, PAL.wood);
-    g.globalAlpha = 1;
-  }
   r(g, 0, h - 2, w, 2, PAL.out);
   return c;
 }
@@ -371,6 +419,23 @@ function drawBanner(col: string): HTMLCanvasElement {
   const { c, g } = make(10, 28);
   r(g, 1, 0, 2, 28, PAL.woodD);
   r(g, 3, 2, 7, 10, col);
+  return c;
+}
+
+function drawShroom(): HTMLCanvasElement {
+  const { c, g } = make(10, 12);
+  r(g, 4, 6, 2, 6, '#e8d6b0');
+  r(g, 1, 2, 8, 5, '#c070f0');
+  r(g, 2, 1, 6, 2, '#e0a0ff');
+  p(g, 3, 3, PAL.white);
+  return c;
+}
+
+function drawStalag(): HTMLCanvasElement {
+  const { c, g } = make(8, 14);
+  r(g, 3, 0, 2, 10, PAL.stoneL);
+  r(g, 2, 4, 4, 6, PAL.stone);
+  r(g, 1, 8, 6, 6, PAL.stoneD);
   return c;
 }
 

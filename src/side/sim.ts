@@ -161,6 +161,7 @@ export class SideMatch {
   private incomeT = 0;
   private aiT = 0;
   private underT = 0;
+  private nextWave = 0;
 
   constructor(config: SideConfig) {
     this.config = config;
@@ -372,7 +373,9 @@ export class SideMatch {
   private spawnTown(team: TeamId, tx: number, faction: FactionId): void {
     const y = this.world.surfaceY(tx) * TILE;
     const x = tx * TILE + 8;
-    this.addBuilding(team, 'townhall', x, y, null, 0, true);
+    const hall = this.addBuilding(team, 'townhall', x, y, null, 0, true);
+    hall.maxHp = 5600;
+    hall.hp = 5600;
     this.addBuilding(team, 'mine', (tx + (team === 0 ? 10 : -10)) * TILE + 8, this.world.surfaceY(tx + (team === 0 ? 10 : -10)) * TILE, null, 0, true);
     const mine = this.buildings[this.buildings.length - 1]!;
     mine.level = 1;
@@ -732,7 +735,7 @@ export class SideMatch {
           }
         }
       } else if (bld) {
-        bld.hp -= dmg * 0.7;
+        bld.hp -= dmg * 0.38;
         this.events.push({ type: 'hit', x: bld.x, y: bld.y });
         if (bld.hp <= 0) this.wreck(bld);
       }
@@ -778,7 +781,7 @@ export class SideMatch {
         for (const b of this.buildings) {
           if (!b.alive || b.team === s.team) continue;
           if (Math.abs(b.x - s.x) < 16 && Math.abs(b.y - 20 - s.y) < 24) {
-            b.hp -= s.damage * 0.65;
+            b.hp -= s.damage * 0.4;
             s.life = 0;
             if (b.hp <= 0) this.wreck(b);
             break;
@@ -875,13 +878,17 @@ export class SideMatch {
       p.heroId = hero.id;
     }
     if (this.time < grace) return;
+    if (this.time < this.nextWave) return;
     const army = this.units.filter((u) => u.alive && u.team === 1 && u.kind !== 'builder');
     if (army.length < DIFFICULTY[this.config.difficulty].armyNeed * 3) return;
+    this.nextWave = this.time + Math.max(70, DIFFICULTY[this.config.difficulty].waveGap * 0.55);
     const mine = this.buildings.find((b) => b.alive && b.team === 0 && b.kind === 'mine');
     const playerHall = this.buildings.find((b) => b.alive && b.team === 0 && b.kind === 'townhall');
-    const target = this.time < grace + 80 && mine ? mine : playerHall;
+    const raid = this.time < grace + 160 && mine;
+    const target = raid ? mine : playerHall;
     if (!target) return;
-    for (const u of army) {
+    const sendCount = raid ? Math.min(8, army.length) : Math.min(army.length, 10 + Math.floor((this.time - grace) / 90));
+    for (const u of army.slice(0, sendCount)) {
       u.order = 'attack';
       u.targetId = target.id;
       this.send(u, target.x, target.y, 'attack', target.id);

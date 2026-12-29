@@ -90,6 +90,8 @@ button, .choice {
 button:hover, .choice:hover { border-image-source: var(--img-btn-hover); filter: brightness(1.08); }
 button:active { border-image-source: var(--img-btn-down); transform: translateY(1px); }
 button.ghost, .choice.soon { filter: saturate(0.85) brightness(0.92); }
+a.side-link { display: block; text-align: center; text-decoration: none; border: 10px solid transparent; border-image-source: var(--img-btn); border-image-slice: 12 fill; border-image-width: 10px; background: var(--wood); color: var(--ink); padding: 7px 12px; min-height: 46px; font: 700 16px 'Lozd Display', 'Lozd Text', serif; letter-spacing: 0.04em; text-shadow: 0 1px 0 #1a100c; filter: saturate(0.85) brightness(0.92); }
+a.side-link:hover { border-image-source: var(--img-btn-hover); filter: brightness(1.08); }
 button:disabled, .choice.soon { opacity: 0.58; cursor: default; transform: none; }
 button.on, .pick.on { outline: 2px solid var(--gold-lt); outline-offset: 1px; }
 button.tiny { min-height: 36px; padding: 4px 8px; font-size: 13px; }

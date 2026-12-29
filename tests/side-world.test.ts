@@ -20,6 +20,11 @@ describe('side world', () => {
     expect(world.get(RIVER_X0 + 2, riverY - 1)).toBe(Tile.Water);
     expect(world.plots.some((p) => p.team === 0 && !p.cave)).toBe(true);
     expect(world.plots.some((p) => p.cave)).toBe(true);
+    expect(world.decor.length).toBeGreaterThan(8);
+    expect(world.torches.length).toBeGreaterThan(8);
+    let deepAir = 0;
+    for (let x = 40; x < 200; x++) if (world.get(x, 61) === Tile.Air || world.climb(x, 61)) deepAir += 1;
+    expect(deepAir).toBeGreaterThan(60);
     for (let x = 4; x < WORLD_W - 4; x++) {
       if (x >= RIVER_X0 - 1 && x <= 127) continue;
       for (let y = 0; y < world.surfaceY(x); y++) {

@@ -56,6 +56,12 @@ export class SideRenderer {
       const sy = ((tree.y - img.height / TILE) * TILE - cam.y) * z;
       if (sx > -80 && sx < viewW + 80) ctx.drawImage(img, sx, sy, img.width * z, img.height * z);
     }
+    for (const d of match.world.decor) {
+      const img = this.atlas.props.get(d.kind)!;
+      const sx = (d.x * TILE - cam.x) * z;
+      const sy = ((d.kind === 'stalag' ? d.y : d.y - 0.4) * TILE - cam.y) * z;
+      if (sx > -40 && sx < viewW + 40) ctx.drawImage(img, sx, sy, img.width * z, img.height * z);
+    }
     for (const torch of match.world.torches) {
       const img = this.atlas.props.get('torch')!;
       const flicker = 0.7 + 0.3 * Math.sin(time * 9 + torch.x);
@@ -102,8 +108,10 @@ export class SideRenderer {
       if (!u.alive) continue;
       const sheet = this.atlas.units.get(`${u.faction}:${u.kind}`)!;
       const moving = Math.abs(u.vx) > 4 || u.climbing;
-      const fi = moving ? 1 + (Math.floor(u.anim) % 3) : Math.floor(u.anim) % 2;
-      const img = sheet[fi]!;
+      let fi = Math.floor(u.anim) % 2;
+      if (u.order === 'build' || (u.order === 'attack' && u.cooldown > 0.15)) fi = 6 + (Math.floor(u.anim) % 2);
+      else if (moving) fi = 2 + (Math.floor(u.anim) % 4);
+      const img = sheet[fi] ?? sheet[0]!;
       const sx = (u.x - img.width / 2 - cam.x) * z;
       const sy = (u.y - img.height - cam.y) * z;
       ctx.save();
@@ -153,6 +161,23 @@ export class SideRenderer {
     if (dusk > 0.35) {
       ctx.fillStyle = `rgba(20,16,48,${(dusk - 0.35) * 0.45})`;
       ctx.fillRect(0, 0, viewW, viewH);
+    }
+    const midX = Math.floor((cam.x + viewW / z / 2) / TILE);
+    const midY = Math.floor((cam.y + viewH / z / 2) / TILE);
+    if (midY > match.world.surfaceY(midX) + 2) {
+      ctx.fillStyle = 'rgba(6, 8, 14, 0.42)';
+      ctx.fillRect(0, 0, viewW, viewH);
+      for (const torch of match.world.torches) {
+        const gx = (torch.x * TILE + 4 - cam.x) * z;
+        const gy = (torch.y * TILE - cam.y) * z;
+        const glow = ctx.createRadialGradient(gx, gy, 4, gx, gy, 46 * z);
+        glow.addColorStop(0, 'rgba(255, 190, 80, 0.28)');
+        glow.addColorStop(1, 'rgba(255, 190, 80, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(gx, gy, 46 * z, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 

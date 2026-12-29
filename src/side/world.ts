@@ -36,6 +36,7 @@ export class SideWorld {
   plots: Plot[] = [];
   trees: { x: number; y: number; h: number }[] = [];
   torches: { x: number; y: number }[] = [];
+  decor: { x: number; y: number; kind: 'shroom' | 'stalag' }[] = [];
   veins: Vein[] = [];
   seed: number;
 
@@ -209,6 +210,11 @@ export class SideWorld {
       [70, DEEP_Y, 18, 6],
       [120, DEEP_Y + 1, 22, 7],
       [170, DEEP_Y, 18, 6],
+      [46, 58, 12, 5],
+      [100, 60, 10, 5],
+      [140, 60, 10, 5],
+      [194, 58, 12, 5],
+      [120, 36, 8, 4],
     ];
     for (const [cx, cy, rx, ry] of blobs) {
       for (let y = cy - ry; y <= cy + ry; y++) {
@@ -261,6 +267,25 @@ export class SideWorld {
     this.shaft(192, 42, TUNNEL_Y);
     this.shaft(90, TUNNEL_Y + 3, DEEP_Y);
     this.shaft(150, TUNNEL_Y + 3, DEEP_Y);
+    for (let x = 36; x <= 204; x++) {
+      if (x >= RIVER_X0 - 2 && x <= RIVER_X1 + 2) continue;
+      for (let y = 60; y <= 62; y++) this.set(x, y, Tile.Air);
+      this.set(x, 63, Tile.Stone);
+      if (x % 14 === 0) this.torches.push({ x, y: 60 });
+    }
+    this.shaft(60, TUNNEL_Y + 3, 60);
+    this.shaft(180, TUNNEL_Y + 3, 60);
+    this.dressCaves();
+  }
+
+  private dressCaves(): void {
+    for (let x = 8; x < WORLD_W - 8; x += 3) {
+      for (let y = this.surface[x]! + 4; y < WORLD_H - 5; y++) {
+        if (this.get(x, y) !== Tile.Air) continue;
+        if (this.solid(x, y + 1) && (x + y) % 7 === 0) this.decor.push({ x, y, kind: 'shroom' });
+        if (this.solid(x, y - 1) && (x * 3 + y) % 11 === 0) this.decor.push({ x, y: y - 1, kind: 'stalag' });
+      }
+    }
   }
 
   private placeVeins(rng: Rng): void {

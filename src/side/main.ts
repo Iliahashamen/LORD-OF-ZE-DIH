@@ -288,6 +288,7 @@ function clearBox(): void {
 function handleEvents(): void {
   if (!match) return;
   for (const ev of match.drainEvents()) {
+    if (ev.type === 'built') fx.burst(ev.x ?? 0, (ev.y ?? 0) - 8, '#e0c48a', 12, 'spark', 40);
     if (ev.type === 'gold') {
       audio.play('gold', ev.x, cam.x);
       fx.burst(ev.x ?? 0, (ev.y ?? 0) - 20, '#f0d27a', 5, 'coin', 30);

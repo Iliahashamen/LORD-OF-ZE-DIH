@@ -1,6 +1,5 @@
 export const en = {
   'game.title': 'LORD OF ZE DIH',
-  'game.subtitle': 'Telka Bib Valley',
   'menu.play': 'Play',
   'menu.loading': 'Loading the valley',
   'load.tipLabel': 'Tip',

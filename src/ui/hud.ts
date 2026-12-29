@@ -4,7 +4,7 @@ import { ITEMS } from '../data/items';
 import { getLang, t, type MsgKey } from '../i18n';
 import type { Match } from '../sim/match';
 import { buildingDesc, buildingName, unitDesc, unitName } from './labels';
-import { buildingIcon, heroArt, iconAsset, sceneArt, UI, unitIcon } from './assets';
+import { buildingIcon, heroArt, iconAsset, UI, unitIcon } from './assets';
 import { clampPct, formatTime, gemWord } from './format';
 
 export interface HudView {
@@ -28,17 +28,19 @@ export function hudHtml(match: Match, view: HudView): string {
   let ring = '';
 
   if (unit) {
-    const art = unit.kind === 'hero' ? heroArt(unit.faction) : sceneArt(unit.faction);
+    const art = unit.kind === 'hero' ? heroArt(unit.faction) : unitIcon(unit.kind);
+    const members = UNIT_STATS[unit.faction][unit.kind].members;
     portrait = `<div class="hero-panel"><div class="round-portrait"><img src="${art}" alt="" /></div><div>
       <b>${unitName(unit.kind, unit.faction)}</b>
-      <div class="bar" data-tip="${t('hud.hp')}"><i style="width:${clampPct(unit.hp, unit.maxHp)}%"></i></div>
-      <div class="help">${Math.ceil(unit.hp)} / ${unit.maxHp}</div>
+      <div class="bar" data-tip="${t('hud.hp')}"><i data-hp-bar style="width:${clampPct(unit.hp, unit.maxHp)}%"></i></div>
+      <div class="help" data-hp-id="${unit.id}">${t('hud.hp')}: ${Math.ceil(unit.hp)} / ${unit.maxHp}</div>
+      ${members > 1 ? `<div class="help">${t('hud.squad')}: ${members}</div>` : ''}
       <div class="help">${unitDesc(unit.kind, unit.faction)}</div>
     </div></div>`;
     if (selected.length > 1) portrait += `<div class="help">${t('hud.selected', { count: selected.length })}</div>`;
     if (unit.kind === 'hero') {
       portrait += `<div>${t('hud.level')} ${unit.level}</div>
-        <div class="bar xp" data-tip="${t('hud.xp')}"><i style="width:${clampPct(unit.xp, xpForLevel(unit.level))}%"></i></div>
+        <div class="bar xp" data-tip="${t('hud.xp')}"><i data-xp-bar style="width:${clampPct(unit.xp, xpForLevel(unit.level))}%"></i></div>
         <div class="ability-ring">
           ${abilityBtn(unit.faction, 0, unit.abilityCd[0], 18)}
           ${abilityBtn(unit.faction, 1, unit.abilityCd[1], 12)}
@@ -49,12 +51,13 @@ export function hudHtml(match: Match, view: HudView): string {
     const faction = building.team === 1 ? match.players[1].faction : p.faction;
     portrait = `<div class="hero-panel"><div class="round-portrait"><img src="${buildingIcon(building.kind)}" alt="" /></div><div>
       <b>${buildingName(building.kind, faction)}</b>
-      <div class="bar"><i style="width:${clampPct(building.hp, building.maxHp)}%"></i></div>
-      <div class="help">${t('hud.hp')}: ${Math.ceil(building.hp)} / ${building.maxHp}</div>
+      <div class="bar"><i data-hp-bar style="width:${clampPct(building.hp, building.maxHp)}%"></i></div>
+      <div class="help" data-hp-id="${building.id}">${t('hud.hp')}: ${Math.ceil(building.hp)} / ${building.maxHp}</div>
+      ${building.progress < 1 ? `<div class="help" data-raise>${t('hud.raising', { pct: Math.round(building.progress * 100) })}</div>` : ''}
       <div class="help">${buildingDesc(building.kind, faction)}</div>
     </div></div>`;
     if (building.kind === 'mine') portrait += `<div>${t('building.mine.level')}: ${building.level}</div>`;
-    if (building.queue.length) portrait += `<div>${t('hud.queue')}: ${building.queue.length}</div>`;
+    if (building.queue.length) portrait += `<div data-queue>${t('hud.queue')}: ${building.queue.length}</div>`;
     if (building.team === 0 && building.progress >= 1) commands = buildingCommands(match, building.kind, building.id);
   } else if (plotId) {
     portrait = `<b>${t('hud.plot')}</b><div class="help">${t('hud.plotHint')}</div>`;
@@ -101,9 +104,9 @@ function buildRing(faction: 'humans' | 'orcs'): string {
     const cost = BUILDING_COST[kind as 'house'];
     const angle = -90 + i * (360 / kinds.length);
     const rad = (angle * Math.PI) / 180;
-    const x = 104 + Math.cos(rad) * 96;
-    const y = 104 + Math.sin(rad) * 96;
-    return `<div style="left:${x}px;top:${y}px">${cmdIcon(`data-build="${kind}"`, buildingIcon(kind), buildingName(kind, faction), buildingDesc(kind, faction), costLine(cost.gold, cost.time), hotkeyFor(kind))}</div>`;
+    const x = 111 + Math.cos(rad) * 108;
+    const y = 111 + Math.sin(rad) * 108;
+    return `<div style="left:${x}px;top:${y}px">${cmdIcon(`data-build="${kind}"`, buildingIcon(kind), buildingName(kind, faction), buildingDesc(kind, faction), t('cost.gold', { gold: cost.gold }), hotkeyFor(kind))}</div>`;
   }).join('');
   return `<div class="build-ring">${buttons}</div>`;
 }
@@ -113,7 +116,7 @@ function abilityBtn(faction: 'humans' | 'orcs', slot: 0 | 1, cd: number, max: nu
   const desc = t(`ability.${faction}.${slot}.desc` as MsgKey);
   const pct = cd > 0 ? Math.min(100, (cd / max) * 100) : 0;
   const cool = cd > 0 ? t('hud.cooldown', { time: Math.ceil(cd) }) : t('hud.ability');
-  return `<button data-act="ab${slot}" data-tip="${name}|${desc}|${cool}" ${cd > 0 ? 'disabled' : ''}>${name}<small>${cool}</small><i class="cd" style="--cd:${pct}"></i></button>`;
+  return `<button data-act="ab${slot}" data-cd-max="${max}" data-tip="${name}|${desc}|${cool}" ${cd > 0 ? 'disabled' : ''}>${name}<small>${cool}</small><i class="cd" style="--cd:${pct}"></i></button>`;
 }
 
 function buildingCommands(match: Match, kind: BuildingKind, id: number): string {
@@ -181,4 +184,42 @@ export function patchHud(root: HTMLElement, match: Match): void {
   if (cap) cap.textContent = `${match.unitUsed(0)}/${match.unitCap(0)}`;
   const clock = root.querySelector('#clock');
   if (clock) clock.textContent = formatTime(match.time);
+
+  const hpLabel = root.querySelector<HTMLElement>('[data-hp-id]');
+  if (hpLabel) {
+    const id = Number(hpLabel.dataset.hpId);
+    const unit = match.unit(id);
+    const building = match.building(id);
+    const hp = unit?.alive ? unit.hp : building?.alive ? building.hp : undefined;
+    const maxHp = unit?.maxHp ?? building?.maxHp;
+    if (hp !== undefined && maxHp) {
+      hpLabel.textContent = `${t('hud.hp')}: ${Math.ceil(hp)} / ${maxHp}`;
+      const bar = root.querySelector<HTMLElement>('[data-hp-bar]');
+      if (bar) bar.style.width = `${clampPct(hp, maxHp)}%`;
+    }
+    const raise = root.querySelector('[data-raise]');
+    if (raise && building) raise.textContent = t('hud.raising', { pct: Math.round(building.progress * 100) });
+    const queue = root.querySelector('[data-queue]');
+    if (queue && building) queue.textContent = `${t('hud.queue')}: ${building.queue.length}`;
+  }
+
+  const heroId = match.players[0].heroId;
+  const hero = heroId ? match.unit(heroId) : undefined;
+  if (hero?.alive) {
+    const xp = root.querySelector<HTMLElement>('[data-xp-bar]');
+    if (xp) xp.style.width = `${clampPct(hero.xp, xpForLevel(hero.level))}%`;
+    for (const slot of [0, 1] as const) {
+      const btn = root.querySelector<HTMLButtonElement>(`[data-act="ab${slot}"]`);
+      if (!btn) continue;
+      const cd = hero.abilityCd[slot];
+      const max = Number(btn.dataset.cdMax) || 1;
+      const pct = cd > 0 ? Math.min(100, (cd / max) * 100) : 0;
+      const cool = cd > 0 ? t('hud.cooldown', { time: Math.ceil(cd) }) : t('hud.ability');
+      btn.disabled = cd > 0;
+      const small = btn.querySelector('small');
+      if (small) small.textContent = cool;
+      const ring = btn.querySelector<HTMLElement>('.cd');
+      if (ring) ring.style.setProperty('--cd', String(pct));
+    }
+  }
 }

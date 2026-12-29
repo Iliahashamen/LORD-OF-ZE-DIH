@@ -14,6 +14,8 @@ import { buildingName } from './ui/labels';
 import { GameUi, type Screen } from './ui/shell';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
+canvas.tabIndex = 0;
+(window as unknown as { __lozdCamera: () => { x: number; z: number; dist: number } }).__lozdCamera = () => ({ x: view.target.x, z: view.target.z, dist: view.dist });
 const overlay = document.querySelector<HTMLDivElement>('#overlay')!;
 const uiRoot = document.querySelector<HTMLDivElement>('#ui')!;
 
@@ -79,12 +81,46 @@ const controls = new Controls(canvas, {
   onBox: (x0, y0, x1, y1, additive) => boxSelect(x0, y0, x1, y1, additive),
   onOrder: (x, y) => orderAt(x, y),
   onPan: (dx, dy) => view.pan(dx, dy),
-  onZoom: (d) => view.zoom(d),
+  onZoom: (d, x, y) => zoomAt(d, x, y),
   onKey: (key, ctrl) => onKey(key, ctrl),
 });
 
 function unlock(): void {
   audio.unlock();
+}
+
+function zoomAt(delta: number, clientX: number, clientY: number): void {
+  const before = view.groundPoint(clientX, clientY);
+  view.zoom(delta);
+  const after = view.groundPoint(clientX, clientY);
+  if (!before || !after) return;
+  const yaw = view.yaw;
+  const wx = before.x - after.x;
+  const wz = before.z - after.z;
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  view.pan(wx * c - wz * s, wx * s + wz * c);
+}
+
+function bindMinimap(): void {
+  const map = uiRoot.querySelector<HTMLCanvasElement>('#minimap');
+  if (!map || !match) return;
+  map.style.pointerEvents = 'auto';
+  if (map.dataset.bound === '1') return;
+  map.dataset.bound = '1';
+  const jump = (event: PointerEvent) => {
+    const rect = map.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) / rect.width) * 192;
+    const z = ((event.clientY - rect.top) / rect.height) * 192;
+    view.focusTown(x, z);
+  };
+  map.addEventListener('pointerdown', (event) => {
+    map.setPointerCapture(event.pointerId);
+    jump(event);
+  });
+  map.addEventListener('pointermove', (event) => {
+    if (event.buttons) jump(event);
+  });
 }
 window.addEventListener('pointerdown', unlock, { once: false });
 window.addEventListener('keydown', unlock, { once: false });
@@ -300,6 +336,10 @@ function issue(cmd: Command): void {
 
 function render(): void {
   ui.render();
+  if (screen === 'game') {
+    bindMinimap();
+    canvas.focus();
+  }
 }
 
 function act(name: string): void {

@@ -20,6 +20,7 @@ export type {
   SoundDef,
   SoundId,
   LoadGroup,
+  VoiceLang,
 } from "./types";
 export { clamp01, normalizeSettings, busGain, applyVolume, applyMuted } from "./volume";
 export {

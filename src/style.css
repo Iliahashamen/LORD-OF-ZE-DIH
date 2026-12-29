@@ -145,6 +145,8 @@ button.tiny { min-height: 36px; padding: 4px 8px; font-size: 13px; }
 .minimap-wrap::before { content: ''; position: absolute; inset: 0; background: var(--img-minimap) center / contain no-repeat; pointer-events: none; }
 .minimap { position: absolute; left: 18px; top: 18px; width: 152px; height: 152px; border-radius: 50%; display: block; background: #24301c; }
 .portrait { min-height: 118px; padding: 2px 8px 8px; }
+.idle-card { padding: 10px 8px 6px; }
+.idle-card b { display: block; margin-bottom: 4px; font-family: 'Lozd Display', 'Lozd Text', serif; letter-spacing: 0.04em; }
 .hero-panel { display: flex; gap: 12px; align-items: center; }
 .round-portrait { position: relative; width: 84px; height: 84px; flex: none; }
 .round-portrait::before { content: ''; position: absolute; inset: -6px; background: var(--img-portrait) center / contain no-repeat; pointer-events: none; }
@@ -172,7 +174,7 @@ button.tiny { min-height: 36px; padding: 4px 8px; font-size: 13px; }
 .build-ring .cmd { width: 72px; height: 72px; min-height: 72px; border-radius: 50%; }
 .build-ring .cmd span, .build-ring .cmd small { display: none; }
 .toast { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); padding: 4px 12px; max-width: min(540px, 90vw); text-align: center; }
-.toast.alert { color: #f3e6c8; background: #5a221c; }
+.toast.alert { color: #f3e6c8; background: #5a221c; border-color: #e0c48a; box-shadow: 0 0 0 2px #a33b32, 0 8px 18px rgba(0,0,0,0.4); font-weight: 700; }
 .portrait b, .hero-panel b { font-weight: 700; }
 
 .tooltip { position: fixed; z-index: 20; max-width: 260px; padding: 8px 10px; background: #2a1a12; color: var(--ink); border: 1px solid var(--gold); font-size: 13px; line-height: 1.35; pointer-events: none; box-shadow: 0 8px 18px rgba(0,0,0,0.4); }

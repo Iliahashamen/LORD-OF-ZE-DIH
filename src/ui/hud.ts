@@ -1,11 +1,11 @@
 import { BUILDING_COST, HERO_RECRUIT_GEMS, HERO_REVIVE_GEMS, MINE_UPGRADE_COST, UNIT_STATS, UPGRADE_COST, xpForLevel } from '../data/balance';
 import type { BuildingKind, ItemId, UnitKind } from '../data/ids';
 import { ITEMS } from '../data/items';
-import { t, type MsgKey } from '../i18n';
+import { getLang, t, type MsgKey } from '../i18n';
 import type { Match } from '../sim/match';
 import { buildingDesc, buildingName, unitDesc, unitName } from './labels';
 import { buildingIcon, heroArt, iconAsset, sceneArt, UI, unitIcon } from './assets';
-import { clampPct, formatTime } from './format';
+import { clampPct, formatTime, gemWord } from './format';
 
 export interface HudView {
   selected: Iterable<number>;
@@ -70,7 +70,7 @@ export function hudHtml(match: Match, view: HudView): string {
   const hero = p.heroId ? match.unit(p.heroId) : undefined;
   const heroCost = p.heroDead ? HERO_REVIVE_GEMS : HERO_RECRUIT_GEMS;
   if (!hero) {
-    commands += cmdIcon('data-act="hero"', iconAsset('hero'), t(p.heroDead ? 'hud.revive' : 'hud.recruit'), t(p.faction === 'humans' ? 'hero.humans.desc' : 'hero.orcs.desc'), t('cost.gems', { gems: heroCost }));
+    commands += cmdIcon('data-act="hero"', iconAsset('hero'), t(p.heroDead ? 'hud.revive' : 'hud.recruit'), t(p.faction === 'humans' ? 'hero.humans.desc' : 'hero.orcs.desc'), gemCost(heroCost));
   }
   for (const item of ITEMS.filter((i) => i.available)) {
     commands += itemCmd(item.id, p.items.includes(item.id), item.gems, item.consumable);
@@ -146,9 +146,13 @@ function cmdIcon(attrs: string, icon: string, label: string, desc: string, cost:
 function itemCmd(id: ItemId, owned: boolean, gems: number, consumable: boolean): string {
   const name = t(`item.${id}` as MsgKey);
   const desc = t(`item.${id}.desc` as MsgKey);
-  const action = owned && consumable ? t('hud.use') : t('cost.gems', { gems });
+  const action = owned && consumable ? t('hud.use') : gemCost(gems);
   const icon = id === 'yablaka' ? UI.apple : id === 'megaBihSword' ? UI.sword : id === 'braceletOfSoften' ? UI.shield : UI.ring;
   return `<button class="cmd" data-item="${id}" data-tip="${escapeAttr(`${name}|${desc}|${action}`)}"><img src="${icon}" alt="" /><span>${name}</span><small>${action}</small></button>`;
+}
+
+function gemCost(gems: number): string {
+  return t(`cost.gem.${gemWord(gems, getLang())}` as MsgKey, { gems });
 }
 
 function costLine(gold: number, time: number): string {

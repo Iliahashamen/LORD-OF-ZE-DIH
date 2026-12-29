@@ -123,8 +123,12 @@ button.tiny { min-height: 36px; padding: 4px 8px; font-size: 13px; }
 .pick img { width: 72px; height: 72px; object-fit: cover; border-radius: 50%; border: 3px solid var(--gold); background: var(--wood-dark); image-rendering: pixelated; }
 .pick.slim { min-height: 84px; }
 
-.stars { display: flex; justify-content: center; gap: 8px; margin: 8px 0; }
-.stars img { width: 42px; height: 42px; image-rendering: pixelated; }
+.stars { display: flex; justify-content: center; gap: 10px; margin: 10px 0 4px; }
+.stars img { width: 52px; height: 52px; image-rendering: pixelated; }
+.modal.win, .modal.lose { width: min(640px, 94vw); }
+.modal.win p, .modal.lose p, .modal.win .help, .modal.lose .help { text-align: center; }
+.modal.lose .stars img.cross { width: 56px; height: 56px; }
+.modal.win .stats, .modal.lose .stats { grid-template-columns: 1fr; }
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin: 10px 0; }
 .stats div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid rgba(107,74,44,0.28); padding-bottom: 3px; }
 .stats b { font-variant-numeric: tabular-nums; }

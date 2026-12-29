@@ -13,8 +13,7 @@ Used files live under public/assets/craftpix/.
 - UI sprites used by the HUD and menus live in public/ui/. Panel frames, buttons, and command icons are original drawings in the same wood, parchment, and gold palette. Hero and scene portraits are CraftPix card art.
 
 Fonts, SIL Open Font License 1.1, self-hosted subsets in public/fonts/
-- UnifrakturMaguntia, j. 'mach' wust and Peter Wiegel. Latin display for the logo, titles, and headers. This face has no Cyrillic.
-- Ruslan Display, Oleg Snarsky, Denis Masharov, and Vladimir Rabdu. Cyrillic display paired with UnifrakturMaguntia so Russian titles use a medieval ustav face. The shipped file is a subset and is renamed Lozd Display.
+- Cormorant SC, the Cormorant Project Authors. Bold small-caps display for the logo, titles, headers, and menu buttons, with Latin and Cyrillic in one family. The shipped file is a subset.
 - Old Standard TT, The Old Standard Project Authors. Old-style serif for body text, tooltips, and HUD numbers, with Latin and Cyrillic.
 License texts: public/fonts/licenses/
 

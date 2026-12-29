@@ -52,8 +52,10 @@ html, body, #app { margin: 0; width: 100%; height: 100%; overflow: hidden; backg
   text-align: center;
   color: var(--gold-lt);
   font-family: 'Lozd Display', 'Lozd Text', serif;
+  font-weight: 700;
   font-size: 22px;
-  line-height: 1.15;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
   background: var(--wood-dark) var(--img-header) center / 100% 100% no-repeat;
   text-shadow: 0 1px 0 #1a100c;
 }
@@ -63,7 +65,7 @@ html, body, #app { margin: 0; width: 100%; height: 100%; overflow: hidden; backg
 .menu-card { width: min(540px, 92vw); padding: 6px 16px 18px; text-align: center; }
 .modal { width: min(500px, 92vw); padding: 6px 14px 14px; max-height: 92vh; overflow: auto; }
 .modal.wide { width: min(700px, 94vw); }
-.title { font-family: 'Lozd Display', 'Lozd Text', serif; font-weight: 400; font-size: clamp(30px, 5.2vw, 56px); letter-spacing: 0.01em; line-height: 1.05; margin: 8px 0 0; color: #2c1c12; }
+.title { font-family: 'Lozd Display', 'Lozd Text', serif; font-weight: 700; font-size: clamp(32px, 5.2vw, 56px); letter-spacing: 0.04em; line-height: 1.08; margin: 8px 0 0; color: #2c1c12; }
 .subtitle { color: #6a4a2c; margin: 6px 0 18px; letter-spacing: 0.14em; text-transform: uppercase; font-size: 14px; font-family: 'Lozd Text', serif; font-weight: 700; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
 
@@ -89,7 +91,13 @@ button.ghost, .choice.soon { filter: saturate(0.85) brightness(0.92); }
 button:disabled, .choice.soon { opacity: 0.58; cursor: default; transform: none; }
 button.on, .pick.on { outline: 2px solid var(--gold-lt); outline-offset: 1px; }
 button.tiny { min-height: 36px; padding: 4px 8px; font-size: 13px; }
-.choice small, button small, .pick small { display: block; color: var(--muted); font-weight: 400; margin-top: 2px; }
+.choice small, button small, .pick small { display: block; color: var(--muted); font-family: 'Lozd Text', 'Times New Roman', serif; font-weight: 400; letter-spacing: 0; margin-top: 2px; }
+.screen button, .modal button, .hint button, .choice, .pick b {
+  font-family: 'Lozd Display', 'Lozd Text', serif;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.pick b { font-size: 15px; }
 
 .gear { position: absolute; top: 16px; right: 16px; min-height: 40px; padding: 4px 10px; z-index: 3; }
 .lang-switch { position: absolute; top: 16px; left: 16px; display: flex; gap: 6px; z-index: 3; }

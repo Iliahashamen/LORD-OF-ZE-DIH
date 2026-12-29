@@ -113,14 +113,14 @@ export const UNIT_STATS: Record<FactionId, Record<UnitKind, UnitStats>> = {
   humans: {
     builder: { hp: 70, damage: 4, range: 1.6, speed: 7.2, cooldown: 1.1, members: 1, cap: 1, sight: 10, cost: { gold: 40, time: 8 }, trainAt: 'townhall' },
     infantry: { hp: 280, damage: 22, range: 1.8, speed: 6.4, cooldown: 0.9, members: 8, cap: 8, sight: 12, cost: { gold: 50, time: 11 }, trainAt: 'barracks' },
-    archer: { hp: 190, damage: 18, range: 11, speed: 6.2, cooldown: 1.05, members: 10, cap: 10, sight: 14, cost: { gold: 55, time: 12 }, trainAt: 'archery' },
+    archer: { hp: 190, damage: 21, range: 11, speed: 6.2, cooldown: 1.0, members: 10, cap: 10, sight: 14, cost: { gold: 55, time: 12 }, trainAt: 'archery' },
     heavy: { hp: 340, damage: 26, range: 1.9, speed: 9.2, cooldown: 0.85, members: 5, cap: 5, sight: 13, cost: { gold: 80, time: 14 }, trainAt: 'heavy' },
     hero: { hp: 720, damage: 38, range: 2.2, speed: 7.4, cooldown: 0.8, members: 1, cap: 0, sight: 16, cost: { gold: 0, gems: HERO_RECRUIT_GEMS, time: 0 }, trainAt: 'townhall' },
   },
   orcs: {
     builder: { hp: 80, damage: 5, range: 1.6, speed: 6.8, cooldown: 1.1, members: 1, cap: 1, sight: 10, cost: { gold: 40, time: 8 }, trainAt: 'townhall' },
     infantry: { hp: 310, damage: 24, range: 1.8, speed: 6.1, cooldown: 0.95, members: 8, cap: 8, sight: 12, cost: { gold: 50, time: 11 }, trainAt: 'barracks' },
-    archer: { hp: 180, damage: 17, range: 10.5, speed: 6.0, cooldown: 1.1, members: 10, cap: 10, sight: 14, cost: { gold: 55, time: 12 }, trainAt: 'archery' },
+    archer: { hp: 180, damage: 20, range: 10.5, speed: 6.0, cooldown: 1.02, members: 10, cap: 10, sight: 14, cost: { gold: 55, time: 12 }, trainAt: 'archery' },
     heavy: { hp: 620, damage: 42, range: 2.4, speed: 5.2, cooldown: 1.25, members: 2, cap: 6, sight: 12, cost: { gold: 90, time: 16 }, trainAt: 'heavy' },
     hero: { hp: 780, damage: 42, range: 2.3, speed: 6.9, cooldown: 0.85, members: 1, cap: 0, sight: 16, cost: { gold: 0, gems: HERO_RECRUIT_GEMS, time: 0 }, trainAt: 'townhall' },
   },
@@ -158,7 +158,7 @@ type CounterKey = UnitKind | 'tower';
 
 /** Archers beat infantry, cavalry and trolls beat archers, infantry and towers beat cavalry. */
 export const damageMultiplierMatrix: Record<CounterKey, Partial<Record<CounterKey, number>>> = {
-  archer: { infantry: 1.55, heavy: 0.72, builder: 1.15, hero: 0.9 },
+  archer: { infantry: 1.7, heavy: 0.72, builder: 1.15, hero: 0.9 },
   infantry: { archer: 0.7, heavy: 1.38, builder: 1.1 },
   heavy: { archer: 1.55, infantry: 0.78, builder: 1.25 },
   builder: { builder: 1 },

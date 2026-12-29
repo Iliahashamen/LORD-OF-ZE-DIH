@@ -33,4 +33,9 @@ describe('localization', () => {
     const missing = [...used].filter((key) => !(key in en) || !(key in ru));
     expect(missing).toEqual([]);
   });
+
+  it('renders the hero names as Russian transliterations', () => {
+    expect(ru['unit.hero.humans']).toBe('КИНГ ПУПСИК');
+    expect(ru['unit.hero.orcs']).toBe('ЗАЗИ БАЗАЗИ');
+  });
 });

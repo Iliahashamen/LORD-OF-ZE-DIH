@@ -1,0 +1,1207 @@
+import {
+  BUILDING_COST,
+  BUILDING_HP,
+  BUILDING_LOOT,
+  BUILDING_RADIUS,
+  CRYSTAL_PERIOD,
+  CRYSTAL_SLOTS,
+  DIFFICULTY,
+  GATHER_PERIOD,
+  HERO_MAX_LEVEL,
+  HERO_RECRUIT_GEMS,
+  HERO_REVIVE_GEMS,
+  HOUSE_CAP,
+  MAP_CELLS,
+  MAX_CAP,
+  MINE_GOLD,
+  MINE_LEVEL_MULT,
+  MINE_SLOTS,
+  MINE_UPGRADE_COST,
+  SAWMILL_GOLD,
+  SAWMILL_SLOTS,
+  START_BUILDERS,
+  START_GEMS,
+  START_GOLD,
+  TICK,
+  TOWER_COOLDOWN,
+  TOWER_DAMAGE,
+  TOWER_RANGE,
+  TOWNHALL_CAP,
+  TOWNHALL_INCOME,
+  UNIT_STATS,
+  UPGRADE_COST,
+  counterMultiplier,
+  xpForLevel,
+} from '../data/balance';
+import type { BuildingKind, FactionId, ItemId, TeamId, UnitKind, UpgradeId } from '../data/ids';
+import { itemById } from '../data/items';
+import { generateValley, heightAt, isWalkableTerrain, terrainAt, worldToCell, type ValleyMap } from '../data/map';
+import { NavGrid } from './path';
+import { Rng } from './rng';
+import type {
+  Building,
+  Command,
+  GameEvent,
+  MatchConfig,
+  MatchStats,
+  PlayerState,
+  Projectile,
+  Unit,
+} from './types';
+
+const BUILDABLE: BuildingKind[] = ['house', 'sawmill', 'barracks', 'archery', 'heavy', 'tower'];
+const FREE_BUILD: BuildingKind[] = ['wall', 'gate', 'tower'];
+
+export class Match {
+  readonly config: MatchConfig;
+  readonly map: ValleyMap;
+  readonly nav: NavGrid;
+  readonly rng: Rng;
+  players: [PlayerState, PlayerState];
+  buildings: Building[] = [];
+  units: Unit[] = [];
+  projectiles: Projectile[] = [];
+  events: GameEvent[] = [];
+  stats: MatchStats;
+  time = 0;
+  winner: TeamId | null = null;
+  fogVisible: Uint8Array;
+  fogExplored: Uint8Array;
+  private nextId = 1;
+  private gatherClock = 0;
+  private crystalClock = 0;
+  private attackAlert = [0, 0];
+  private aiClock = 0;
+  private aiWaveAt: number;
+  private aiWave = 0;
+
+  constructor(config: MatchConfig) {
+    this.config = config;
+    this.map = generateValley();
+    this.nav = new NavGrid(this.map);
+    this.rng = new Rng(config.seed ?? 7);
+    this.fogVisible = new Uint8Array(MAP_CELLS * MAP_CELLS);
+    this.fogExplored = new Uint8Array(MAP_CELLS * MAP_CELLS);
+    this.players = [
+      { team: 0, faction: config.playerFaction, gold: START_GOLD, gems: START_GEMS, upgrades: [], items: [], heroId: null, heroDead: false, isAI: false },
+      { team: 1, faction: config.enemyFaction, gold: START_GOLD, gems: START_GEMS, upgrades: [], items: [], heroId: null, heroDead: false, isAI: true },
+    ];
+    this.stats = {
+      time: 0,
+      goldGathered: [0, 0],
+      gemsGathered: [0, 0],
+      unitsTrained: [0, 0],
+      buildingsLost: [0, 0],
+      kills: [0, 0],
+    };
+    this.aiWaveAt = DIFFICULTY[config.difficulty].firstWave;
+    this.spawnStart();
+    this.updateFog();
+  }
+
+  building(id: number): Building | undefined {
+    return this.buildings.find((b) => b.id === id && b.alive);
+  }
+  unit(id: number): Unit | undefined {
+    return this.units.find((u) => u.id === id && u.alive);
+  }
+
+  unitCap(team: TeamId): number {
+    const houses = this.buildings.filter((b) => b.alive && b.team === team && b.kind === 'house' && b.progress >= 1).length;
+    const th = this.buildings.some((b) => b.alive && b.team === team && b.kind === 'townhall' && b.progress >= 1);
+    return Math.min(MAX_CAP, (th ? TOWNHALL_CAP : 0) + houses * HOUSE_CAP);
+  }
+
+  unitUsed(team: TeamId): number {
+    return this.units.filter((u) => u.alive && u.team === team).reduce((sum, u) => sum + UNIT_STATS[u.faction][u.kind].cap, 0);
+  }
+
+  queuedCap(team: TeamId): number {
+    let n = 0;
+    for (const b of this.buildings) {
+      if (!b.alive || b.team !== team) continue;
+      for (const q of b.queue) {
+        if (q.unit) n += UNIT_STATS[this.players[team].faction][q.unit].cap;
+      }
+    }
+    return n;
+  }
+
+  issue(team: TeamId, cmd: Command): boolean {
+    if (this.winner !== null) return false;
+    const player = this.players[team];
+    switch (cmd.type) {
+      case 'move':
+      case 'attackMove':
+        return this.orderMove(team, cmd.ids ?? [], cmd.x ?? 0, cmd.z ?? 0, cmd.type === 'attackMove');
+      case 'attack':
+        return this.orderAttack(team, cmd.ids ?? [], cmd.targetId ?? 0);
+      case 'gather':
+        return this.orderGather(team, cmd.ids ?? [], cmd.targetId ?? 0);
+      case 'stop':
+        for (const id of cmd.ids ?? []) {
+          const u = this.unit(id);
+          if (u && u.team === team) {
+            u.order = { kind: 'idle', x: u.x, z: u.z, targetId: null };
+            u.path = [];
+            u.gatherId = null;
+          }
+        }
+        return true;
+      case 'build':
+        if (cmd.plotId) return this.orderBuild(team, cmd.ids ?? [], cmd.building ?? 'house', cmd.plotId);
+        return this.orderFreeBuild(team, cmd.ids ?? [], cmd.building ?? 'wall', cmd.x ?? 0, cmd.z ?? 0);
+      case 'train':
+        return this.orderTrain(team, cmd.buildingId ?? 0, cmd.unit ?? 'builder');
+      case 'upgrade':
+        return this.orderUpgrade(team, cmd.buildingId ?? 0, cmd.upgrade ?? 'fireSwords');
+      case 'upgradeMine':
+        return this.orderMineUpgrade(team, cmd.buildingId ?? 0);
+      case 'rally': {
+        const b = this.building(cmd.buildingId ?? 0);
+        if (!b || b.team !== team) return false;
+        b.rallyX = cmd.x ?? b.x;
+        b.rallyZ = cmd.z ?? b.z;
+        return true;
+      }
+      case 'recruitHero':
+        return this.recruitHero(team);
+      case 'buyItem':
+        return this.buyItem(team, cmd.item ?? 'yablaka');
+      case 'useItem':
+        return this.useItem(team, cmd.item ?? 'yablaka');
+      case 'ability':
+        return this.castAbility(team, cmd.slot ?? 0, cmd.x, cmd.z, cmd.targetId);
+      default:
+        return false;
+    }
+    void player;
+  }
+
+  tick(dt = TICK): void {
+    if (this.winner !== null) return;
+    this.time += dt;
+    this.stats.time = this.time;
+    this.attackAlert[0] = Math.max(0, this.attackAlert[0] - dt);
+    this.attackAlert[1] = Math.max(0, this.attackAlert[1] - dt);
+    this.gatherClock += dt;
+    this.crystalClock += dt;
+    this.aiClock += dt;
+
+    this.tickConstruction(dt);
+    this.tickQueues(dt);
+    this.tickEconomy();
+    this.tickUnits(dt);
+    this.tickTowers(dt);
+    this.tickProjectiles(dt);
+    this.tickBuffs(dt);
+    this.separate();
+
+    const think = DIFFICULTY[this.config.difficulty].think;
+    if (this.aiClock >= think) {
+      this.aiClock = 0;
+      this.thinkAI();
+    }
+
+    this.updateFog();
+    this.checkEnd();
+  }
+
+  drainEvents(): GameEvent[] {
+    const out = this.events;
+    this.events = [];
+    return out;
+  }
+
+  canPlacePlot(team: TeamId, plotId: number, kind: BuildingKind): boolean {
+    const plot = this.map.plots.find((p) => p.id === plotId);
+    if (!plot || plot.team !== team) return false;
+    if (!BUILDABLE.includes(kind)) return false;
+    if (this.buildings.some((b) => b.alive && b.plotId === plotId)) return false;
+    const cost = BUILDING_COST[kind as Exclude<BuildingKind, 'mine' | 'crystal'>];
+    if (!cost || this.players[team].gold < cost.gold) return false;
+    if (kind === 'sawmill' && !this.nearForest(plot.x, plot.z)) return false;
+    return true;
+  }
+
+  canFreePlace(team: TeamId, kind: BuildingKind, x: number, z: number): boolean {
+    if (!FREE_BUILD.includes(kind)) return false;
+    const cost = BUILDING_COST[kind as Exclude<BuildingKind, 'mine' | 'crystal'>];
+    if (!cost || this.players[team].gold < cost.gold) return false;
+    if (!isWalkableTerrain(terrainAt(this.map, x, z))) return false;
+    const radius = BUILDING_RADIUS[kind];
+    if (this.buildings.some((b) => b.alive && Math.hypot(b.x - x, b.z - z) < radius + BUILDING_RADIUS[b.kind] * 0.7)) return false;
+    const home = team === 0 ? this.map.playerTown : this.map.enemyTown;
+    if (Math.hypot(home.x - x, home.z - z) > 78) return false;
+    return true;
+  }
+
+  serialize(): string {
+    return JSON.stringify({
+      v: 1,
+      config: this.config,
+      time: this.time,
+      winner: this.winner,
+      nextId: this.nextId,
+      players: this.players,
+      buildings: this.buildings,
+      units: this.units,
+      stats: this.stats,
+      aiWaveAt: this.aiWaveAt,
+      aiWave: this.aiWave,
+      fogExplored: Array.from(this.fogExplored),
+    });
+  }
+
+  static deserialize(raw: string): Match {
+    const data = JSON.parse(raw) as {
+      config: MatchConfig;
+      time: number;
+      winner: TeamId | null;
+      nextId: number;
+      players: [PlayerState, PlayerState];
+      buildings: Building[];
+      units: Unit[];
+      stats: MatchStats;
+      aiWaveAt: number;
+      aiWave: number;
+      fogExplored: number[];
+    };
+    const match = new Match(data.config);
+    match.buildings = data.buildings;
+    match.units = data.units;
+    match.players = data.players;
+    match.time = data.time;
+    match.winner = data.winner;
+    match.nextId = data.nextId;
+    match.stats = data.stats;
+    match.aiWaveAt = data.aiWaveAt;
+    match.aiWave = data.aiWave;
+    match.fogExplored = Uint8Array.from(data.fogExplored);
+    match.nav.blocked.fill(0);
+    match.nav.gates.fill(0);
+    for (let i = 0; i < match.map.cells.length; i++) {
+      if (!isWalkableTerrain(match.map.cells[i])) match.nav.blocked[i] = 1;
+    }
+    for (const b of match.buildings) {
+      if (!b.alive) continue;
+      if (b.kind === 'gate' && b.team >= 0) match.nav.stampGate(b.x, b.z, BUILDING_RADIUS[b.kind], b.team);
+      else match.nav.stamp(b.x, b.z, BUILDING_RADIUS[b.kind] * 0.85, 1);
+    }
+    match.projectiles = [];
+    match.updateFog();
+    return match;
+  }
+
+  private spawnStart(): void {
+    for (const node of this.map.nodes) {
+      const building = this.addBuilding(-1, node.kind, node.x, node.z, 1, null);
+      if (node.kind === 'mine') {
+        const toPlayer = Math.hypot(node.x - this.map.playerTown.x, node.z - this.map.playerTown.z);
+        const toEnemy = Math.hypot(node.x - this.map.enemyTown.x, node.z - this.map.enemyTown.z);
+        if (Math.min(toPlayer, toEnemy) < 42) building.team = toPlayer < toEnemy ? 0 : 1;
+      }
+    }
+    this.foundTown(0, this.map.playerTown.x, this.map.playerTown.z);
+    this.foundTown(1, this.map.enemyTown.x, this.map.enemyTown.z);
+  }
+
+  private foundTown(team: TeamId, x: number, z: number): void {
+    this.addBuilding(team, 'townhall', x, z, 1, null);
+    for (let i = 0; i < START_BUILDERS; i++) {
+      this.spawnUnit(team, 'builder', x + 3.2 + i * 1.6, z + 3.4);
+    }
+  }
+
+  private addBuilding(team: TeamId | -1, kind: BuildingKind, x: number, z: number, progress: number, plotId: number | null): Building {
+    const hp = BUILDING_HP[kind];
+    const b: Building = {
+      id: this.nextId++,
+      team,
+      kind,
+      x,
+      z,
+      hp: progress >= 1 ? hp : Math.max(40, hp * 0.15),
+      maxHp: hp,
+      progress,
+      queue: [],
+      rallyX: x,
+      rallyZ: z + 5,
+      workers: [],
+      plotId,
+      cooldown: 0,
+      alive: true,
+      level: 1,
+    };
+    this.buildings.push(b);
+    if (kind === 'gate' && team >= 0) this.nav.stampGate(x, z, BUILDING_RADIUS[kind], team);
+    else this.nav.stamp(x, z, BUILDING_RADIUS[kind] * 0.85, 1);
+    return b;
+  }
+
+  private spawnUnit(team: TeamId, kind: UnitKind, x: number, z: number): Unit {
+    const faction = this.players[team].faction;
+    const stats = UNIT_STATS[faction][kind];
+    const spot = this.nav.nearestWalkable(x + (this.nextId % 5) * 0.7, z + (this.nextId % 3) * 0.6, team);
+    const u: Unit = {
+      id: this.nextId++,
+      team,
+      faction,
+      kind,
+      x: spot.x,
+      z: spot.z,
+      px: spot.x,
+      pz: spot.z,
+      hp: stats.hp,
+      maxHp: stats.hp,
+      order: { kind: 'idle', x: spot.x, z: spot.z, targetId: null },
+      path: [],
+      pathI: 0,
+      cooldown: 0,
+      gatherId: null,
+      level: 1,
+      xp: 0,
+      abilityCd: [0, 0],
+      rallyBuff: 0,
+      slow: 0,
+      alive: true,
+      facing: 0,
+    };
+    this.units.push(u);
+    if (kind === 'hero') {
+      u.maxHp = stats.hp;
+      u.hp = stats.hp;
+      this.players[team].heroId = u.id;
+      this.players[team].heroDead = false;
+    }
+    return u;
+  }
+
+  private orderMove(team: TeamId, ids: number[], x: number, z: number, attackMove: boolean): boolean {
+    let any = false;
+    for (const id of ids) {
+      const u = this.unit(id);
+      if (!u || u.team !== team) continue;
+      u.gatherId = null;
+      u.order = { kind: attackMove ? 'attackMove' : 'move', x, z, targetId: null };
+      u.path = this.nav.findPath(u.x, u.z, x, z, team);
+      u.pathI = 0;
+      any = true;
+    }
+    return any;
+  }
+
+  private orderAttack(team: TeamId, ids: number[], targetId: number): boolean {
+    const target = this.unit(targetId) ?? this.building(targetId);
+    if (!target) return false;
+    let any = false;
+    for (const id of ids) {
+      const u = this.unit(id);
+      if (!u || u.team !== team || u.kind === 'builder') continue;
+      u.order = { kind: 'attack', x: target.x, z: target.z, targetId };
+      u.path = this.nav.findPath(u.x, u.z, target.x, target.z, team);
+      u.pathI = 0;
+      any = true;
+    }
+    return any;
+  }
+
+  private orderGather(team: TeamId, ids: number[], targetId: number): boolean {
+    const node = this.building(targetId);
+    if (!node || (node.kind !== 'mine' && node.kind !== 'sawmill' && node.kind !== 'crystal')) return false;
+    if (node.kind === 'sawmill' && node.team !== team) return false;
+    if (node.kind === 'mine' && node.team >= 0 && node.team !== team) return false;
+    if (node.progress < 1) return false;
+    let any = false;
+    for (const id of ids) {
+      const u = this.unit(id);
+      if (!u || u.team !== team || u.kind !== 'builder') continue;
+      u.gatherId = targetId;
+      u.order = { kind: 'gather', x: node.x, z: node.z, targetId };
+      u.path = this.nav.findPath(u.x, u.z, node.x, node.z, team);
+      u.pathI = 0;
+      any = true;
+    }
+    return any;
+  }
+
+  private orderBuild(team: TeamId, ids: number[], kind: BuildingKind, plotId: number): boolean {
+    if (!this.canPlacePlot(team, plotId, kind)) return false;
+    const plot = this.map.plots.find((p) => p.id === plotId)!;
+    const builders = ids.map((id) => this.unit(id)).filter((u): u is Unit => !!u && u.team === team && u.kind === 'builder');
+    if (!builders.length) return false;
+    const cost = BUILDING_COST[kind as Exclude<BuildingKind, 'mine' | 'crystal'>];
+    this.players[team].gold -= cost.gold;
+    const b = this.addBuilding(team, kind, plot.x, plot.z, 0, plotId);
+    this.events.push({ type: 'placed', id: b.id });
+    for (const builder of builders) {
+      builder.gatherId = null;
+      builder.order = { kind: 'build', x: plot.x, z: plot.z, targetId: b.id, buildingKind: kind, plotId };
+      builder.path = this.nav.findPath(builder.x, builder.z, plot.x, plot.z, team);
+      builder.pathI = 0;
+    }
+    return true;
+  }
+
+  private orderFreeBuild(team: TeamId, ids: number[], kind: BuildingKind, x: number, z: number): boolean {
+    const snapX = Math.round(x / 2.4) * 2.4;
+    const snapZ = Math.round(z / 2.4) * 2.4;
+    if (!this.canFreePlace(team, kind, snapX, snapZ)) return false;
+    const builders = ids.map((id) => this.unit(id)).filter((u): u is Unit => !!u && u.team === team && u.kind === 'builder');
+    if (!builders.length) return false;
+    const cost = BUILDING_COST[kind as Exclude<BuildingKind, 'mine' | 'crystal'>];
+    this.players[team].gold -= cost.gold;
+    const b = this.addBuilding(team, kind, snapX, snapZ, 0, null);
+    this.events.push({ type: 'placed', id: b.id });
+    for (const builder of builders) {
+      builder.gatherId = null;
+      builder.order = { kind: 'build', x: snapX, z: snapZ, targetId: b.id, buildingKind: kind };
+      builder.path = this.nav.findPath(builder.x, builder.z, snapX, snapZ, team);
+      builder.pathI = 0;
+    }
+    return true;
+  }
+
+  private orderTrain(team: TeamId, buildingId: number, unit: UnitKind): boolean {
+    const b = this.building(buildingId);
+    if (!b || b.team !== team || b.progress < 1) return false;
+    const faction = this.players[team].faction;
+    const stats = UNIT_STATS[faction][unit];
+    if (unit === 'hero') return false;
+    if (stats.trainAt !== b.kind) return false;
+    if (b.queue.length >= 5) return false;
+    if (this.players[team].gold < stats.cost.gold) return false;
+    if (this.unitUsed(team) + this.queuedCap(team) + stats.cap > this.unitCap(team)) {
+      this.events.push({ type: 'notify', key: 'notify.cap' });
+      return false;
+    }
+    this.players[team].gold -= stats.cost.gold;
+    b.queue.push({ unit, left: stats.cost.time, total: stats.cost.time });
+    return true;
+  }
+
+  private orderMineUpgrade(team: TeamId, buildingId: number): boolean {
+    const mine = this.building(buildingId);
+    if (!mine || mine.kind !== 'mine' || mine.team !== team || mine.level >= 3) return false;
+    if (mine.queue.some((q) => q.upgrade)) return false;
+    const cost = MINE_UPGRADE_COST[mine.level];
+    if (this.players[team].gold < cost) return false;
+    this.players[team].gold -= cost;
+    mine.queue.push({ left: 10, total: 10 });
+    return true;
+  }
+
+  private orderUpgrade(team: TeamId, buildingId: number, upgrade: UpgradeId): boolean {
+    const b = this.building(buildingId);
+    if (!b || b.team !== team || b.progress < 1) return false;
+    if (upgrade === 'fireSwords' && b.kind !== 'barracks') return false;
+    if (upgrade === 'fireArrows' && b.kind !== 'archery') return false;
+    if (this.players[team].upgrades.includes(upgrade)) return false;
+    if (b.queue.some((q) => q.upgrade === upgrade)) return false;
+    const cost = UPGRADE_COST[upgrade];
+    if (this.players[team].gold < cost.gold) return false;
+    this.players[team].gold -= cost.gold;
+    b.queue.push({ upgrade, left: cost.time, total: cost.time });
+    return true;
+  }
+
+  private recruitHero(team: TeamId): boolean {
+    const player = this.players[team];
+    const th = this.buildings.find((b) => b.alive && b.team === team && b.kind === 'townhall' && b.progress >= 1);
+    if (!th) return false;
+    if (player.heroId && this.unit(player.heroId)) return false;
+    const cost = player.heroDead ? HERO_REVIVE_GEMS : HERO_RECRUIT_GEMS;
+    if (player.gems < cost) return false;
+    player.gems -= cost;
+    const hero = this.spawnUnit(team, 'hero', th.x + 2.5, th.z + 4);
+    this.applyHeroItems(hero);
+    this.events.push({ type: 'trained', team, kind: 'hero' });
+    this.events.push({ type: 'notify', key: player.heroDead ? 'notify.heroRevived' : 'notify.heroReady' });
+    return true;
+  }
+
+  private buyItem(team: TeamId, item: ItemId): boolean {
+    const def = itemById(item);
+    if (!def.available) return false;
+    const player = this.players[team];
+    if (player.gems < def.gems) return false;
+    if (!def.consumable && player.items.includes(item)) return false;
+    player.gems -= def.gems;
+    player.items.push(item);
+    const hero = player.heroId ? this.unit(player.heroId) : undefined;
+    if (hero) this.applyHeroItems(hero);
+    this.events.push({ type: 'notify', key: 'notify.itemBought' });
+    return true;
+  }
+
+  private useItem(team: TeamId, item: ItemId): boolean {
+    const def = itemById(item);
+    if (!def.consumable) return false;
+    const player = this.players[team];
+    const idx = player.items.indexOf(item);
+    if (idx < 0) return false;
+    const hero = player.heroId ? this.unit(player.heroId) : undefined;
+    if (!hero) return false;
+    player.items.splice(idx, 1);
+    hero.hp = Math.min(hero.maxHp, hero.hp + hero.maxHp * (def.heal ?? 0));
+    this.events.push({ type: 'notify', key: 'notify.itemUsed' });
+    return true;
+  }
+
+  private castAbility(team: TeamId, slot: 0 | 1, x?: number, z?: number, targetId?: number): boolean {
+    const player = this.players[team];
+    const hero = player.heroId ? this.unit(player.heroId) : undefined;
+    if (!hero || hero.abilityCd[slot] > 0) return false;
+    if (player.faction === 'humans') {
+      if (slot === 0) {
+        for (const u of this.units) {
+          if (!u.alive || u.team !== team) continue;
+          if (dist(u, hero) < 12) u.rallyBuff = 6;
+        }
+        hero.abilityCd[0] = 18;
+        this.events.push({ type: 'notify', key: 'notify.rally' });
+      } else {
+        const cx = x ?? hero.x;
+        const cz = z ?? hero.z;
+        this.aoe(team, hero, cx, cz, 5.5, 46 + hero.level * 4);
+        hero.abilityCd[1] = 12;
+      }
+    } else if (slot === 0) {
+      for (const u of this.units) {
+        if (!u.alive || u.team === team) continue;
+        if (dist(u, hero) < 11) u.slow = 5;
+      }
+      hero.abilityCd[0] = 16;
+      this.events.push({ type: 'notify', key: 'notify.howl' });
+    } else {
+      const target = (targetId ? this.unit(targetId) ?? this.building(targetId) : null) ?? this.nearestEnemy(hero, 4.5);
+      if (!target) return false;
+      this.hurt(target, 70 + hero.level * 6, hero);
+      this.aoe(team, hero, target.x, target.z, 3.2, 28);
+      hero.abilityCd[1] = 10;
+    }
+    return true;
+  }
+
+  private tickConstruction(dt: number): void {
+    for (const b of this.buildings) {
+      if (!b.alive || b.progress >= 1 || b.team < 0) continue;
+      const builders = this.units.filter((u) => u.alive && u.order.kind === 'build' && u.order.targetId === b.id && dist(u, b) < 5.5);
+      if (!builders.length) continue;
+      const time = BUILDING_COST[b.kind as Exclude<BuildingKind, 'mine' | 'crystal'>]?.time ?? 10;
+      b.progress = Math.min(1, b.progress + (dt / time) * Math.min(2, builders.length));
+      b.hp = Math.min(b.maxHp, b.maxHp * (0.15 + 0.85 * b.progress));
+      if (b.progress >= 1) {
+        b.hp = b.maxHp;
+        this.events.push({ type: 'built', id: b.id, x: b.x, z: b.z });
+        for (const builder of builders) {
+          builder.order = { kind: 'idle', x: builder.x, z: builder.z, targetId: null };
+        }
+      }
+    }
+  }
+
+  private tickQueues(dt: number): void {
+    for (const b of this.buildings) {
+      if (!b.alive || b.team < 0 || b.progress < 1 || !b.queue.length) continue;
+      const job = b.queue[0];
+      job.left -= dt;
+      if (job.left > 0) continue;
+      b.queue.shift();
+      const team = b.team as TeamId;
+      if (job.unit) {
+        this.spawnUnit(team, job.unit, b.rallyX, b.rallyZ);
+        this.stats.unitsTrained[team] += 1;
+        this.events.push({ type: 'trained', team, kind: job.unit });
+      } else if (job.upgrade) {
+        this.players[team].upgrades.push(job.upgrade);
+        this.events.push({ type: 'notify', key: job.upgrade === 'fireSwords' ? 'notify.fireSwords' : 'notify.fireArrows' });
+      } else if (b.kind === 'mine') {
+        b.level = Math.min(3, b.level + 1);
+        this.events.push({ type: 'notify', key: 'notify.mineUpgraded' });
+      }
+    }
+  }
+
+  private tickEconomy(): void {
+    const income = (team: TeamId) => (this.players[team].isAI ? DIFFICULTY[this.config.difficulty].income : 1);
+    if (this.gatherClock >= GATHER_PERIOD) {
+      this.gatherClock = 0;
+      for (const team of [0, 1] as TeamId[]) {
+        const hall = this.buildings.find((b) => b.alive && b.team === team && b.kind === 'townhall' && b.progress >= 1);
+        if (!hall) continue;
+        const stipend = Math.max(1, Math.round(TOWNHALL_INCOME * income(team)));
+        this.players[team].gold += stipend;
+        this.stats.goldGathered[team] += stipend;
+        this.events.push({ type: 'gold', team, amount: stipend, x: hall.x, z: hall.z });
+      }
+      for (const node of this.buildings) {
+        if (!node.alive || node.progress < 1) continue;
+        if (node.kind !== 'mine' && node.kind !== 'sawmill') continue;
+        const slots = node.kind === 'mine' ? MINE_SLOTS : SAWMILL_SLOTS;
+        const assigned = this.units.filter((u) => u.alive && u.kind === 'builder' && u.gatherId === node.id && dist(u, node) < 6);
+        node.workers = assigned.slice(0, slots).map((u) => u.id);
+        if (!assigned.length) continue;
+        const team = assigned[0].team;
+        if (node.kind === 'sawmill' && node.team !== team) continue;
+        if (node.kind === 'mine') {
+          if (node.team >= 0 && node.team !== team) continue;
+          node.team = team;
+        }
+        const per = node.kind === 'mine' ? MINE_GOLD * (MINE_LEVEL_MULT[node.level] ?? 1) : SAWMILL_GOLD;
+        const amount = Math.round(Math.min(slots, assigned.length) * per * income(team));
+        this.players[team].gold += amount;
+        this.stats.goldGathered[team] += amount;
+        this.events.push({ type: 'gold', team, amount, x: node.x, z: node.z });
+      }
+    }
+    if (this.crystalClock >= CRYSTAL_PERIOD) {
+      this.crystalClock = 0;
+      for (const node of this.buildings) {
+        if (!node.alive || node.kind !== 'crystal') continue;
+        const assigned = this.units.filter((u) => u.alive && u.kind === 'builder' && u.gatherId === node.id && dist(u, node) < 6);
+        if (!assigned.length) continue;
+        const team = assigned[0].team;
+        const amount = Math.min(CRYSTAL_SLOTS, assigned.length);
+        this.players[team].gems += amount;
+        this.stats.gemsGathered[team] += amount;
+        this.events.push({ type: 'gem', team, amount, x: node.x, z: node.z });
+      }
+    }
+  }
+
+  private tickUnits(dt: number): void {
+    for (const u of this.units) {
+      if (!u.alive) continue;
+      u.px = u.x;
+      u.pz = u.z;
+      u.cooldown = Math.max(0, u.cooldown - dt);
+      u.abilityCd[0] = Math.max(0, u.abilityCd[0] - dt);
+      u.abilityCd[1] = Math.max(0, u.abilityCd[1] - dt);
+
+      if (u.order.kind === 'attack' || u.order.kind === 'attackMove') {
+        const focus = u.order.targetId ? this.unit(u.order.targetId) ?? this.building(u.order.targetId) : null;
+        const prey = focus && this.isEnemy(u.team, focus) ? focus : this.nearestEnemy(u, u.order.kind === 'attackMove' ? this.sight(u) : this.sight(u) * 0.72);
+        if (prey) {
+          this.fight(u, prey, dt);
+          continue;
+        }
+        if (u.order.kind === 'attack' && !focus) {
+          const next = this.nearestEnemy(u, 28) ?? this.buildings.find((b) => b.alive && b.kind === 'townhall' && b.team !== u.team) ?? null;
+          if (next) {
+            u.order = { kind: 'attack', x: next.x, z: next.z, targetId: next.id };
+            u.path = this.nav.findPath(u.x, u.z, next.x, next.z, u.team);
+            u.pathI = 0;
+          } else {
+            u.order = { kind: 'idle', x: u.x, z: u.z, targetId: null };
+          }
+        }
+      }
+
+      if (u.order.kind === 'gather' && u.gatherId) {
+        const node = this.building(u.gatherId);
+        if (!node) {
+          u.gatherId = null;
+          u.order = { kind: 'idle', x: u.x, z: u.z, targetId: null };
+        } else if (dist(u, node) > 4.2) {
+          this.follow(u, dt);
+        }
+        continue;
+      }
+
+      if (u.order.kind === 'build' && u.order.targetId) {
+        const site = this.building(u.order.targetId);
+        if (!site || site.progress >= 1) {
+          u.order = { kind: 'idle', x: u.x, z: u.z, targetId: null };
+        } else if (dist(u, site) > 4.4) {
+          this.follow(u, dt);
+        }
+        continue;
+      }
+
+      if (u.order.kind === 'move' || u.order.kind === 'attackMove') this.follow(u, dt);
+      else if (u.kind !== 'builder') {
+        const prey = this.nearestEnemy(u, this.sight(u) * 0.55);
+        if (prey) this.fight(u, prey, dt);
+      }
+    }
+  }
+
+  private fight(u: Unit, prey: Unit | Building, dt: number): void {
+    const stats = UNIT_STATS[u.faction][u.kind];
+    const range = stats.range + (isBuilding(prey) ? BUILDING_RADIUS[prey.kind] + 0.8 : 0.6);
+    if (dist(u, prey) > range) {
+      if (!u.path.length || u.pathI >= u.path.length || distPoint(u.path[u.path.length - 1], prey) > 2) {
+        u.path = this.nav.findPath(u.x, u.z, prey.x, prey.z, u.team);
+        u.pathI = 0;
+      }
+      if (u.pathI >= u.path.length) {
+        u.path = this.nav.findPath(u.x, u.z, prey.x, prey.z, u.team);
+        u.pathI = 0;
+      }
+      this.follow(u, dt);
+      return;
+    }
+    u.facing = Math.atan2(prey.x - u.x, prey.z - u.z);
+    if (u.cooldown > 0) return;
+    const fire = this.hasFire(u);
+    let dmg = stats.damage * (1 + (u.level - 1) * 0.08);
+    if (u.rallyBuff > 0) dmg *= 1.3;
+    dmg *= this.itemDamage(u);
+    if (!isBuilding(prey) && 'kind' in prey) dmg *= counterMultiplier(u.kind, prey.kind);
+    if (u.kind === 'hero') dmg *= 1;
+    const cd = stats.cooldown / this.itemAttackSpeed(u);
+    u.cooldown = cd;
+    if (stats.range > 4) {
+      this.projectiles.push({
+        id: this.nextId++,
+        team: u.team,
+        x: u.x,
+        z: u.z,
+        y: 1.6,
+        tx: prey.x,
+        tz: prey.z,
+        targetId: prey.id,
+        damage: dmg,
+        speed: 28,
+        kind: fire ? 'fire' : 'arrow',
+        attackerKind: u.kind,
+      });
+      this.events.push({ type: 'shot', x: u.x, z: u.z, kind: fire ? 'fire' : 'arrow' });
+    } else {
+      this.hurt(prey, dmg, u);
+      this.events.push({ type: 'shot', x: prey.x, z: prey.z, kind: 'sword' });
+      this.events.push({ type: 'hit', x: prey.x, z: prey.z, amount: dmg, fire });
+    }
+  }
+
+  private tickTowers(dt: number): void {
+    for (const b of this.buildings) {
+      if (!b.alive || b.kind !== 'tower' || b.progress < 1 || b.team < 0) continue;
+      b.cooldown = Math.max(0, b.cooldown - dt);
+      if (b.cooldown > 0) continue;
+      const prey = this.nearestEnemyTo(b.team as TeamId, b.x, b.z, TOWER_RANGE);
+      if (!prey) continue;
+      b.cooldown = TOWER_COOLDOWN;
+      this.projectiles.push({
+        id: this.nextId++,
+        team: b.team as TeamId,
+        x: b.x,
+        z: b.z,
+        y: 4.2,
+        tx: prey.x,
+        tz: prey.z,
+        targetId: prey.id,
+        damage: TOWER_DAMAGE,
+        speed: 32,
+        kind: 'tower',
+        attackerKind: 'tower',
+      });
+      this.events.push({ type: 'shot', x: b.x, z: b.z, kind: 'tower' });
+    }
+  }
+
+  private tickProjectiles(dt: number): void {
+    for (const p of this.projectiles) {
+      const target = this.unit(p.targetId) ?? this.building(p.targetId);
+      if (target) {
+        p.tx = target.x;
+        p.tz = target.z;
+      }
+      const dx = p.tx - p.x;
+      const dz = p.tz - p.z;
+      const d = Math.hypot(dx, dz) || 1;
+      const step = p.speed * dt;
+      if (d <= step + 0.4) {
+        if (target) {
+          const attacker = { team: p.team, kind: p.attackerKind === 'tower' ? 'archer' : p.attackerKind, faction: this.players[p.team].faction } as Unit;
+          this.hurt(target, p.damage, attacker);
+          this.events.push({ type: 'hit', x: p.tx, z: p.tz, amount: p.damage, fire: p.kind === 'fire' });
+        }
+        p.speed = -1;
+      } else {
+        p.x += (dx / d) * step;
+        p.z += (dz / d) * step;
+      }
+    }
+    this.projectiles = this.projectiles.filter((p) => p.speed > 0);
+  }
+
+  private tickBuffs(dt: number): void {
+    for (const u of this.units) {
+      if (!u.alive) continue;
+      u.rallyBuff = Math.max(0, u.rallyBuff - dt);
+      u.slow = Math.max(0, u.slow - dt);
+    }
+  }
+
+  private follow(u: Unit, dt: number): void {
+    if (u.pathI >= u.path.length) {
+      if (u.order.kind === 'move' || u.order.kind === 'attackMove') {
+        u.order = { kind: 'idle', x: u.x, z: u.z, targetId: null };
+      }
+      return;
+    }
+    const goal = u.path[u.pathI];
+    const dx = goal.x - u.x;
+    const dz = goal.z - u.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.45) {
+      u.pathI += 1;
+      return;
+    }
+    const stats = UNIT_STATS[u.faction][u.kind];
+    let speed = stats.speed;
+    if (u.slow > 0) speed *= 0.62;
+    const step = Math.min(d, speed * dt);
+    u.x += (dx / d) * step;
+    u.z += (dz / d) * step;
+    u.facing = Math.atan2(dx, dz);
+  }
+
+  private separate(): void {
+    for (let i = 0; i < this.units.length; i++) {
+      const a = this.units[i];
+      if (!a.alive) continue;
+      for (let j = i + 1; j < this.units.length; j++) {
+        const b = this.units[j];
+        if (!b.alive) continue;
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const d = Math.hypot(dx, dz);
+        const min = a.kind === 'hero' || b.kind === 'hero' ? 1.5 : 1.15;
+        if (d < min) {
+          const push = (min - Math.max(d, 0.05)) * 0.35;
+          const nx = d > 0.001 ? dx / d : 0.7;
+          const nz = d > 0.001 ? dz / d : 0.3;
+          a.x -= nx * push;
+          a.z -= nz * push;
+          b.x += nx * push;
+          b.z += nz * push;
+        }
+      }
+    }
+  }
+
+  private hurt(target: Unit | Building, amount: number, attacker: Unit): void {
+    if (!target.alive) return;
+    let dmg = amount;
+    if (!isBuilding(target)) {
+      dmg *= this.itemArmor(target);
+      if (target.slow > 0 && attacker.faction === 'orcs') dmg *= 1.2;
+    } else {
+      dmg *= target.kind === 'wall' || target.kind === 'gate' ? 0.85 : 0.78;
+    }
+    target.hp -= dmg;
+    if (target.team === 0 || target.team === 1) {
+      const team = target.team as TeamId;
+      if (this.attackAlert[team] <= 0 && team === 0) {
+        this.events.push({ type: 'underAttack', team });
+        this.attackAlert[team] = 12;
+      } else if (team === 1) {
+        this.attackAlert[team] = 8;
+      }
+    }
+    if (target.hp > 0) return;
+    target.alive = false;
+    target.hp = 0;
+    if (isBuilding(target)) {
+      this.nav.stamp(target.x, target.z, BUILDING_RADIUS[target.kind] * 0.85, 0);
+      this.events.push({ type: 'death', id: target.id, x: target.x, z: target.z, building: true });
+      if (target.team === 0 || target.team === 1) this.stats.buildingsLost[target.team] += 1;
+      const loot = BUILDING_LOOT[target.kind];
+      if (attacker.team === 0 || attacker.team === 1) {
+        this.players[attacker.team].gold += loot.gold;
+        this.players[attacker.team].gems += loot.gems;
+        if (loot.gold) this.events.push({ type: 'gold', team: attacker.team, amount: loot.gold, x: target.x, z: target.z });
+        if (loot.gems) this.events.push({ type: 'gem', team: attacker.team, amount: loot.gems, x: target.x, z: target.z });
+        if (loot.gems && this.rng.next() < 0.35) this.dropItem(attacker.team);
+      }
+      for (const u of this.units) {
+        if (u.gatherId === target.id) u.gatherId = null;
+      }
+    } else {
+      this.events.push({ type: 'death', id: target.id, x: target.x, z: target.z, building: false });
+      this.stats.kills[attacker.team] += 1;
+      this.grantXp(attacker, target.kind === 'hero' ? 40 : 12);
+      if (target.kind === 'hero') {
+        this.players[target.team].heroDead = true;
+        this.players[target.team].heroId = null;
+        this.events.push({ type: 'notify', key: 'notify.heroFell' });
+      }
+    }
+  }
+
+  private dropItem(team: TeamId): void {
+    const pool: ItemId[] = ['ringOfJu', 'megaBihSword', 'yablaka', 'braceletOfSoften'];
+    const item = pool[this.rng.int(0, pool.length - 1)];
+    if (!this.players[team].items.includes(item) || item === 'yablaka') {
+      this.players[team].items.push(item);
+      const hero = this.players[team].heroId ? this.unit(this.players[team].heroId!) : undefined;
+      if (hero) this.applyHeroItems(hero);
+      this.events.push({ type: 'notify', key: 'notify.itemDrop' });
+    }
+  }
+
+  private grantXp(attacker: Unit, amount: number): void {
+    const hero = this.players[attacker.team].heroId ? this.unit(this.players[attacker.team].heroId!) : undefined;
+    const receiver = attacker.kind === 'hero' ? attacker : hero && dist(hero, attacker) < 16 ? hero : null;
+    if (!receiver) return;
+    receiver.xp += amount;
+    this.events.push({ type: 'xp', team: receiver.team, amount, x: receiver.x, z: receiver.z });
+    while (receiver.level < HERO_MAX_LEVEL && receiver.xp >= xpForLevel(receiver.level)) {
+      receiver.xp -= xpForLevel(receiver.level);
+      receiver.level += 1;
+      receiver.maxHp += 40;
+      receiver.hp = Math.min(receiver.maxHp, receiver.hp + 80);
+      this.events.push({ type: 'levelup', id: receiver.id, x: receiver.x, z: receiver.z, level: receiver.level });
+    }
+  }
+
+  private aoe(team: TeamId, hero: Unit, x: number, z: number, radius: number, damage: number): void {
+    for (const u of this.units) {
+      if (!u.alive || u.team === team) continue;
+      if (Math.hypot(u.x - x, u.z - z) <= radius) this.hurt(u, damage, hero);
+    }
+    for (const b of this.buildings) {
+      if (!b.alive || b.team === team || b.team < 0) continue;
+      if (Math.hypot(b.x - x, b.z - z) <= radius + 1) this.hurt(b, damage * 0.7, hero);
+    }
+    this.events.push({ type: 'hit', x, z, amount: damage, fire: true });
+  }
+
+  private applyHeroItems(hero: Unit): void {
+    const base = UNIT_STATS[hero.faction].hero.hp + (hero.level - 1) * 40;
+    hero.maxHp = base;
+    hero.hp = Math.min(hero.hp, hero.maxHp);
+  }
+
+  private itemDamage(u: Unit): number {
+    if (u.kind !== 'hero') return 1;
+    let m = 1;
+    for (const id of this.players[u.team].items) m += itemById(id).damage ?? 0;
+    if (u.faction === 'humans' && this.players[u.team].upgrades.includes('fireSwords')) m += 0.1;
+    return m;
+  }
+
+  private itemAttackSpeed(u: Unit): number {
+    if (u.kind !== 'hero') return 1;
+    let m = 1;
+    for (const id of this.players[u.team].items) m += itemById(id).attackSpeed ?? 0;
+    return m;
+  }
+
+  private itemArmor(u: Unit): number {
+    if (u.kind !== 'hero') return 1;
+    let reduce = 0;
+    for (const id of this.players[u.team].items) reduce += itemById(id).armor ?? 0;
+    return Math.max(0.5, 1 - reduce);
+  }
+
+  private hasFire(u: Unit): boolean {
+    const ups = this.players[u.team].upgrades;
+    if (u.kind === 'archer') return ups.includes('fireArrows');
+    if (u.kind === 'infantry' || u.kind === 'heavy') return ups.includes('fireSwords');
+    return false;
+  }
+
+  private sight(u: Unit): number {
+    return UNIT_STATS[u.faction][u.kind].sight;
+  }
+
+  private nearestEnemy(u: Unit, range: number): Unit | Building | null {
+    return this.nearestEnemyTo(u.team, u.x, u.z, range);
+  }
+
+  private nearestEnemyTo(team: TeamId, x: number, z: number, range: number): Unit | Building | null {
+    let best: Unit | Building | null = null;
+    let bestD = range;
+    for (const other of this.units) {
+      if (!other.alive || other.team === team) continue;
+      const d = Math.hypot(other.x - x, other.z - z);
+      if (d < bestD) {
+        bestD = d;
+        best = other;
+      }
+    }
+    for (const b of this.buildings) {
+      if (!b.alive || b.team === team || b.team < 0) continue;
+      const d = Math.hypot(b.x - x, b.z - z);
+      if (d < bestD) {
+        bestD = d;
+        best = b;
+      }
+    }
+    return best;
+  }
+
+  private isEnemy(team: TeamId, target: Unit | Building): boolean {
+    return target.alive && target.team !== team && target.team !== -1;
+  }
+
+  private nearForest(x: number, z: number): boolean {
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      if (terrainAt(this.map, x + Math.cos(a) * 8, z + Math.sin(a) * 8) === 'forest') return true;
+    }
+    return terrainAt(this.map, x, z) === 'forest';
+  }
+
+  updateFog(): void {
+    this.fogVisible.fill(0);
+    const reveal = (x: number, z: number, radius: number) => {
+      const c = worldToCell(x, z);
+      const r = Math.ceil(radius / 2.4);
+      for (let cz = c.cz - r; cz <= c.cz + r; cz++) {
+        for (let cx = c.cx - r; cx <= c.cx + r; cx++) {
+          if (cx < 0 || cz < 0 || cx >= MAP_CELLS || cz >= MAP_CELLS) continue;
+          const wx = (cx + 0.5) * 2.4;
+          const wz = (cz + 0.5) * 2.4;
+          if ((wx - x) ** 2 + (wz - z) ** 2 <= radius * radius) {
+            const i = cz * MAP_CELLS + cx;
+            this.fogVisible[i] = 1;
+            this.fogExplored[i] = 1;
+          }
+        }
+      }
+    };
+    for (const u of this.units) if (u.alive && u.team === 0) reveal(u.x, u.z, this.sight(u));
+    for (const b of this.buildings) if (b.alive && b.team === 0) reveal(b.x, b.z, b.kind === 'tower' ? 16 : 12);
+  }
+
+  visibleToPlayer(x: number, z: number): boolean {
+    const c = worldToCell(x, z);
+    return this.fogVisible[c.cz * MAP_CELLS + c.cx] === 1;
+  }
+
+  private checkEnd(): void {
+    const playerTH = this.buildings.find((b) => b.team === 0 && b.kind === 'townhall');
+    const enemyTH = this.buildings.find((b) => b.team === 1 && b.kind === 'townhall');
+    if (enemyTH && !enemyTH.alive) {
+      this.winner = 0;
+      this.events.push({ type: 'end', winner: 0 });
+    } else if (playerTH && !playerTH.alive) {
+      this.winner = 1;
+      this.events.push({ type: 'end', winner: 1 });
+    }
+  }
+
+  private thinkAI(): void {
+    const team: TeamId = 1;
+    const player = this.players[team];
+    const builders = this.units.filter((u) => u.alive && u.team === team && u.kind === 'builder');
+    const army = this.units.filter((u) => u.alive && u.team === team && u.kind !== 'builder' && u.kind !== 'hero');
+    const hero = player.heroId ? this.unit(player.heroId) : undefined;
+    const th = this.buildings.find((b) => b.alive && b.team === team && b.kind === 'townhall');
+    if (!th) return;
+
+    const idleBuilders = builders.filter((b) => b.order.kind === 'idle' || (b.gatherId && !this.building(b.gatherId)));
+    const mines = this.buildings.filter((b) => b.alive && b.kind === 'mine' && (b.team < 0 || b.team === team));
+    mines.sort((a, b) => dist(a, th) - dist(b, th));
+    for (const builder of idleBuilders) {
+      const crystal = this.buildings.find((b) => b.alive && b.kind === 'crystal' && this.units.filter((u) => u.gatherId === b.id).length < 1 && dist(b, th) < 46);
+      const mine = mines.find((m) => this.units.filter((u) => u.alive && u.gatherId === m.id && u.team === team).length < MINE_SLOTS);
+      const saw = this.buildings.find((b) => b.alive && b.team === team && b.kind === 'sawmill' && b.progress >= 1 && this.units.filter((u) => u.gatherId === b.id).length < SAWMILL_SLOTS);
+      const target = (player.gems < 8 && crystal) || saw || mine;
+      if (target) this.orderGather(team, [builder.id], target.id);
+    }
+
+    const has = (kind: BuildingKind) => this.buildings.some((b) => b.alive && b.team === team && b.kind === kind);
+    const buildingNow = this.buildings.some((b) => b.alive && b.team === team && b.progress < 1);
+    const freeBuilders = builders.filter((b) => b.order.kind !== 'build');
+    const tryBuild = (kind: BuildingKind) => {
+      if (buildingNow || has(kind) && kind !== 'house' && kind !== 'tower') return false;
+      if (kind === 'house' && this.buildings.filter((b) => b.alive && b.team === team && b.kind === 'house').length >= 5) return false;
+      if (kind === 'tower' && this.buildings.filter((b) => b.alive && b.team === team && b.kind === 'tower').length >= 2) return false;
+      const plot = this.map.plots.find((p) => p.team === team && this.canPlacePlot(team, p.id, kind));
+      if (!plot || !freeBuilders.length) return false;
+      return this.orderBuild(team, freeBuilders.slice(0, 2).map((b) => b.id), kind, plot.id);
+    };
+
+    if (!has('sawmill')) tryBuild('sawmill');
+    else if (!has('house')) tryBuild('house');
+    else if (!has('barracks')) tryBuild('barracks');
+    else if (!has('tower')) tryBuild('tower');
+    else if (this.unitUsed(team) + this.queuedCap(team) + 8 > this.unitCap(team)) tryBuild('house');
+    else if (!has('archery')) tryBuild('archery');
+    else if (!has('heavy') && this.time > 70) tryBuild('heavy');
+    else if (this.config.difficulty !== 'easy' && this.buildings.filter((b) => b.alive && b.team === team && b.kind === 'tower').length < 2) tryBuild('tower');
+
+    const trainFrom = (kind: BuildingKind, unit: UnitKind) => {
+      const b = this.buildings.find((x) => x.alive && x.team === team && x.kind === kind && x.progress >= 1 && x.queue.length < 2);
+      if (b) this.orderTrain(team, b.id, unit);
+    };
+    if (builders.length < 5) trainFrom('townhall', 'builder');
+    if (army.filter((u) => u.kind === 'infantry').length < 2 + this.aiWave) trainFrom('barracks', 'infantry');
+    if (this.time > 80) trainFrom('archery', 'archer');
+    if (this.time > 140) trainFrom('heavy', 'heavy');
+    if (this.time > 160 && this.buildings.filter((b) => b.alive && b.team === team && b.kind === 'wall').length < 4 + this.aiWave) {
+      const spot = this.nav.nearestWalkable(th.x - 8, th.z + 6, team);
+      const buildersNow = builders.filter((b) => b.order.kind !== 'build');
+      if (buildersNow[0]) this.orderFreeBuild(team, [buildersNow[0].id], 'wall', spot.x, spot.z);
+    }
+
+    const barracks = this.buildings.find((b) => b.alive && b.team === team && b.kind === 'barracks' && b.progress >= 1);
+    const ownMine = this.buildings.find((b) => b.alive && b.kind === 'mine' && b.team === team && b.level < 3 && player.gold > 220);
+    if (ownMine && this.time > 90) this.orderMineUpgrade(team, ownMine.id);
+    if (barracks && !player.upgrades.includes('fireSwords') && player.gold > 180) this.orderUpgrade(team, barracks.id, 'fireSwords');
+    const archery = this.buildings.find((b) => b.alive && b.team === team && b.kind === 'archery' && b.progress >= 1);
+    if (archery && !player.upgrades.includes('fireArrows') && player.gold > 200) this.orderUpgrade(team, archery.id, 'fireArrows');
+
+    if (!hero && player.gems >= (player.heroDead ? HERO_REVIVE_GEMS : HERO_RECRUIT_GEMS)) this.recruitHero(team);
+    if (hero && player.gems >= 5 && !player.items.includes('megaBihSword')) this.buyItem(team, 'megaBihSword');
+    if (hero && hero.hp < hero.maxHp * 0.45 && player.items.includes('yablaka')) this.useItem(team, 'yablaka');
+    if (hero && hero.abilityCd[0] <= 0) this.castAbility(team, 0);
+    if (hero && hero.abilityCd[1] <= 0) {
+      const prey = this.nearestEnemy(hero, 8);
+      if (prey) this.castAbility(team, 1, prey.x, prey.z, prey.id);
+    }
+
+    const need = DIFFICULTY[this.config.difficulty].armyNeed + Math.floor(this.aiWave / 2);
+    const threatened = this.units.some((u) => u.alive && u.team === 0 && dist(u, th) < 22);
+    if (threatened) {
+      const foes = this.units.filter((u) => u.alive && u.team === 0 && dist(u, th) < 26);
+      if (foes[0]) this.orderAttack(team, army.concat(hero ? [hero] : []).map((u) => u.id), foes[0].id);
+    } else if (army.some((u) => u.order.kind === 'attack')) {
+      const idleArmy = army.filter((u) => u.order.kind === 'idle');
+      const target = this.pickRaidTarget();
+      if (target && idleArmy.length) this.orderAttack(team, idleArmy.map((u) => u.id), target.id);
+    } else if (this.time >= this.aiWaveAt && army.length >= need) {
+      const target = this.pickRaidTarget();
+      const squad = army.concat(hero ? [hero] : []);
+      if (target) this.orderAttack(team, squad.map((u) => u.id), target.id);
+      this.aiWave += 1;
+      this.aiWaveAt = this.time + DIFFICULTY[this.config.difficulty].waveGap;
+      this.events.push({ type: 'notify', key: 'notify.wave' });
+    }
+
+    void heightAt;
+  }
+
+  private pickRaidTarget(): Building | null {
+    const grace = this.time < DIFFICULTY[this.config.difficulty].firstWave + (this.config.difficulty === 'hard' ? 40 : 90);
+    const enemy = this.buildings.filter((b) => b.alive && b.team === 0 && !(grace && (b.kind === 'mine' || b.kind === 'sawmill' || b.kind === 'crystal')));
+    const order: BuildingKind[] = this.aiWave >= 2
+      ? ['townhall', 'barracks', 'archery', 'heavy', 'tower', 'sawmill', 'house']
+      : ['tower', 'sawmill', 'barracks', 'house', 'archery', 'townhall'];
+    for (const kind of order) {
+      const found = enemy.find((b) => b.kind === kind);
+      if (found) return found;
+    }
+    return enemy[0] ?? null;
+  }
+}
+
+function dist(a: { x: number; z: number }, b: { x: number; z: number }): number {
+  return Math.hypot(a.x - b.x, a.z - b.z);
+}
+function distPoint(a: { x: number; z: number }, b: { x: number; z: number }): number {
+  return Math.hypot(a.x - b.x, a.z - b.z);
+}
+function isBuilding(target: Unit | Building): target is Building {
+  return (target as Building).progress !== undefined && (target as Unit).order === undefined;
+}
+
+export function otherFaction(faction: FactionId): FactionId {
+  return faction === 'humans' ? 'orcs' : 'humans';
+}

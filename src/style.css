@@ -90,8 +90,6 @@ button, .choice {
 button:hover, .choice:hover { border-image-source: var(--img-btn-hover); filter: brightness(1.08); }
 button:active { border-image-source: var(--img-btn-down); transform: translateY(1px); }
 button.ghost, .choice.soon { filter: saturate(0.85) brightness(0.92); }
-a.side-link { display: block; text-align: center; text-decoration: none; border: 10px solid transparent; border-image-source: var(--img-btn); border-image-slice: 12 fill; border-image-width: 10px; background: var(--wood); color: var(--ink); padding: 7px 12px; min-height: 46px; font: 700 16px 'Lozd Display', 'Lozd Text', serif; letter-spacing: 0.04em; text-shadow: 0 1px 0 #1a100c; filter: saturate(0.85) brightness(0.92); }
-a.side-link:hover { border-image-source: var(--img-btn-hover); filter: brightness(1.08); }
 button:disabled, .choice.soon { opacity: 0.58; cursor: default; transform: none; }
 button.on, .pick.on { outline: 2px solid var(--gold-lt); outline-offset: 1px; }
 button.tiny { min-height: 36px; padding: 4px 8px; font-size: 13px; }
@@ -159,15 +157,17 @@ button.tiny { min-height: 36px; padding: 4px 8px; font-size: 13px; }
 .idle-card { padding: 10px 8px 6px; }
 .idle-card b { display: block; margin-bottom: 4px; font-family: 'Lozd Display', 'Lozd Text', serif; letter-spacing: 0.04em; }
 .hero-panel { display: flex; gap: 12px; align-items: center; }
+.hero-panel > div:last-child { min-width: 0; }
 .round-portrait { position: relative; width: 84px; height: 84px; flex: none; }
-.round-portrait::before { content: ''; position: absolute; inset: -6px; background: var(--img-portrait) center / contain no-repeat; pointer-events: none; }
-.round-portrait img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; image-rendering: pixelated; }
+.round-portrait::before { content: ''; position: absolute; inset: -6px; z-index: 0; background: var(--img-portrait) center / contain no-repeat; pointer-events: none; }
+.round-portrait img { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: contain; border-radius: 50%; background: #2a1a12; image-rendering: pixelated; }
 .bar { height: 9px; background: #3a2418; overflow: hidden; margin: 4px 0; border: 1px solid var(--gold); }
 .bar i { display: block; height: 100%; background: linear-gradient(180deg, #c45a4c, var(--hp)); }
 .bar.xp i { background: linear-gradient(180deg, #8aa4cc, var(--xp)); }
 .ability-ring { display: flex; gap: 8px; margin-top: 8px; }
-.ability-ring button { position: relative; width: 78px; height: 78px; min-height: 78px; border-radius: 50%; padding: 6px; font-size: 10px; white-space: nowrap; border-image: none; border: 2px solid var(--gold); background: var(--wood); }
-.cd { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(20,12,8,0.72) calc(var(--cd) * 1%), transparent 0); pointer-events: none; }
+.ability-ring button { position: relative; width: 108px; height: 78px; min-height: 78px; border-radius: 18px; padding: 6px 8px; font-size: 12px; white-space: nowrap; border-image: none; border: 2px solid var(--gold); background: var(--wood); }
+.ability-ring button small { display: block; color: var(--gold-lt); font-size: 11px; }
+.cd { position: absolute; inset: 0; border-radius: 16px; background: conic-gradient(rgba(20,12,8,0.72) calc(var(--cd) * 1%), transparent 0); pointer-events: none; }
 
 .commands { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 2px; min-height: 118px; }
 .cmd { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 86px; min-width: 0; padding: 5px 4px 4px; font-size: 11px; overflow: hidden; }
@@ -179,11 +179,12 @@ button.tiny { min-height: 36px; padding: 4px 8px; font-size: 13px; }
 .hero-ring { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .hero-ring button { min-height: 36px; font-size: 12px; padding: 3px 6px; }
 
-.build-ring { position: absolute; left: 50%; bottom: 156px; transform: translateX(-50%); width: 280px; height: 280px; pointer-events: none; z-index: 4; }
-.build-ring::before { content: ''; position: absolute; inset: 78px; border: 2px solid var(--gold); border-radius: 50%; opacity: 0.7; }
+.build-ring { position: absolute; left: 50%; bottom: 228px; transform: translateX(-50%); width: 300px; height: 300px; pointer-events: none; z-index: 4; }
+.build-ring::before { content: ''; position: absolute; inset: 86px; border: 2px solid var(--gold); border-radius: 50%; opacity: 0.7; }
 .build-ring > div { position: absolute; pointer-events: auto; }
-.build-ring .cmd { width: 72px; height: 72px; min-height: 72px; border-radius: 50%; }
-.build-ring .cmd span, .build-ring .cmd small { display: none; }
+.build-ring .cmd { width: 78px; height: 78px; min-height: 78px; border-radius: 50%; padding: 4px; }
+.build-ring .cmd span { display: none; }
+.build-ring .cmd small { display: block; font-size: 10px; }
 .toast { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); padding: 4px 12px; max-width: min(540px, 90vw); text-align: center; }
 .toast.alert { color: #f3e6c8; background: #5a221c; border-color: #e0c48a; box-shadow: 0 0 0 2px #a33b32, 0 8px 18px rgba(0,0,0,0.4); font-weight: 700; }
 .portrait b, .hero-panel b { font-weight: 700; }
@@ -204,5 +205,5 @@ button.tiny { min-height: 36px; padding: 4px 8px; font-size: 13px; }
   .title { font-size: 28px; }
   .picks.three { grid-template-columns: 1fr; }
   .topbar { flex-wrap: wrap; justify-content: center; max-width: 96vw; }
-  .build-ring { width: 220px; height: 220px; bottom: 210px; }
+  .build-ring { width: 240px; height: 240px; bottom: 250px; }
 }

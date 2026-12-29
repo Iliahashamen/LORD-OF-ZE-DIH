@@ -29,7 +29,7 @@ export function menuHtml(hasSave: boolean): string {
       <div class="panel-head">${t('map.name')}</div>
       <h1 class="title">${t('game.title')}</h1>
       <div class="subtitle">${t('game.subtitle')}</div>
-      <div class="stack">${actions}<a class="ghost side-link" href="./side.html">${t('menu.sideView')}</a></div>
+      <div class="stack">${actions}</div>
     </div>
     <button class="gear" data-act="settings" aria-label="${t('menu.settings')}">${t('menu.settings')}</button>
     <div class="lang-switch">

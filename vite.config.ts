@@ -6,12 +6,6 @@ export default defineConfig({
     target: 'es2022',
     sourcemap: false,
     assetsInlineLimit: 0,
-    rollupOptions: {
-      input: {
-        main: 'index.html',
-        side: 'side.html',
-      },
-    },
   },
   server: {
     host: true,

@@ -82,7 +82,7 @@ describe('pace', () => {
       playerOrders: match.units.filter((u) => u.alive && u.team === 0 && u.kind !== 'builder').map((u) => u.order.kind + '@' + u.x.toFixed(0) + ',' + u.z.toFixed(0)),
     }));
     expect(match.winner).not.toBeNull();
-    expect(match.time).toBeGreaterThan(180);
-    expect(match.time / 60).toBeLessThan(42);
+    expect(match.time / 60).toBeGreaterThan(20);
+    expect(match.time / 60).toBeLessThan(40);
   }, 90000);
 });

@@ -44,6 +44,7 @@ export const en = {
   'hud.level': 'Level',
   'hud.hp': 'Health',
   'hud.recruit': 'Recruit hero',
+  'hud.stance': 'Stance',
   'hud.revive': 'Revive hero',
   'hud.shop': 'Hero relics',
   'hud.use': 'Use',

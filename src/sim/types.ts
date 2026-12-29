@@ -18,6 +18,8 @@ export interface QueueItem {
   total: number;
 }
 
+export type BuildingState = 'placing' | 'scaffolding' | 'active' | 'burning' | 'destroyed';
+
 export interface Building {
   id: number;
   team: TeamId | -1;
@@ -35,6 +37,8 @@ export interface Building {
   cooldown: number;
   alive: boolean;
   level: number;
+  burn: number;
+  state: BuildingState;
 }
 
 export interface Unit {
@@ -60,6 +64,11 @@ export interface Unit {
   slow: number;
   alive: boolean;
   facing: number;
+  squadId: number;
+  stance: 'melee' | 'ranged';
+  stanceCd: number;
+  burn: number;
+  soften: number;
 }
 
 export interface Projectile {
@@ -68,6 +77,8 @@ export interface Projectile {
   x: number;
   z: number;
   y: number;
+  sx: number;
+  sz: number;
   tx: number;
   tz: number;
   targetId: number;
@@ -75,6 +86,7 @@ export interface Projectile {
   speed: number;
   kind: 'arrow' | 'tower' | 'fire';
   attackerKind: UnitKind | 'tower';
+  fire: boolean;
 }
 
 export interface PlayerState {
@@ -130,6 +142,7 @@ export interface Command {
     | 'train'
     | 'upgrade'
     | 'upgradeMine'
+    | 'stance'
     | 'ability'
     | 'buyItem'
     | 'useItem'

@@ -311,6 +311,7 @@ export class Match {
     for (const building of match.buildings) {
       building.burn ??= 0;
       building.state ??= building.alive ? (building.progress < 1 ? 'scaffolding' : 'active') : 'destroyed';
+      building.lastHitTeam ??= -1;
     }
     match.nav.blocked.fill(0);
     match.nav.gates.fill(0);
@@ -368,6 +369,7 @@ export class Match {
       level: 1,
       burn: 0,
       state: progress >= 1 ? 'active' : 'placing',
+      lastHitTeam: -1,
     };
     this.buildings.push(b);
     if (kind === 'gate' && team >= 0) this.nav.stampGate(x, z, BUILDING_RADIUS[kind], team);
@@ -885,13 +887,7 @@ export class Match {
       if (!b.alive || b.burn <= 0) continue;
       b.burn = Math.max(0, b.burn - dt);
       b.hp -= BURN_DPS * 0.6 * dt;
-      if (b.hp <= 0) {
-        b.alive = false;
-        b.hp = 0;
-        b.state = 'destroyed';
-        this.nav.stamp(b.x, b.z, BUILDING_RADIUS[b.kind] * 0.85, 0);
-        this.events.push({ type: 'death', id: b.id, x: b.x, z: b.z, building: true });
-      }
+      if (b.hp <= 0) this.destroyBuilding(b, b.lastHitTeam);
     }
   }
 
@@ -995,6 +991,7 @@ export class Match {
       dmg *= target.kind === 'wall' || target.kind === 'gate' ? 0.85 : 0.78;
     }
     target.hp -= dmg;
+    if (isBuilding(target) && (attacker.team === 0 || attacker.team === 1)) target.lastHitTeam = attacker.team;
     if (target.team === 0 || target.team === 1) {
       const team = target.team as TeamId;
       if (this.attackAlert[team] <= 0 && team === 0) {
@@ -1011,22 +1008,7 @@ export class Match {
     target.alive = false;
     target.hp = 0;
     if (isBuilding(target)) {
-      target.state = 'destroyed';
-      if (target.kind === 'townhall' && (attacker.team === 0 || attacker.team === 1)) this.capturedHall[attacker.team] = true;
-      this.nav.stamp(target.x, target.z, BUILDING_RADIUS[target.kind] * 0.85, 0);
-      this.events.push({ type: 'death', id: target.id, x: target.x, z: target.z, building: true });
-      if (target.team === 0 || target.team === 1) this.stats.buildingsLost[target.team] += 1;
-      const loot = BUILDING_LOOT[target.kind];
-      if (attacker.team === 0 || attacker.team === 1) {
-        this.players[attacker.team].gold += loot.gold;
-        this.players[attacker.team].gems += loot.gems;
-        if (loot.gold) this.events.push({ type: 'gold', team: attacker.team, amount: loot.gold, x: target.x, z: target.z });
-        if (loot.gems) this.events.push({ type: 'gem', team: attacker.team, amount: loot.gems, x: target.x, z: target.z });
-        if (loot.gems && this.rng.next() < 0.35) this.dropItem(attacker.team);
-      }
-      for (const u of this.units) {
-        if (u.gatherId === target.id) u.gatherId = null;
-      }
+      this.destroyBuilding(target, attacker.team);
     } else {
       this.events.push({ type: 'death', id: target.id, x: target.x, z: target.z, building: false });
       this.stats.kills[attacker.team] += 1;
@@ -1367,6 +1349,27 @@ export class Match {
     if (!this.nav.walkable(cell.cx, cell.cz, prey.team)) return;
     prey.x = nx;
     prey.z = nz;
+  }
+
+  private destroyBuilding(target: Building, attackerTeam: TeamId | -1): void {
+    target.alive = false;
+    target.hp = 0;
+    target.state = 'destroyed';
+    if (target.kind === 'townhall' && (attackerTeam === 0 || attackerTeam === 1)) this.capturedHall[attackerTeam] = true;
+    this.nav.stamp(target.x, target.z, BUILDING_RADIUS[target.kind] * 0.85, 0);
+    this.events.push({ type: 'death', id: target.id, x: target.x, z: target.z, building: true });
+    if (target.team === 0 || target.team === 1) this.stats.buildingsLost[target.team] += 1;
+    const loot = BUILDING_LOOT[target.kind];
+    if (attackerTeam === 0 || attackerTeam === 1) {
+      this.players[attackerTeam].gold += loot.gold;
+      this.players[attackerTeam].gems += loot.gems;
+      if (loot.gold) this.events.push({ type: 'gold', team: attackerTeam, amount: loot.gold, x: target.x, z: target.z });
+      if (loot.gems) this.events.push({ type: 'gem', team: attackerTeam, amount: loot.gems, x: target.x, z: target.z });
+      if (loot.gems && this.rng.next() < 0.35) this.dropItem(attackerTeam);
+    }
+    for (const u of this.units) {
+      if (u.gatherId === target.id) u.gatherId = null;
+    }
   }
 
   private refreshBuildingStates(): void {

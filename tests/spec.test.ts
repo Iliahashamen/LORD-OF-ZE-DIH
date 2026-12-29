@@ -154,6 +154,22 @@ describe('owner spec', () => {
     expect(() => importSave(broken)).toThrow(SaveError);
   });
 
+  it('awards building loot when burn damage finishes the structure', () => {
+    const match = fresh('easy', 9);
+    const house = match.buildings.find((b) => b.team === 0 && b.kind === 'townhall')!;
+    const target = match.buildings.find((b) => b.kind === 'mine')!;
+    target.team = 1;
+    target.hp = 0.1;
+    target.burn = 1;
+    target.lastHitTeam = 0;
+    const gold = match.players[0].gold;
+    match.tick();
+    expect(target.alive).toBe(false);
+    expect(target.state).toBe('destroyed');
+    expect(match.players[0].gold).toBeGreaterThanOrEqual(gold + 40);
+    expect(house.alive).toBe(true);
+  });
+
   it('keeps English and Russian keys aligned and transliterates the hero names', () => {
     expect(Object.keys(ru).sort()).toEqual(Object.keys(en).sort());
     expect(ru['unit.hero.humans']).toBe('КИНГ ПУПСИК');

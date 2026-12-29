@@ -87,13 +87,13 @@ export class NavGrid {
     const came = new Int32Array(n).fill(-1);
     const gScore = new Float32Array(n).fill(Infinity);
     const closed = new Uint8Array(n);
-    const open: number[] = [];
+    const open = new MinHeap();
     const fScore = new Float32Array(n).fill(Infinity);
     const startI = this.index(start.cx, start.cz);
     const goalI = this.index(goal.cx, goal.cz);
     gScore[startI] = 0;
     fScore[startI] = heuristic(start.cx, start.cz, goal.cx, goal.cz);
-    open.push(startI);
+    open.push(startI, fScore[startI]);
 
     const dirs = [
       [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
@@ -101,12 +101,8 @@ export class NavGrid {
     ];
 
     let guard = 0;
-    while (open.length && guard++ < 6000) {
-      let best = 0;
-      for (let i = 1; i < open.length; i++) if (fScore[open[i]] < fScore[open[best]]) best = i;
-      const current = open[best];
-      open[best] = open[open.length - 1];
-      open.pop();
+    while (open.size && guard++ < 6000) {
+      const current = open.pop();
       if (current === goalI) break;
       if (closed[current]) continue;
       closed[current] = 1;
@@ -124,7 +120,7 @@ export class NavGrid {
           came[ni] = current;
           gScore[ni] = tentative;
           fScore[ni] = tentative + heuristic(nx, nz, goal.cx, goal.cz);
-          open.push(ni);
+          open.push(ni, fScore[ni]);
         }
       }
     }
@@ -147,6 +143,54 @@ export class NavGrid {
     if (!points.length) points.push({ x: goalW.x, z: goalW.z });
     else points[points.length - 1] = { x: goalW.x, z: goalW.z };
     return simplify(points);
+  }
+}
+
+class MinHeap {
+  private ids: number[] = [];
+  private scores: number[] = [];
+  get size(): number {
+    return this.ids.length;
+  }
+  push(id: number, score: number): void {
+    this.ids.push(id);
+    this.scores.push(score);
+    let i = this.ids.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (this.scores[p] <= this.scores[i]) break;
+      this.swap(i, p);
+      i = p;
+    }
+  }
+  pop(): number {
+    const id = this.ids[0];
+    const lastId = this.ids.pop()!;
+    const lastScore = this.scores.pop()!;
+    if (this.ids.length) {
+      this.ids[0] = lastId;
+      this.scores[0] = lastScore;
+      let i = 0;
+      for (;;) {
+        const l = i * 2 + 1;
+        const r = l + 1;
+        let best = i;
+        if (l < this.ids.length && this.scores[l] < this.scores[best]) best = l;
+        if (r < this.ids.length && this.scores[r] < this.scores[best]) best = r;
+        if (best === i) break;
+        this.swap(i, best);
+        i = best;
+      }
+    }
+    return id;
+  }
+  private swap(a: number, b: number): void {
+    const id = this.ids[a];
+    const score = this.scores[a];
+    this.ids[a] = this.ids[b];
+    this.scores[a] = this.scores[b];
+    this.ids[b] = id;
+    this.scores[b] = score;
   }
 }
 

@@ -13,6 +13,7 @@ export interface BuildPlot {
   x: number;
   z: number;
   expansion: boolean;
+  role: 'field' | 'fortress';
 }
 
 export interface ValleyMap {
@@ -23,7 +24,7 @@ export interface ValleyMap {
   enemyTown: { x: number; z: number };
   nodes: MapNode[];
   plots: BuildPlot[];
-  trees: { x: number; z: number; s: number; kind: number }[];
+  trees: { x: number; z: number; s: number; kind: number; alive: boolean }[];
   props: { x: number; z: number; kind: 'rock' | 'bush' | 'reed'; s: number }[];
 }
 
@@ -181,7 +182,7 @@ export function generateValley(): ValleyMap {
 
   const plots: BuildPlot[] = [];
   let plotId = 1;
-  const addRing = (team: 0 | 1, town: { x: number; z: number }, radius: number, count: number, expansion: boolean) => {
+  const addRing = (team: 0 | 1, town: { x: number; z: number }, radius: number, count: number, expansion: boolean, role: 'field' | 'fortress' = 'field') => {
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2 + (team === 0 ? 0.35 : 0.9);
       plots.push({
@@ -190,15 +191,18 @@ export function generateValley(): ValleyMap {
         x: town.x + Math.cos(a) * radius,
         z: town.z + Math.sin(a) * radius,
         expansion,
+        role,
       });
     }
   };
-  addRing(0, playerTown, 11.5, 8, false);
-  addRing(1, enemyTown, 11.5, 8, false);
-  plots.push({ id: plotId++, team: 0, ...cellCenter(28, 56), expansion: true });
-  plots.push({ id: plotId++, team: 0, ...cellCenter(34, 50), expansion: true });
-  plots.push({ id: plotId++, team: 1, ...cellCenter(52, 24), expansion: true });
-  plots.push({ id: plotId++, team: 1, ...cellCenter(46, 30), expansion: true });
+  addRing(0, playerTown, 11.5, 8, false, 'field');
+  addRing(1, enemyTown, 11.5, 8, false, 'field');
+  addRing(0, playerTown, 7.2, 4, false, 'fortress');
+  addRing(1, enemyTown, 7.2, 4, false, 'fortress');
+  plots.push({ id: plotId++, team: 0, ...cellCenter(28, 56), expansion: true, role: 'field' });
+  plots.push({ id: plotId++, team: 0, ...cellCenter(34, 50), expansion: true, role: 'field' });
+  plots.push({ id: plotId++, team: 1, ...cellCenter(52, 24), expansion: true, role: 'field' });
+  plots.push({ id: plotId++, team: 1, ...cellCenter(46, 30), expansion: true, role: 'field' });
 
   const trees: ValleyMap['trees'] = [];
   const props: ValleyMap['props'] = [];
@@ -214,6 +218,7 @@ export function generateValley(): ValleyMap {
             z: c.z + (((cz * 11 + k * 5) % 10) - 5) * 0.14,
             s: 0.9 + ((cx + cz + k) % 5) * 0.1,
             kind: (cx + cz + k) % 3,
+            alive: true,
           });
         }
       } else if (kind === 'grass' && (cx * 19 + cz * 7) % 23 === 0) {

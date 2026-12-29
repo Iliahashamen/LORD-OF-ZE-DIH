@@ -13,7 +13,8 @@ export type BuildingKind =
   | 'house'
   | 'crystal'
   | 'wall'
-  | 'gate';
+  | 'gate'
+  | 'catapult';
 
 export type UnitKind = 'builder' | 'infantry' | 'archer' | 'heavy' | 'hero';
 

@@ -8,7 +8,7 @@ export const WORLD = MAP_CELLS * CELL;
 export const START_GOLD = 240;
 export const START_GEMS = 1;
 export const START_BUILDERS = 2;
-export const TOWNHALL_CAP = 12;
+export const TOWNHALL_CAP = 24;
 export const HOUSE_CAP = 8;
 export const MAX_CAP = 60;
 
@@ -26,7 +26,14 @@ export const MINE_LEVEL_MULT = [1, 1, 1.5, 2.1, 2.8];
 export const SAWMILL_UPGRADE_COST = [0, 70, 120, 180];
 export const SAWMILL_LEVEL_MULT = [1, 1, 1.45, 1.9, 2.4];
 export const RIZHON_RADIUS = 34;
-export const TOWNHALL_CAPTURE_CAP = 8;
+export const TOWNHALL_CAPTURE_CAP = 24;
+export const LUMBERJACKS_PER_MILL = 2;
+export const CHOP_TIME = 2.4;
+export const TIMBER_GOLD = 8;
+export const SQUAD_MAX_LEVEL = 5;
+export const CATAPULT_DAMAGE = 34;
+export const CATAPULT_RANGE = 18;
+export const CATAPULT_COOLDOWN = 2.6;
 export const BURN_DPS = 5;
 export const BURN_TIME = 3.2;
 export const HIGH_GROUND_RANGE = 1.18;
@@ -52,10 +59,11 @@ export const BUILDING_COST: Record<Exclude<BuildingKind, 'mine' | 'crystal'>, Co
   house: { gold: 50, time: 9 },
   wall: { gold: 15, time: 4 },
   gate: { gold: 40, time: 7 },
+  catapult: { gold: 220, time: 18 },
 };
 
 export const BUILDING_HP: Record<BuildingKind, number> = {
-  townhall: 2800,
+  townhall: 4200,
   mine: 900,
   sawmill: 700,
   barracks: 1100,
@@ -66,6 +74,7 @@ export const BUILDING_HP: Record<BuildingKind, number> = {
   crystal: 500,
   wall: 700,
   gate: 900,
+  catapult: 700,
 };
 
 export const BUILDING_RADIUS: Record<BuildingKind, number> = {
@@ -80,6 +89,7 @@ export const BUILDING_RADIUS: Record<BuildingKind, number> = {
   crystal: 2.0,
   wall: 1.35,
   gate: 1.7,
+  catapult: 2.4,
 };
 
 export const BUILDING_LOOT: Record<BuildingKind, { gold: number; gems: number }> = {
@@ -94,6 +104,7 @@ export const BUILDING_LOOT: Record<BuildingKind, { gold: number; gems: number }>
   crystal: { gold: 15, gems: 2 },
   wall: { gold: 4, gems: 0 },
   gate: { gold: 10, gems: 0 },
+  catapult: { gold: 40, gems: 0 },
 };
 
 export interface UnitStats {
@@ -112,15 +123,15 @@ export interface UnitStats {
 export const UNIT_STATS: Record<FactionId, Record<UnitKind, UnitStats>> = {
   humans: {
     builder: { hp: 70, damage: 4, range: 1.6, speed: 7.2, cooldown: 1.1, members: 1, cap: 1, sight: 10, cost: { gold: 40, time: 8 }, trainAt: 'townhall' },
-    infantry: { hp: 280, damage: 22, range: 1.8, speed: 6.4, cooldown: 0.9, members: 8, cap: 8, sight: 12, cost: { gold: 50, time: 11 }, trainAt: 'barracks' },
-    archer: { hp: 190, damage: 21, range: 11, speed: 6.2, cooldown: 1.0, members: 10, cap: 10, sight: 14, cost: { gold: 55, time: 12 }, trainAt: 'archery' },
+    infantry: { hp: 280, damage: 22, range: 1.8, speed: 6.4, cooldown: 0.9, members: 12, cap: 12, sight: 12, cost: { gold: 50, time: 11 }, trainAt: 'barracks' },
+    archer: { hp: 190, damage: 21, range: 11, speed: 6.2, cooldown: 1.0, members: 10, cap: 10, sight: 14, cost: { gold: 50, time: 12 }, trainAt: 'archery' },
     heavy: { hp: 340, damage: 26, range: 1.9, speed: 9.2, cooldown: 0.85, members: 5, cap: 5, sight: 13, cost: { gold: 80, time: 14 }, trainAt: 'heavy' },
     hero: { hp: 720, damage: 38, range: 2.2, speed: 7.4, cooldown: 0.8, members: 1, cap: 0, sight: 16, cost: { gold: 0, gems: HERO_RECRUIT_GEMS, time: 0 }, trainAt: 'townhall' },
   },
   orcs: {
     builder: { hp: 80, damage: 5, range: 1.6, speed: 6.8, cooldown: 1.1, members: 1, cap: 1, sight: 10, cost: { gold: 40, time: 8 }, trainAt: 'townhall' },
-    infantry: { hp: 310, damage: 24, range: 1.8, speed: 6.1, cooldown: 0.95, members: 8, cap: 8, sight: 12, cost: { gold: 50, time: 11 }, trainAt: 'barracks' },
-    archer: { hp: 180, damage: 20, range: 10.5, speed: 6.0, cooldown: 1.02, members: 10, cap: 10, sight: 14, cost: { gold: 55, time: 12 }, trainAt: 'archery' },
+    infantry: { hp: 310, damage: 24, range: 1.8, speed: 6.1, cooldown: 0.95, members: 12, cap: 12, sight: 12, cost: { gold: 50, time: 11 }, trainAt: 'barracks' },
+    archer: { hp: 180, damage: 20, range: 10.5, speed: 6.0, cooldown: 1.02, members: 10, cap: 10, sight: 14, cost: { gold: 50, time: 12 }, trainAt: 'archery' },
     heavy: { hp: 620, damage: 42, range: 2.4, speed: 5.2, cooldown: 1.25, members: 2, cap: 6, sight: 12, cost: { gold: 90, time: 16 }, trainAt: 'heavy' },
     hero: { hp: 780, damage: 42, range: 2.3, speed: 6.9, cooldown: 0.85, members: 1, cap: 0, sight: 16, cost: { gold: 0, gems: HERO_RECRUIT_GEMS, time: 0 }, trainAt: 'townhall' },
   },

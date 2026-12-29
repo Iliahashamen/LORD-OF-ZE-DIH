@@ -66,6 +66,15 @@ export interface Unit {
   alive: boolean;
   facing: number;
   squadId: number;
+  command: number;
+  bannerBearer: boolean;
+  armorTier: number;
+  formSlot: number;
+  npc: boolean;
+  chopId: number | null;
+  carrying: boolean;
+  chopLeft: number;
+  repath: number;
   stance: 'melee' | 'ranged';
   stanceCd: number;
   burn: number;

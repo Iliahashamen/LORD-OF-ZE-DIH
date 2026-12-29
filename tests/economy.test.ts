@@ -8,7 +8,7 @@ describe('economy', () => {
     expect(match.players[0].gold).toBe(START_GOLD);
     expect(match.units.filter((u) => u.team === 0 && u.kind === 'builder')).toHaveLength(2);
     expect(match.buildings.some((b) => b.team === 0 && b.kind === 'townhall')).toBe(true);
-    expect(match.unitCap(0)).toBe(12);
+    expect(match.unitCap(0)).toBe(24);
   });
 
   it('pays town hall income and mine income, and upgrades raise the mine yield', () => {

@@ -233,7 +233,7 @@ function selectAt(cx: number, cy: number, additive: boolean): void {
   }
   let best: { id: number; d: number } | null = null;
   for (const u of match.units) {
-    if (!u.alive || u.team !== 0) continue;
+    if (!u.alive || u.team !== 0 || u.npc) continue;
     const d = Math.hypot(u.x - ground.x, u.z - ground.z);
     if (d < 2.4 && (!best || d < best.d)) best = { id: u.id, d };
   }
@@ -245,8 +245,9 @@ function selectAt(cx: number, cy: number, additive: boolean): void {
   }
   const plot = match.map.plots.find((p) => p.team === 0 && Math.hypot(p.x - ground.x, p.z - ground.z) < 2.2 && !match!.buildings.some((b) => b.alive && b.plotId === p.id));
   if (!additive) view.selected.clear();
-  if (best) view.selected.add(best.id);
-  else if (plot) view.selected.add(-plot.id);
+  if (best) {
+    for (const id of match.squadIds(best.id)) view.selected.add(id);
+  } else if (plot) view.selected.add(-plot.id);
   render();
 }
 
@@ -261,7 +262,9 @@ function boxSelect(x0: number, y0: number, x1: number, y1: number, additive: boo
   const minZ = Math.min(a.z, b.z);
   const maxZ = Math.max(a.z, b.z);
   for (const u of match.units) {
-    if (u.alive && u.team === 0 && u.x >= minX && u.x <= maxX && u.z >= minZ && u.z <= maxZ) view.selected.add(u.id);
+    if (u.alive && u.team === 0 && !u.npc && u.x >= minX && u.x <= maxX && u.z >= minZ && u.z <= maxZ) {
+      for (const id of match.squadIds(u.id)) view.selected.add(id);
+    }
   }
   render();
 }
@@ -282,17 +285,30 @@ function placeAt(x: number, z: number): void {
     return;
   }
   const plot = match.map.plots.find((p) => p.team === 0 && Math.hypot(p.x - x, p.z - z) < 3.2);
-  if (!plot || !buildKind) {
+  if (!buildKind) {
     toast(t('notify.needPlot'));
     return;
   }
-  if (buildKind === 'sawmill' && !match.canPlacePlot(0, plot.id, 'sawmill') && match.players[0].gold >= BUILDING_COST.sawmill.gold) {
-    toast(t('notify.sawmillTrees'));
+  if (plot) {
+    if (buildKind === 'sawmill' && !match.canPlacePlot(0, plot.id, 'sawmill') && match.players[0].gold >= BUILDING_COST.sawmill.gold) {
+      toast(t('notify.sawmillTrees'));
+      return;
+    }
+    if (!match.canPlacePlot(0, plot.id, buildKind) && match.players[0].gold >= (BUILDING_COST[buildKind as 'house']?.gold ?? 0)) {
+      toast(t(match.map.plots.find((p) => p.id === plot.id)?.role === 'fortress' ? 'notify.fortressPlot' : 'notify.needPlot'));
+      return;
+    }
+    const ok = match.issue(0, { type: 'build', ids: builders, building: buildKind, plotId: plot.id });
+    if (!ok) toast(t('notify.noGold'));
+    else audio.play('place');
+  } else if (match.canFreePlace(0, buildKind, x, z) || match.players[0].gold < (BUILDING_COST[buildKind as 'house']?.gold ?? 0)) {
+    const ok = match.issue(0, { type: 'build', ids: builders, building: buildKind, x, z });
+    if (!ok) toast(t('notify.noGold'));
+    else audio.play('place');
+  } else {
+    toast(t('notify.needPlot'));
     return;
   }
-  const ok = match.issue(0, { type: 'build', ids: builders, building: buildKind, plotId: plot.id });
-  if (!ok) toast(t('notify.noGold'));
-  else audio.play('place');
   buildKind = null;
   render();
 }
@@ -360,13 +376,13 @@ function onKey(key: string, ctrl: boolean): void {
     render();
     return;
   }
-  const hot: Record<string, BuildingKind> = { h: 'house', m: 'sawmill', b: 'barracks', r: 'archery', y: 'heavy', t: 'tower', v: 'wall', g: 'gate' };
+  const hot: Record<string, BuildingKind> = { h: 'house', m: 'sawmill', b: 'barracks', r: 'archery', y: 'heavy', t: 'tower', v: 'wall', g: 'gate', c: 'catapult' };
   if (key === 'q') {
     issue({ type: 'stance' });
     return;
   }
   if (hot[key]) {
-    if (hot[key] === 'wall' || hot[key] === 'gate' || hot[key] === 'tower') freeBuild = hot[key];
+    if (hot[key] === 'wall' || hot[key] === 'gate' || hot[key] === 'tower' || hot[key] === 'catapult') freeBuild = hot[key];
     else buildKind = hot[key];
     toast(buildingName(hot[key], match.players[0].faction));
   }

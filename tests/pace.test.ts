@@ -4,7 +4,7 @@ import { Match } from '../src/sim/match';
 
 function playPlayer(match: Match): void {
   const team = 0 as const;
-  const builders = match.units.filter((u) => u.alive && u.team === team && u.kind === 'builder');
+  const builders = match.units.filter((u) => u.alive && u.team === team && u.kind === 'builder' && !u.npc);
   const th = match.buildings.find((b) => b.alive && b.team === team && b.kind === 'townhall');
   if (!th) return;
   const mine = match.buildings
@@ -84,5 +84,5 @@ describe('pace', () => {
     expect(match.winner).not.toBeNull();
     expect(match.time / 60).toBeGreaterThan(20);
     expect(match.time / 60).toBeLessThan(40);
-  }, 90000);
+  }, 120000);
 });

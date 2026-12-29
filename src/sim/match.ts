@@ -11,6 +11,13 @@ import {
   HERO_RECRUIT_GEMS,
   HERO_REVIVE_GEMS,
   HOUSE_CAP,
+  LUMBERJACKS_PER_MILL,
+  CHOP_TIME,
+  TIMBER_GOLD,
+  SQUAD_MAX_LEVEL,
+  CATAPULT_DAMAGE,
+  CATAPULT_RANGE,
+  CATAPULT_COOLDOWN,
   MAP_CELLS,
   MAX_CAP,
   MINE_GOLD,
@@ -23,9 +30,7 @@ import {
   HIGH_GROUND_DELTA,
   HIGH_GROUND_RANGE,
   RIZHON_RADIUS,
-  SAWMILL_GOLD,
   SAWMILL_LEVEL_MULT,
-  SAWMILL_SLOTS,
   SAWMILL_UPGRADE_COST,
   TOWNHALL_CAPTURE_CAP,
   START_BUILDERS,
@@ -61,7 +66,8 @@ import type {
 } from './types';
 
 const BUILDABLE: BuildingKind[] = ['house', 'sawmill', 'barracks', 'archery', 'heavy', 'tower'];
-const FREE_BUILD: BuildingKind[] = ['wall', 'gate', 'tower'];
+const FORTRESS_BUILD: BuildingKind[] = ['tower', 'wall', 'gate', 'catapult'];
+const FREE_BUILD: BuildingKind[] = ['wall', 'gate', 'tower', 'house', 'sawmill', 'barracks', 'archery', 'heavy', 'catapult'];
 
 export class Match {
   readonly config: MatchConfig;
@@ -132,7 +138,7 @@ export class Match {
   }
 
   unitUsed(team: TeamId): number {
-    return this.units.filter((u) => u.alive && u.team === team).reduce((sum, u) => sum + UNIT_STATS[u.faction][u.kind].cap, 0);
+    return this.units.filter((u) => u.alive && u.team === team && !u.npc).reduce((sum, u) => sum + (u.command || UNIT_STATS[u.faction][u.kind].cap), 0);
   }
 
   queuedCap(team: TeamId): number {
@@ -158,9 +164,9 @@ export class Match {
       case 'gather':
         return this.orderGather(team, cmd.ids ?? [], cmd.targetId ?? 0);
       case 'stop':
-        for (const id of cmd.ids ?? []) {
+        for (const id of this.expandSquad(team, cmd.ids ?? [])) {
           const u = this.unit(id);
-          if (u && u.team === team) {
+          if (u && u.team === team && !u.npc) {
             u.order = { kind: 'idle', x: u.x, z: u.z, targetId: null };
             u.path = [];
             u.gatherId = null;
@@ -213,6 +219,7 @@ export class Match {
     this.tickConstruction(dt);
     this.tickQueues(dt);
     this.tickEconomy();
+    this.tickLumberjacks(dt);
     this.tickUnits(dt);
     this.tickTowers(dt);
     this.tickProjectiles(dt);
@@ -239,7 +246,7 @@ export class Match {
   canPlacePlot(team: TeamId, plotId: number, kind: BuildingKind): boolean {
     const plot = this.map.plots.find((p) => p.id === plotId);
     if (!plot || plot.team !== team) return false;
-    if (!BUILDABLE.includes(kind)) return false;
+    if (plot.role === 'fortress' ? !FORTRESS_BUILD.includes(kind) : !BUILDABLE.includes(kind)) return false;
     if (this.buildings.some((b) => b.alive && b.plotId === plotId)) return false;
     const cost = BUILDING_COST[kind as Exclude<BuildingKind, 'mine' | 'crystal'>];
     if (!cost || this.players[team].gold < cost.gold) return false;
@@ -254,9 +261,16 @@ export class Match {
     if (!isWalkableTerrain(terrainAt(this.map, x, z))) return false;
     const radius = BUILDING_RADIUS[kind];
     if (this.buildings.some((b) => b.alive && Math.hypot(b.x - x, b.z - z) < radius + BUILDING_RADIUS[b.kind] * 0.7)) return false;
-    const home = team === 0 ? this.map.playerTown : this.map.enemyTown;
-    if (Math.hypot(home.x - x, home.z - z) > 78) return false;
+    const nearHome = this.buildings.some((b) => b.alive && b.team === team && Math.hypot(b.x - x, b.z - z) < 26);
+    if (!nearHome) return false;
+    if (kind === 'sawmill' && !this.nearForest(x, z)) return false;
     return true;
+  }
+
+  squadIds(id: number): number[] {
+    const unit = this.unit(id);
+    if (!unit || unit.npc || unit.kind === 'builder' || unit.kind === 'hero') return unit ? [unit.id] : [];
+    return this.units.filter((u) => u.alive && u.team === unit.team && u.squadId === unit.squadId).map((u) => u.id);
   }
 
   serialize(): string {
@@ -273,6 +287,8 @@ export class Match {
       aiWaveAt: this.aiWaveAt,
       aiWave: this.aiWave,
       fogExplored: Array.from(this.fogExplored),
+      trees: this.map.trees.map((tree) => tree.alive),
+      capturedHall: this.capturedHall,
     });
   }
 
@@ -289,6 +305,8 @@ export class Match {
       aiWaveAt: number;
       aiWave: number;
       fogExplored: number[];
+      trees?: boolean[];
+      capturedHall?: [boolean, boolean];
     };
     const match = new Match(data.config);
     match.buildings = data.buildings;
@@ -307,7 +325,20 @@ export class Match {
       unit.stanceCd ??= 0;
       unit.burn ??= 0;
       unit.soften ??= 0;
+      unit.command ??= UNIT_STATS[unit.faction][unit.kind].cap;
+      unit.bannerBearer ??= false;
+      unit.armorTier ??= 1;
+      unit.formSlot ??= 0;
+      unit.npc ??= false;
+      unit.chopId ??= null;
+      unit.carrying ??= false;
+      unit.chopLeft ??= 0;
+      unit.repath ??= 0;
     }
+    if (data.trees) {
+      for (let i = 0; i < match.map.trees.length; i++) match.map.trees[i].alive = data.trees[i] !== false;
+    }
+    if (data.capturedHall) match.capturedHall = data.capturedHall;
     for (const building of match.buildings) {
       building.burn ??= 0;
       building.state ??= building.alive ? (building.progress < 1 ? 'scaffolding' : 'active') : 'destroyed';
@@ -409,6 +440,15 @@ export class Match {
       stanceCd: 0,
       burn: 0,
       soften: 0,
+      command: UNIT_STATS[faction][kind].cap,
+      bannerBearer: false,
+      armorTier: 1,
+      formSlot: 0,
+      npc: false,
+      chopId: null,
+      carrying: false,
+      chopLeft: 0,
+      repath: 0,
     };
     u.squadId = squadId ?? u.id;
     this.units.push(u);
@@ -421,16 +461,74 @@ export class Match {
     return u;
   }
 
+  spawnHorde(team: TeamId, kind: UnitKind, x: number, z: number): Unit[] {
+    const stats = UNIT_STATS[this.players[team].faction][kind];
+    const count = kind === 'builder' || kind === 'hero' ? 1 : Math.max(1, stats.members);
+    const squad: Unit[] = [];
+    let squadId = 0;
+    for (let i = 0; i < count; i++) {
+      const member = this.spawnUnit(team, kind, x + (i % 4) * 1.15, z + Math.floor(i / 4) * 1.15, squadId || undefined);
+      if (!squadId) squadId = member.id;
+      member.squadId = squadId;
+      member.formSlot = i;
+      member.command = count === 1 ? stats.cap : 1;
+      if (count > 1) {
+        const share = stats.hp / count;
+        member.maxHp = Math.max(12, Math.round(share * (i === 0 ? 1.18 : 1)));
+        member.hp = member.maxHp;
+        member.bannerBearer = i === 0;
+        member.armorTier = 1;
+      }
+      squad.push(member);
+    }
+    return squad;
+  }
+
+  private expandSquad(team: TeamId, ids: number[]): number[] {
+    const out = new Set<number>();
+    for (const id of ids) {
+      const unit = this.unit(id);
+      if (!unit || unit.team !== team) continue;
+      for (const member of this.squadIds(id)) out.add(member);
+    }
+    return [...out];
+  }
+
+  private formationOffset(u: Unit, facing: number): { x: number; z: number } {
+    const cols = 4;
+    const col = u.formSlot % cols;
+    const row = Math.floor(u.formSlot / cols);
+    const lx = (col - 1.5) * 1.35;
+    const lz = -row * 1.35;
+    const c = Math.cos(facing);
+    const s = Math.sin(facing);
+    return { x: lx * c - lz * s, z: lx * s + lz * c };
+  }
+
   private orderMove(team: TeamId, ids: number[], x: number, z: number, attackMove: boolean): boolean {
     let any = false;
-    for (const id of ids) {
-      const u = this.unit(id);
-      if (!u || u.team !== team) continue;
-      u.gatherId = null;
-      u.order = { kind: attackMove ? 'attackMove' : 'move', x, z, targetId: null };
-      u.path = this.nav.findPath(u.x, u.z, x, z, team);
-      u.pathI = 0;
-      any = true;
+    const members = this.expandSquad(team, ids).map((id) => this.unit(id)).filter((u): u is Unit => !!u && u.team === team && !u.npc);
+    const groups = new Map<number, Unit[]>();
+    for (const unit of members) {
+      const list = groups.get(unit.squadId) ?? [];
+      list.push(unit);
+      groups.set(unit.squadId, list);
+    }
+    for (const group of groups.values()) {
+      const leader = group.find((u) => u.bannerBearer) ?? group[0];
+      const facing = Math.atan2(x - leader.x, z - leader.z);
+      const path = this.nav.findPath(leader.x, leader.z, x, z, team);
+      for (const u of group) {
+        const slot = this.formationOffset(u, facing);
+        const dest = this.nav.nearestWalkable(x + slot.x, z + slot.z, team);
+        u.gatherId = null;
+        u.order = { kind: attackMove ? 'attackMove' : 'move', x: dest.x, z: dest.z, targetId: null };
+        u.path = path.map((point) => ({ x: point.x, z: point.z }));
+        if (u.path.length) u.path[u.path.length - 1] = dest;
+        else u.path = [dest];
+        u.pathI = 0;
+        any = true;
+      }
     }
     return any;
   }
@@ -439,9 +537,9 @@ export class Match {
     const target = this.unit(targetId) ?? this.building(targetId);
     if (!target) return false;
     let any = false;
-    for (const id of ids) {
+    for (const id of this.expandSquad(team, ids)) {
       const u = this.unit(id);
-      if (!u || u.team !== team || u.kind === 'builder') continue;
+      if (!u || u.team !== team || u.kind === 'builder' || u.npc) continue;
       u.order = { kind: 'attack', x: target.x, z: target.z, targetId };
       u.path = this.nav.findPath(u.x, u.z, target.x, target.z, team);
       u.pathI = 0;
@@ -459,7 +557,7 @@ export class Match {
     let any = false;
     for (const id of ids) {
       const u = this.unit(id);
-      if (!u || u.team !== team || u.kind !== 'builder') continue;
+      if (!u || u.team !== team || u.kind !== 'builder' || u.npc) continue;
       u.gatherId = targetId;
       u.order = { kind: 'gather', x: node.x, z: node.z, targetId };
       u.path = this.nav.findPath(u.x, u.z, node.x, node.z, team);
@@ -472,7 +570,7 @@ export class Match {
   private orderBuild(team: TeamId, ids: number[], kind: BuildingKind, plotId: number): boolean {
     if (!this.canPlacePlot(team, plotId, kind)) return false;
     const plot = this.map.plots.find((p) => p.id === plotId)!;
-    const builders = ids.map((id) => this.unit(id)).filter((u): u is Unit => !!u && u.team === team && u.kind === 'builder');
+    const builders = ids.map((id) => this.unit(id)).filter((u): u is Unit => !!u && u.team === team && u.kind === 'builder' && !u.npc);
     if (!builders.length) return false;
     const cost = BUILDING_COST[kind as Exclude<BuildingKind, 'mine' | 'crystal'>];
     this.players[team].gold -= cost.gold;
@@ -491,7 +589,7 @@ export class Match {
     const snapX = Math.round(x / 2.4) * 2.4;
     const snapZ = Math.round(z / 2.4) * 2.4;
     if (!this.canFreePlace(team, kind, snapX, snapZ)) return false;
-    const builders = ids.map((id) => this.unit(id)).filter((u): u is Unit => !!u && u.team === team && u.kind === 'builder');
+    const builders = ids.map((id) => this.unit(id)).filter((u): u is Unit => !!u && u.team === team && u.kind === 'builder' && !u.npc);
     if (!builders.length) return false;
     const cost = BUILDING_COST[kind as Exclude<BuildingKind, 'mine' | 'crystal'>];
     this.players[team].gold -= cost.gold;
@@ -639,6 +737,7 @@ export class Match {
       if (b.progress >= 1) {
         b.hp = b.maxHp;
         this.events.push({ type: 'built', id: b.id, x: b.x, z: b.z });
+        if (b.kind === 'sawmill') this.spawnLumberjacks(b);
         for (const builder of builders) {
           builder.order = { kind: 'idle', x: builder.x, z: builder.z, targetId: null };
         }
@@ -655,8 +754,7 @@ export class Match {
       b.queue.shift();
       const team = b.team as TeamId;
       if (job.unit) {
-        const squad = this.spawnUnit(team, job.unit, b.rallyX, b.rallyZ);
-        squad.squadId = squad.id;
+        this.spawnHorde(team, job.unit, b.rallyX, b.rallyZ);
         this.stats.unitsTrained[team] += 1;
         this.events.push({ type: 'trained', team, kind: job.unit });
       } else if (job.upgrade) {
@@ -683,18 +781,15 @@ export class Match {
       }
       for (const node of this.buildings) {
         if (!node.alive || node.progress < 1) continue;
-        if (node.kind !== 'mine' && node.kind !== 'sawmill') continue;
-        const slots = node.kind === 'mine' ? MINE_SLOTS : SAWMILL_SLOTS;
-        const assigned = this.units.filter((u) => u.alive && u.kind === 'builder' && u.gatherId === node.id && dist(u, node) < 6);
+        if (node.kind !== 'mine') continue;
+        const slots = MINE_SLOTS;
+        const assigned = this.units.filter((u) => u.alive && u.kind === 'builder' && !u.npc && u.gatherId === node.id && dist(u, node) < 6);
         node.workers = assigned.slice(0, slots).map((u) => u.id);
         if (!assigned.length) continue;
         const team = assigned[0].team;
-        if (node.kind === 'sawmill' && node.team !== team) continue;
-        if (node.kind === 'mine') {
-          if (node.team >= 0 && node.team !== team) continue;
-          node.team = team;
-        }
-        const per = node.kind === 'mine' ? MINE_GOLD * (MINE_LEVEL_MULT[node.level] ?? 1) : SAWMILL_GOLD * (SAWMILL_LEVEL_MULT[node.level] ?? 1);
+        if (node.team >= 0 && node.team !== team) continue;
+        node.team = team;
+        const per = MINE_GOLD * (MINE_LEVEL_MULT[node.level] ?? 1);
         const amount = Math.round(Math.min(slots, assigned.length) * per * income(team));
         this.players[team].gold += amount;
         this.stats.goldGathered[team] += amount;
@@ -705,7 +800,7 @@ export class Match {
       this.crystalClock = 0;
       for (const node of this.buildings) {
         if (!node.alive || node.kind !== 'crystal') continue;
-        const assigned = this.units.filter((u) => u.alive && u.kind === 'builder' && u.gatherId === node.id && dist(u, node) < 6);
+        const assigned = this.units.filter((u) => u.alive && u.kind === 'builder' && !u.npc && u.gatherId === node.id && dist(u, node) < 6);
         if (!assigned.length) continue;
         const team = assigned[0].team;
         const amount = Math.min(CRYSTAL_SLOTS, assigned.length);
@@ -724,6 +819,8 @@ export class Match {
       u.cooldown = Math.max(0, u.cooldown - dt);
       u.abilityCd[0] = Math.max(0, u.abilityCd[0] - dt);
       u.abilityCd[1] = Math.max(0, u.abilityCd[1] - dt);
+      u.repath = Math.max(0, u.repath - dt);
+      if (u.npc) continue;
 
       if (u.order.kind === 'attack' || u.order.kind === 'attackMove') {
         const focus = u.order.targetId ? this.unit(u.order.targetId) ?? this.building(u.order.targetId) : null;
@@ -780,13 +877,13 @@ export class Match {
     if (heightAt(this.map, u.x, u.z) > heightAt(this.map, prey.x, prey.z) + HIGH_GROUND_DELTA) reach *= HIGH_GROUND_RANGE;
     const range = reach + (isBuilding(prey) ? BUILDING_RADIUS[prey.kind] + 0.8 : 0.6);
     if (dist(u, prey) > range) {
-      if (!u.path.length || u.pathI >= u.path.length || distPoint(u.path[u.path.length - 1], prey) > 2) {
+      const dest = u.path[u.path.length - 1];
+      const stale = !u.path.length || !dest || distPoint(dest, prey) > 2.4;
+      const arrived = u.pathI >= u.path.length;
+      if ((stale || arrived) && u.repath <= 0) {
         u.path = this.nav.findPath(u.x, u.z, prey.x, prey.z, u.team);
         u.pathI = 0;
-      }
-      if (u.pathI >= u.path.length) {
-        u.path = this.nav.findPath(u.x, u.z, prey.x, prey.z, u.team);
-        u.pathI = 0;
+        u.repath = 0.35;
       }
       this.follow(u, dt);
       return;
@@ -795,6 +892,8 @@ export class Match {
     if (u.cooldown > 0) return;
     const fire = this.hasFire(u);
     let dmg = stats.damage * (1 + (u.level - 1) * 0.08);
+    if (u.command === 1 && stats.members > 1) dmg /= stats.members;
+    if (u.bannerBearer) dmg *= 1.12;
     if (u.rallyBuff > 0) dmg *= 1.3;
     dmg *= this.itemDamage(u);
     if (!isBuilding(prey) && 'kind' in prey) dmg *= counterMultiplier(u.kind, prey.kind);
@@ -816,17 +915,18 @@ export class Match {
 
   private tickTowers(dt: number): void {
     for (const b of this.buildings) {
-      if (!b.alive || b.kind !== 'tower' || b.progress < 1 || b.team < 0) continue;
+      if (!b.alive || (b.kind !== 'tower' && b.kind !== 'catapult') || b.progress < 1 || b.team < 0) continue;
       b.cooldown = Math.max(0, b.cooldown - dt);
       if (b.cooldown > 0) continue;
-      let towerRange = TOWER_RANGE;
+      const catapult = b.kind === 'catapult';
+      let towerRange = catapult ? CATAPULT_RANGE : TOWER_RANGE;
       if (heightAt(this.map, b.x, b.z) > 1.6) towerRange *= HIGH_GROUND_RANGE;
       const prey = this.nearestEnemyTo(b.team as TeamId, b.x, b.z, towerRange);
       if (!prey) continue;
-      b.cooldown = TOWER_COOLDOWN;
-      const towerDamage = TOWER_DAMAGE * ('order' in prey ? counterMultiplier('tower', prey.kind) : 1);
-      this.launch(b.team as TeamId, b.x, b.z, 4.2, prey, towerDamage, 32, 'tower', 'tower', false);
-      this.events.push({ type: 'shot', x: b.x, z: b.z, kind: 'tower' });
+      b.cooldown = catapult ? CATAPULT_COOLDOWN : TOWER_COOLDOWN;
+      const towerDamage = (catapult ? CATAPULT_DAMAGE : TOWER_DAMAGE) * ('order' in prey ? counterMultiplier('tower', prey.kind) : 1);
+      this.launch(b.team as TeamId, b.x, b.z, catapult ? 3.2 : 4.2, prey, towerDamage, catapult ? 22 : 32, 'tower', 'tower', catapult);
+      this.events.push({ type: 'shot', x: b.x, z: b.z, kind: catapult ? 'fire' : 'tower' });
     }
   }
 
@@ -1013,6 +1113,10 @@ export class Match {
       this.events.push({ type: 'death', id: target.id, x: target.x, z: target.z, building: false });
       this.stats.kills[attacker.team] += 1;
       this.grantXp(attacker, target.kind === 'hero' ? 40 : 12);
+      if (target.bannerBearer) {
+        const heir = this.units.find((u) => u.alive && u.squadId === target.squadId && u.id !== target.id);
+        if (heir) heir.bannerBearer = true;
+      }
       if (target.kind === 'hero') {
         this.players[target.team].heroDead = true;
         this.players[target.team].heroId = null;
@@ -1033,6 +1137,7 @@ export class Match {
   }
 
   private grantXp(attacker: Unit, amount: number): void {
+    if (attacker.kind !== 'hero' && attacker.kind !== 'builder' && !attacker.npc) this.grantSquadXp(attacker, amount);
     const hero = this.players[attacker.team].heroId ? this.unit(this.players[attacker.team].heroId!) : undefined;
     const receiver = attacker.kind === 'hero' ? attacker : hero && dist(hero, attacker) < 16 ? hero : null;
     if (!receiver) return;
@@ -1129,6 +1234,109 @@ export class Match {
     return target.alive && target.team !== team && target.team !== -1;
   }
 
+  private spawnLumberjacks(mill: Building): void {
+    if (mill.team !== 0 && mill.team !== 1) return;
+    const have = this.units.filter((u) => u.alive && u.npc && u.gatherId === mill.id).length;
+    for (let i = have; i < LUMBERJACKS_PER_MILL; i++) {
+      const jack = this.spawnUnit(mill.team, 'builder', mill.x + 2.2 + i, mill.z + 2.4);
+      jack.npc = true;
+      jack.command = 0;
+      jack.gatherId = mill.id;
+      jack.squadId = jack.id;
+    }
+  }
+
+  private tickLumberjacks(dt: number): void {
+    for (const mill of this.buildings) {
+      if (mill.alive && mill.kind === 'sawmill' && mill.progress >= 1 && mill.team >= 0) this.spawnLumberjacks(mill);
+    }
+    for (const jack of this.units) {
+      if (!jack.alive || !jack.npc) continue;
+      jack.px = jack.x;
+      jack.pz = jack.z;
+      jack.repath = Math.max(0, jack.repath - dt);
+      const mill = jack.gatherId ? this.building(jack.gatherId) : undefined;
+      if (!mill || mill.kind !== 'sawmill' || mill.team !== jack.team) {
+        jack.alive = false;
+        continue;
+      }
+      if (jack.carrying) {
+        if (dist(jack, mill) > 3.6) {
+          jack.order = { kind: 'move', x: mill.x, z: mill.z, targetId: mill.id };
+          if ((!jack.path.length || jack.pathI >= jack.path.length) && jack.repath <= 0) {
+            jack.path = this.nav.findPath(jack.x, jack.z, mill.x, mill.z, jack.team);
+            jack.pathI = 0;
+            jack.repath = 0.4;
+          }
+          this.follow(jack, dt);
+        } else {
+          const amount = Math.max(1, Math.round(TIMBER_GOLD * (SAWMILL_LEVEL_MULT[mill.level] ?? 1) * (this.players[jack.team].isAI ? DIFFICULTY[this.config.difficulty].income : 1)));
+          this.players[jack.team].gold += amount;
+          this.stats.goldGathered[jack.team] += amount;
+          this.events.push({ type: 'gold', team: jack.team, amount, x: mill.x, z: mill.z });
+          jack.carrying = false;
+          jack.chopId = null;
+          jack.order = { kind: 'idle', x: jack.x, z: jack.z, targetId: null };
+        }
+        continue;
+      }
+      let tree = jack.chopId !== null ? this.map.trees[jack.chopId] : undefined;
+      if (!tree || !tree.alive) {
+        let best = -1;
+        let bestD = 34;
+        for (let i = 0; i < this.map.trees.length; i++) {
+          const candidate = this.map.trees[i];
+          if (!candidate.alive) continue;
+          const d = Math.hypot(candidate.x - mill.x, candidate.z - mill.z);
+          if (d < bestD) {
+            bestD = d;
+            best = i;
+          }
+        }
+        jack.chopId = best >= 0 ? best : null;
+        tree = best >= 0 ? this.map.trees[best] : undefined;
+        jack.chopLeft = CHOP_TIME;
+        jack.path = [];
+      }
+      if (!tree) {
+        jack.order = { kind: 'idle', x: jack.x, z: jack.z, targetId: null };
+        continue;
+      }
+      if (Math.hypot(jack.x - tree.x, jack.z - tree.z) > 1.7) {
+        jack.order = { kind: 'move', x: tree.x, z: tree.z, targetId: null };
+        if ((!jack.path.length || jack.pathI >= jack.path.length || Math.hypot(jack.path[jack.path.length - 1].x - tree.x, jack.path[jack.path.length - 1].z - tree.z) > 2) && jack.repath <= 0) {
+          jack.path = this.nav.findPath(jack.x, jack.z, tree.x, tree.z, jack.team);
+          jack.pathI = 0;
+          jack.repath = 0.4;
+        }
+        this.follow(jack, dt);
+      } else {
+        jack.facing = Math.atan2(tree.x - jack.x, tree.z - jack.z);
+        jack.chopLeft -= dt;
+        if (jack.chopLeft <= 0) {
+          tree.alive = false;
+          jack.carrying = true;
+          jack.path = [];
+        }
+      }
+    }
+  }
+
+  private grantSquadXp(attacker: Unit, amount: number): void {
+    const mates = this.units.filter((u) => u.alive && u.squadId === attacker.squadId && u.team === attacker.team);
+    for (const mate of mates) {
+      mate.xp += amount;
+      while (mate.level < SQUAD_MAX_LEVEL && mate.xp >= xpForLevel(mate.level)) {
+        mate.xp -= xpForLevel(mate.level);
+        mate.level += 1;
+        mate.armorTier = mate.level;
+        mate.maxHp = Math.round(mate.maxHp * 1.08);
+        mate.hp = Math.min(mate.maxHp, mate.hp + Math.round(mate.maxHp * 0.2));
+        this.events.push({ type: 'levelup', id: mate.id, x: mate.x, z: mate.z, level: mate.level });
+      }
+    }
+  }
+
   private nearForest(x: number, z: number): boolean {
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2;
@@ -1179,7 +1387,7 @@ export class Match {
   private thinkAI(): void {
     const team: TeamId = 1;
     const player = this.players[team];
-    const builders = this.units.filter((u) => u.alive && u.team === team && u.kind === 'builder');
+    const builders = this.units.filter((u) => u.alive && u.team === team && u.kind === 'builder' && !u.npc);
     const army = this.units.filter((u) => u.alive && u.team === team && u.kind !== 'builder' && u.kind !== 'hero');
     const hero = player.heroId ? this.unit(player.heroId) : undefined;
     const th = this.buildings.find((b) => b.alive && b.team === team && b.kind === 'townhall');
@@ -1191,8 +1399,7 @@ export class Match {
     for (const builder of idleBuilders) {
       const crystal = this.buildings.find((b) => b.alive && b.kind === 'crystal' && this.units.filter((u) => u.gatherId === b.id).length < 1 && dist(b, th) < 46);
       const mine = mines.find((m) => this.units.filter((u) => u.alive && u.gatherId === m.id && u.team === team).length < MINE_SLOTS);
-      const saw = this.buildings.find((b) => b.alive && b.team === team && b.kind === 'sawmill' && b.progress >= 1 && this.units.filter((u) => u.gatherId === b.id).length < SAWMILL_SLOTS);
-      const target = (player.gems < 8 && crystal) || saw || mine;
+      const target = (player.gems < 8 && crystal) || mine;
       if (target) this.orderGather(team, [builder.id], target.id);
     }
 
@@ -1222,9 +1429,10 @@ export class Match {
       if (b) this.orderTrain(team, b.id, unit);
     };
     if (builders.length < 5) trainFrom('townhall', 'builder');
-    if (army.filter((u) => u.kind === 'infantry').length < 2 + this.aiWave) trainFrom('barracks', 'infantry');
-    if (this.time > 80) trainFrom('archery', 'archer');
-    if (this.time > 140) trainFrom('heavy', 'heavy');
+    const squadsOf = (kind: UnitKind) => new Set(army.filter((u) => u.kind === kind).map((u) => u.squadId)).size;
+    if (squadsOf('infantry') < 2 + this.aiWave) trainFrom('barracks', 'infantry');
+    if (this.time > 80 && squadsOf('archer') < 2) trainFrom('archery', 'archer');
+    if (this.time > 140 && squadsOf('heavy') < 1) trainFrom('heavy', 'heavy');
     if (this.time > 160 && this.buildings.filter((b) => b.alive && b.team === team && b.kind === 'wall').length < 4 + this.aiWave) {
       const spot = this.nav.nearestWalkable(th.x - 8, th.z + 6, team);
       const buildersNow = builders.filter((b) => b.order.kind !== 'build');
@@ -1264,7 +1472,7 @@ export class Match {
       const idleArmy = army.filter((u) => u.order.kind === 'idle');
       const target = this.pickRaidTarget();
       if (target && idleArmy.length) this.orderAttack(team, idleArmy.map((u) => u.id), target.id);
-    } else if (this.time >= this.aiWaveAt && army.length >= need) {
+    } else if (this.time >= this.aiWaveAt && new Set(army.map((u) => u.squadId)).size >= need) {
       const target = this.pickRaidTarget();
       const squad = army.concat(hero ? [hero] : []);
       if (target) this.orderAttack(team, squad.map((u) => u.id), target.id);
@@ -1279,7 +1487,7 @@ export class Match {
   private pickRaidTarget(): Building | null {
     const grace = this.time < DIFFICULTY[this.config.difficulty].gracePeriod;
     const enemy = this.buildings.filter((b) => b.alive && b.team === 0 && !(grace && (b.kind === 'mine' || b.kind === 'sawmill' || b.kind === 'crystal')));
-    const order: BuildingKind[] = this.aiWave >= 2
+    const order: BuildingKind[] = this.aiWave >= 3
       ? ['townhall', 'barracks', 'archery', 'heavy', 'tower', 'sawmill', 'house']
       : ['tower', 'sawmill', 'barracks', 'house', 'archery', 'townhall'];
     for (const kind of order) {

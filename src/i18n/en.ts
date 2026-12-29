@@ -43,6 +43,8 @@ export const en = {
   'hud.cap': 'Army',
   'hud.menu': 'Menu',
   'hud.idle': 'Select a squad, a builder, or a building.',
+  'hud.idleTitle': 'No selection',
+  'hud.idleHint': 'Builders raise plots. Barracks train squads. Right-click to move or attack.',
   'hud.plot': 'Building plot',
   'hud.plotHint': 'Choose a building for this plot.',
   'hud.queue': 'Queue',

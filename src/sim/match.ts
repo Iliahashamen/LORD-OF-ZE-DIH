@@ -17,8 +17,17 @@ import {
   MINE_LEVEL_MULT,
   MINE_SLOTS,
   MINE_UPGRADE_COST,
+  BURN_DPS,
+  BURN_TIME,
+  ECO_MAX_LEVEL,
+  HIGH_GROUND_DELTA,
+  HIGH_GROUND_RANGE,
+  RIZHON_RADIUS,
   SAWMILL_GOLD,
+  SAWMILL_LEVEL_MULT,
   SAWMILL_SLOTS,
+  SAWMILL_UPGRADE_COST,
+  TOWNHALL_CAPTURE_CAP,
   START_BUILDERS,
   START_GEMS,
   START_GOLD,
@@ -37,7 +46,9 @@ import type { BuildingKind, FactionId, ItemId, TeamId, UnitKind, UpgradeId } fro
 import { itemById } from '../data/items';
 import { generateValley, heightAt, isWalkableTerrain, terrainAt, worldToCell, type ValleyMap } from '../data/map';
 import { NavGrid } from './path';
+import { Pool } from './pool';
 import { Rng } from './rng';
+import { SpatialHash } from './spatial';
 import type {
   Building,
   Command,
@@ -74,6 +85,14 @@ export class Match {
   private aiClock = 0;
   private aiWaveAt: number;
   private aiWave = 0;
+  private hash = new SpatialHash<Unit>(6);
+  private nearby: Unit[] = [];
+  private shots = new Pool<Projectile>(
+    () => ({ id: 0, team: 0, x: 0, z: 0, y: 0, sx: 0, sz: 0, tx: 0, tz: 0, targetId: 0, damage: 0, speed: 0, kind: 'arrow', attackerKind: 'archer', fire: false }),
+    (shot) => { shot.speed = 0; },
+    24,
+  );
+  capturedHall: [boolean, boolean] = [false, false];
 
   constructor(config: MatchConfig) {
     this.config = config;
@@ -94,7 +113,7 @@ export class Match {
       buildingsLost: [0, 0],
       kills: [0, 0],
     };
-    this.aiWaveAt = DIFFICULTY[config.difficulty].firstWave;
+    this.aiWaveAt = DIFFICULTY[config.difficulty].gracePeriod;
     this.spawnStart();
     this.updateFog();
   }
@@ -109,7 +128,7 @@ export class Match {
   unitCap(team: TeamId): number {
     const houses = this.buildings.filter((b) => b.alive && b.team === team && b.kind === 'house' && b.progress >= 1).length;
     const th = this.buildings.some((b) => b.alive && b.team === team && b.kind === 'townhall' && b.progress >= 1);
-    return Math.min(MAX_CAP, (th ? TOWNHALL_CAP : 0) + houses * HOUSE_CAP);
+    return Math.min(MAX_CAP, (th ? TOWNHALL_CAP : 0) + houses * HOUSE_CAP + (this.capturedHall[team] ? TOWNHALL_CAPTURE_CAP : 0));
   }
 
   unitUsed(team: TeamId): number {
@@ -157,6 +176,8 @@ export class Match {
         return this.orderUpgrade(team, cmd.buildingId ?? 0, cmd.upgrade ?? 'fireSwords');
       case 'upgradeMine':
         return this.orderMineUpgrade(team, cmd.buildingId ?? 0);
+      case 'stance':
+        return this.toggleStance(team);
       case 'rally': {
         const b = this.building(cmd.buildingId ?? 0);
         if (!b || b.team !== team) return false;
@@ -188,6 +209,7 @@ export class Match {
     this.crystalClock += dt;
     this.aiClock += dt;
 
+    this.rebuildHash();
     this.tickConstruction(dt);
     this.tickQueues(dt);
     this.tickEconomy();
@@ -196,6 +218,7 @@ export class Match {
     this.tickProjectiles(dt);
     this.tickBuffs(dt);
     this.separate();
+    this.refreshBuildingStates();
 
     const think = DIFFICULTY[this.config.difficulty].think;
     if (this.aiClock >= think) {
@@ -278,6 +301,18 @@ export class Match {
     match.aiWaveAt = data.aiWaveAt;
     match.aiWave = data.aiWave;
     match.fogExplored = Uint8Array.from(data.fogExplored);
+    for (const unit of match.units) {
+      unit.squadId ??= unit.id;
+      unit.stance ??= 'melee';
+      unit.stanceCd ??= 0;
+      unit.burn ??= 0;
+      unit.soften ??= 0;
+    }
+    for (const building of match.buildings) {
+      building.burn ??= 0;
+      building.state ??= building.alive ? (building.progress < 1 ? 'scaffolding' : 'active') : 'destroyed';
+      building.lastHitTeam ??= -1;
+    }
     match.nav.blocked.fill(0);
     match.nav.gates.fill(0);
     for (let i = 0; i < match.map.cells.length; i++) {
@@ -332,6 +367,9 @@ export class Match {
       cooldown: 0,
       alive: true,
       level: 1,
+      burn: 0,
+      state: progress >= 1 ? 'active' : 'placing',
+      lastHitTeam: -1,
     };
     this.buildings.push(b);
     if (kind === 'gate' && team >= 0) this.nav.stampGate(x, z, BUILDING_RADIUS[kind], team);
@@ -339,7 +377,7 @@ export class Match {
     return b;
   }
 
-  private spawnUnit(team: TeamId, kind: UnitKind, x: number, z: number): Unit {
+  spawnUnit(team: TeamId, kind: UnitKind, x: number, z: number, squadId?: number): Unit {
     const faction = this.players[team].faction;
     const stats = UNIT_STATS[faction][kind];
     const spot = this.nav.nearestWalkable(x + (this.nextId % 5) * 0.7, z + (this.nextId % 3) * 0.6, team);
@@ -366,7 +404,13 @@ export class Match {
       slow: 0,
       alive: true,
       facing: 0,
+      squadId: 0,
+      stance: 'melee',
+      stanceCd: 0,
+      burn: 0,
+      soften: 0,
     };
+    u.squadId = squadId ?? u.id;
     this.units.push(u);
     if (kind === 'hero') {
       u.maxHp = stats.hp;
@@ -482,9 +526,9 @@ export class Match {
 
   private orderMineUpgrade(team: TeamId, buildingId: number): boolean {
     const mine = this.building(buildingId);
-    if (!mine || mine.kind !== 'mine' || mine.team !== team || mine.level >= 3) return false;
+    if (!mine || (mine.kind !== 'mine' && mine.kind !== 'sawmill') || mine.team !== team || mine.level >= ECO_MAX_LEVEL) return false;
     if (mine.queue.some((q) => q.upgrade)) return false;
-    const cost = MINE_UPGRADE_COST[mine.level];
+    const cost = (mine.kind === 'mine' ? MINE_UPGRADE_COST : SAWMILL_UPGRADE_COST)[mine.level];
     if (this.players[team].gold < cost) return false;
     this.players[team].gold -= cost;
     mine.queue.push({ left: 10, total: 10 });
@@ -589,6 +633,7 @@ export class Match {
       const builders = this.units.filter((u) => u.alive && u.order.kind === 'build' && u.order.targetId === b.id && dist(u, b) < 5.5);
       if (!builders.length) continue;
       const time = BUILDING_COST[b.kind as Exclude<BuildingKind, 'mine' | 'crystal'>]?.time ?? 10;
+      b.state = 'scaffolding';
       b.progress = Math.min(1, b.progress + (dt / time) * Math.min(2, builders.length));
       b.hp = Math.min(b.maxHp, b.maxHp * (0.15 + 0.85 * b.progress));
       if (b.progress >= 1) {
@@ -610,14 +655,15 @@ export class Match {
       b.queue.shift();
       const team = b.team as TeamId;
       if (job.unit) {
-        this.spawnUnit(team, job.unit, b.rallyX, b.rallyZ);
+        const squad = this.spawnUnit(team, job.unit, b.rallyX, b.rallyZ);
+        squad.squadId = squad.id;
         this.stats.unitsTrained[team] += 1;
         this.events.push({ type: 'trained', team, kind: job.unit });
       } else if (job.upgrade) {
         this.players[team].upgrades.push(job.upgrade);
         this.events.push({ type: 'notify', key: job.upgrade === 'fireSwords' ? 'notify.fireSwords' : 'notify.fireArrows' });
-      } else if (b.kind === 'mine') {
-        b.level = Math.min(3, b.level + 1);
+      } else if (b.kind === 'mine' || b.kind === 'sawmill') {
+        b.level = Math.min(ECO_MAX_LEVEL, b.level + 1);
         this.events.push({ type: 'notify', key: 'notify.mineUpgraded' });
       }
     }
@@ -648,7 +694,7 @@ export class Match {
           if (node.team >= 0 && node.team !== team) continue;
           node.team = team;
         }
-        const per = node.kind === 'mine' ? MINE_GOLD * (MINE_LEVEL_MULT[node.level] ?? 1) : SAWMILL_GOLD;
+        const per = node.kind === 'mine' ? MINE_GOLD * (MINE_LEVEL_MULT[node.level] ?? 1) : SAWMILL_GOLD * (SAWMILL_LEVEL_MULT[node.level] ?? 1);
         const amount = Math.round(Math.min(slots, assigned.length) * per * income(team));
         this.players[team].gold += amount;
         this.stats.goldGathered[team] += amount;
@@ -729,7 +775,10 @@ export class Match {
 
   private fight(u: Unit, prey: Unit | Building, dt: number): void {
     const stats = UNIT_STATS[u.faction][u.kind];
-    const range = stats.range + (isBuilding(prey) ? BUILDING_RADIUS[prey.kind] + 0.8 : 0.6);
+    const ranged = stats.range > 4 || (u.kind === 'hero' && u.stance === 'ranged');
+    let reach = ranged ? Math.max(stats.range, u.kind === 'hero' ? 9 : stats.range) : stats.range;
+    if (heightAt(this.map, u.x, u.z) > heightAt(this.map, prey.x, prey.z) + HIGH_GROUND_DELTA) reach *= HIGH_GROUND_RANGE;
+    const range = reach + (isBuilding(prey) ? BUILDING_RADIUS[prey.kind] + 0.8 : 0.6);
     if (dist(u, prey) > range) {
       if (!u.path.length || u.pathI >= u.path.length || distPoint(u.path[u.path.length - 1], prey) > 2) {
         u.path = this.nav.findPath(u.x, u.z, prey.x, prey.z, u.team);
@@ -752,24 +801,14 @@ export class Match {
     if (u.kind === 'hero') dmg *= 1;
     const cd = stats.cooldown / this.itemAttackSpeed(u);
     u.cooldown = cd;
-    if (stats.range > 4) {
-      this.projectiles.push({
-        id: this.nextId++,
-        team: u.team,
-        x: u.x,
-        z: u.z,
-        y: 1.6,
-        tx: prey.x,
-        tz: prey.z,
-        targetId: prey.id,
-        damage: dmg,
-        speed: 28,
-        kind: fire ? 'fire' : 'arrow',
-        attackerKind: u.kind,
-      });
+    if (ranged) {
+      this.launch(u.team, u.x, u.z, 1.6, prey, dmg, 28, fire ? 'fire' : 'arrow', u.kind, fire);
       this.events.push({ type: 'shot', x: u.x, z: u.z, kind: fire ? 'fire' : 'arrow' });
     } else {
       this.hurt(prey, dmg, u);
+      if (fire) this.ignite(prey);
+      if (u.kind === 'heavy') this.knockback(u, prey);
+      if (u.kind === 'hero' && this.players[u.team].items.includes('braceletOfSoften') && !isBuilding(prey)) prey.soften = 4;
       this.events.push({ type: 'shot', x: prey.x, z: prey.z, kind: 'sword' });
       this.events.push({ type: 'hit', x: prey.x, z: prey.z, amount: dmg, fire });
     }
@@ -780,23 +819,13 @@ export class Match {
       if (!b.alive || b.kind !== 'tower' || b.progress < 1 || b.team < 0) continue;
       b.cooldown = Math.max(0, b.cooldown - dt);
       if (b.cooldown > 0) continue;
-      const prey = this.nearestEnemyTo(b.team as TeamId, b.x, b.z, TOWER_RANGE);
+      let towerRange = TOWER_RANGE;
+      if (heightAt(this.map, b.x, b.z) > 1.6) towerRange *= HIGH_GROUND_RANGE;
+      const prey = this.nearestEnemyTo(b.team as TeamId, b.x, b.z, towerRange);
       if (!prey) continue;
       b.cooldown = TOWER_COOLDOWN;
-      this.projectiles.push({
-        id: this.nextId++,
-        team: b.team as TeamId,
-        x: b.x,
-        z: b.z,
-        y: 4.2,
-        tx: prey.x,
-        tz: prey.z,
-        targetId: prey.id,
-        damage: TOWER_DAMAGE,
-        speed: 32,
-        kind: 'tower',
-        attackerKind: 'tower',
-      });
+      const towerDamage = TOWER_DAMAGE * ('order' in prey ? counterMultiplier('tower', prey.kind) : 1);
+      this.launch(b.team as TeamId, b.x, b.z, 4.2, prey, towerDamage, 32, 'tower', 'tower', false);
       this.events.push({ type: 'shot', x: b.x, z: b.z, kind: 'tower' });
     }
   }
@@ -812,19 +841,29 @@ export class Match {
       const dz = p.tz - p.z;
       const d = Math.hypot(dx, dz) || 1;
       const step = p.speed * dt;
+      const span = Math.hypot(p.tx - p.sx, p.tz - p.sz) || 1;
       if (d <= step + 0.4) {
         if (target) {
-          const attacker = { team: p.team, kind: p.attackerKind === 'tower' ? 'archer' : p.attackerKind, faction: this.players[p.team].faction } as Unit;
+          const attacker = { team: p.team, kind: p.attackerKind === 'tower' ? 'archer' : p.attackerKind, faction: this.players[p.team].faction, soften: 0 } as Unit;
           this.hurt(target, p.damage, attacker);
-          this.events.push({ type: 'hit', x: p.tx, z: p.tz, amount: p.damage, fire: p.kind === 'fire' });
+          if (p.fire) this.ignite(target);
+          this.events.push({ type: 'hit', x: p.tx, z: p.tz, amount: p.damage, fire: p.fire });
         }
         p.speed = -1;
       } else {
         p.x += (dx / d) * step;
         p.z += (dz / d) * step;
+        const flown = Math.hypot(p.x - p.sx, p.z - p.sz);
+        const t = Math.max(0, Math.min(1, flown / span));
+        p.y = 1.4 + Math.sin(t * Math.PI) * (p.kind === 'tower' ? 3.4 : 2.2);
       }
     }
-    this.projectiles = this.projectiles.filter((p) => p.speed > 0);
+    const live: Projectile[] = [];
+    for (const p of this.projectiles) {
+      if (p.speed > 0) live.push(p);
+      else this.shots.release(p);
+    }
+    this.projectiles = live;
   }
 
   private tickBuffs(dt: number): void {
@@ -832,6 +871,23 @@ export class Match {
       if (!u.alive) continue;
       u.rallyBuff = Math.max(0, u.rallyBuff - dt);
       u.slow = Math.max(0, u.slow - dt);
+      u.stanceCd = Math.max(0, u.stanceCd - dt);
+      u.soften = Math.max(0, u.soften - dt);
+      if (u.burn > 0) {
+        u.burn = Math.max(0, u.burn - dt);
+        u.hp -= BURN_DPS * dt;
+        if (u.hp <= 0) {
+          u.alive = false;
+          u.hp = 0;
+          this.events.push({ type: 'death', id: u.id, x: u.x, z: u.z, building: false });
+        }
+      }
+    }
+    for (const b of this.buildings) {
+      if (!b.alive || b.burn <= 0) continue;
+      b.burn = Math.max(0, b.burn - dt);
+      b.hp -= BURN_DPS * 0.6 * dt;
+      if (b.hp <= 0) this.destroyBuilding(b, b.lastHitTeam);
     }
   }
 
@@ -853,25 +909,66 @@ export class Match {
     const stats = UNIT_STATS[u.faction][u.kind];
     let speed = stats.speed;
     if (u.slow > 0) speed *= 0.62;
+    let sx = dx / d;
+    let sz = dz / d;
+    this.hash.query(u.x, u.z, 2.4, this.nearby);
+    let sepX = 0;
+    let sepZ = 0;
+    let cohX = 0;
+    let cohZ = 0;
+    let aliX = 0;
+    let aliZ = 0;
+    let mates = 0;
+    for (const other of this.nearby) {
+      if (other.id === u.id || !other.alive) continue;
+      const ox = u.x - other.x;
+      const oz = u.z - other.z;
+      const od = Math.hypot(ox, oz) || 0.05;
+      if (od < 1.35) {
+        sepX += ox / od;
+        sepZ += oz / od;
+      }
+      if (other.squadId === u.squadId) {
+        cohX += other.x;
+        cohZ += other.z;
+        aliX += Math.sin(other.facing);
+        aliZ += Math.cos(other.facing);
+        mates += 1;
+      }
+    }
+    if (mates) {
+      cohX = cohX / mates - u.x;
+      cohZ = cohZ / mates - u.z;
+    }
+    sx += sepX * 0.55 + cohX * 0.04 + aliX * 0.05;
+    sz += sepZ * 0.55 + cohZ * 0.04 + aliZ * 0.05;
+    const sl = Math.hypot(sx, sz) || 1;
     const step = Math.min(d, speed * dt);
-    u.x += (dx / d) * step;
-    u.z += (dz / d) * step;
-    u.facing = Math.atan2(dx, dz);
+    const nx = u.x + (sx / sl) * step;
+    const nz = u.z + (sz / sl) * step;
+    const cell = worldToCell(nx, nz);
+    if (this.nav.walkable(cell.cx, cell.cz, u.team)) {
+      u.x = nx;
+      u.z = nz;
+    } else {
+      u.x += (dx / d) * step;
+      u.z += (dz / d) * step;
+    }
+    u.facing = Math.atan2(sx, sz);
   }
 
   private separate(): void {
-    for (let i = 0; i < this.units.length; i++) {
-      const a = this.units[i];
+    for (const a of this.units) {
       if (!a.alive) continue;
-      for (let j = i + 1; j < this.units.length; j++) {
-        const b = this.units[j];
-        if (!b.alive) continue;
+      this.hash.query(a.x, a.z, 1.6, this.nearby);
+      for (const b of this.nearby) {
+        if (b.id <= a.id || !b.alive) continue;
         const dx = b.x - a.x;
         const dz = b.z - a.z;
         const d = Math.hypot(dx, dz);
         const min = a.kind === 'hero' || b.kind === 'hero' ? 1.5 : 1.15;
         if (d < min) {
-          const push = (min - Math.max(d, 0.05)) * 0.35;
+          const push = (min - Math.max(d, 0.02)) * 0.42;
           const nx = d > 0.001 ? dx / d : 0.7;
           const nz = d > 0.001 ? dz / d : 0.3;
           a.x -= nx * push;
@@ -886,6 +983,7 @@ export class Match {
   private hurt(target: Unit | Building, amount: number, attacker: Unit): void {
     if (!target.alive) return;
     let dmg = amount;
+    if (attacker.soften > 0) dmg *= 0.75;
     if (!isBuilding(target)) {
       dmg *= this.itemArmor(target);
       if (target.slow > 0 && attacker.faction === 'orcs') dmg *= 1.2;
@@ -893,6 +991,7 @@ export class Match {
       dmg *= target.kind === 'wall' || target.kind === 'gate' ? 0.85 : 0.78;
     }
     target.hp -= dmg;
+    if (isBuilding(target) && (attacker.team === 0 || attacker.team === 1)) target.lastHitTeam = attacker.team;
     if (target.team === 0 || target.team === 1) {
       const team = target.team as TeamId;
       if (this.attackAlert[team] <= 0 && team === 0) {
@@ -902,24 +1001,14 @@ export class Match {
         this.attackAlert[team] = 8;
       }
     }
-    if (target.hp > 0) return;
+    if (target.hp > 0) {
+      if (isBuilding(target)) target.state = target.hp / target.maxHp < 0.45 ? 'burning' : target.state;
+      return;
+    }
     target.alive = false;
     target.hp = 0;
     if (isBuilding(target)) {
-      this.nav.stamp(target.x, target.z, BUILDING_RADIUS[target.kind] * 0.85, 0);
-      this.events.push({ type: 'death', id: target.id, x: target.x, z: target.z, building: true });
-      if (target.team === 0 || target.team === 1) this.stats.buildingsLost[target.team] += 1;
-      const loot = BUILDING_LOOT[target.kind];
-      if (attacker.team === 0 || attacker.team === 1) {
-        this.players[attacker.team].gold += loot.gold;
-        this.players[attacker.team].gems += loot.gems;
-        if (loot.gold) this.events.push({ type: 'gold', team: attacker.team, amount: loot.gold, x: target.x, z: target.z });
-        if (loot.gems) this.events.push({ type: 'gem', team: attacker.team, amount: loot.gems, x: target.x, z: target.z });
-        if (loot.gems && this.rng.next() < 0.35) this.dropItem(attacker.team);
-      }
-      for (const u of this.units) {
-        if (u.gatherId === target.id) u.gatherId = null;
-      }
+      this.destroyBuilding(target, attacker.team);
     } else {
       this.events.push({ type: 'death', id: target.id, x: target.x, z: target.z, building: false });
       this.stats.kills[attacker.team] += 1;
@@ -1016,7 +1105,8 @@ export class Match {
   private nearestEnemyTo(team: TeamId, x: number, z: number, range: number): Unit | Building | null {
     let best: Unit | Building | null = null;
     let bestD = range;
-    for (const other of this.units) {
+    this.hash.query(x, z, range, this.nearby);
+    for (const other of this.nearby) {
       if (!other.alive || other.team === team) continue;
       const d = Math.hypot(other.x - x, other.z - z);
       if (d < bestD) {
@@ -1142,7 +1232,7 @@ export class Match {
     }
 
     const barracks = this.buildings.find((b) => b.alive && b.team === team && b.kind === 'barracks' && b.progress >= 1);
-    const ownMine = this.buildings.find((b) => b.alive && b.kind === 'mine' && b.team === team && b.level < 3 && player.gold > 220);
+    const ownMine = this.buildings.find((b) => b.alive && (b.kind === 'mine' || b.kind === 'sawmill') && b.team === team && b.level < ECO_MAX_LEVEL && player.gold > 220);
     if (ownMine && this.time > 90) this.orderMineUpgrade(team, ownMine.id);
     if (barracks && !player.upgrades.includes('fireSwords') && player.gold > 180) this.orderUpgrade(team, barracks.id, 'fireSwords');
     const archery = this.buildings.find((b) => b.alive && b.team === team && b.kind === 'archery' && b.progress >= 1);
@@ -1159,9 +1249,17 @@ export class Match {
 
     const need = DIFFICULTY[this.config.difficulty].armyNeed + Math.floor(this.aiWave / 2);
     const threatened = this.units.some((u) => u.alive && u.team === 0 && dist(u, th) < 22);
+    const inGrace = this.time < DIFFICULTY[this.config.difficulty].gracePeriod;
     if (threatened) {
       const foes = this.units.filter((u) => u.alive && u.team === 0 && dist(u, th) < 26);
       if (foes[0]) this.orderAttack(team, army.concat(hero ? [hero] : []).map((u) => u.id), foes[0].id);
+    } else if (inGrace) {
+      for (const u of army) {
+        if (u.order.kind === 'attack' || u.order.kind === 'attackMove') {
+          u.order = { kind: 'idle', x: u.x, z: u.z, targetId: null };
+          u.path = [];
+        }
+      }
     } else if (army.some((u) => u.order.kind === 'attack')) {
       const idleArmy = army.filter((u) => u.order.kind === 'idle');
       const target = this.pickRaidTarget();
@@ -1179,7 +1277,7 @@ export class Match {
   }
 
   private pickRaidTarget(): Building | null {
-    const grace = this.time < DIFFICULTY[this.config.difficulty].firstWave + (this.config.difficulty === 'hard' ? 40 : 90);
+    const grace = this.time < DIFFICULTY[this.config.difficulty].gracePeriod;
     const enemy = this.buildings.filter((b) => b.alive && b.team === 0 && !(grace && (b.kind === 'mine' || b.kind === 'sawmill' || b.kind === 'crystal')));
     const order: BuildingKind[] = this.aiWave >= 2
       ? ['townhall', 'barracks', 'archery', 'heavy', 'tower', 'sawmill', 'house']
@@ -1189,6 +1287,101 @@ export class Match {
       if (found) return found;
     }
     return enemy[0] ?? null;
+  }
+
+  graceLeft(): number {
+    return Math.max(0, DIFFICULTY[this.config.difficulty].gracePeriod - this.time);
+  }
+
+  heroHud(team: TeamId): { hp: number; maxHp: number; level: number; xp: number; abilityCd: [number, number]; stance: 'melee' | 'ranged'; stanceCd: number } | null {
+    const id = this.players[team].heroId;
+    const hero = id ? this.unit(id) : undefined;
+    if (!hero) return null;
+    return { hp: hero.hp, maxHp: hero.maxHp, level: hero.level, xp: hero.xp, abilityCd: [...hero.abilityCd], stance: hero.stance, stanceCd: hero.stanceCd };
+  }
+
+  private toggleStance(team: TeamId): boolean {
+    const hero = this.players[team].heroId ? this.unit(this.players[team].heroId!) : undefined;
+    if (!hero || hero.stanceCd > 0) return false;
+    hero.stance = hero.stance === 'melee' ? 'ranged' : 'melee';
+    hero.stanceCd = 6;
+    return true;
+  }
+
+  private rebuildHash(): void {
+    this.hash.clear();
+    for (const unit of this.units) if (unit.alive) this.hash.insert(unit);
+  }
+
+  private launch(team: TeamId, x: number, z: number, y: number, prey: Unit | Building, damage: number, speed: number, kind: Projectile['kind'], attackerKind: Projectile['attackerKind'], fire: boolean): void {
+    const shot = this.shots.acquire();
+    shot.id = this.nextId++;
+    shot.team = team;
+    shot.x = x;
+    shot.z = z;
+    shot.y = y;
+    shot.sx = x;
+    shot.sz = z;
+    shot.tx = prey.x;
+    shot.tz = prey.z;
+    shot.targetId = prey.id;
+    shot.damage = damage;
+    shot.speed = speed;
+    shot.kind = kind;
+    shot.attackerKind = attackerKind;
+    shot.fire = fire;
+    this.projectiles.push(shot);
+  }
+
+  private ignite(target: Unit | Building): void {
+    target.burn = BURN_TIME;
+    if (isBuilding(target) && target.alive) target.state = 'burning';
+  }
+
+  private knockback(attacker: Unit, prey: Unit | Building): void {
+    if (isBuilding(prey)) return;
+    const dx = prey.x - attacker.x;
+    const dz = prey.z - attacker.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const nx = prey.x + (dx / d) * 1.15;
+    const nz = prey.z + (dz / d) * 1.15;
+    const cell = worldToCell(nx, nz);
+    if (!this.nav.walkable(cell.cx, cell.cz, prey.team)) return;
+    prey.x = nx;
+    prey.z = nz;
+  }
+
+  private destroyBuilding(target: Building, attackerTeam: TeamId | -1): void {
+    target.alive = false;
+    target.hp = 0;
+    target.state = 'destroyed';
+    if (target.kind === 'townhall' && (attackerTeam === 0 || attackerTeam === 1)) this.capturedHall[attackerTeam] = true;
+    this.nav.stamp(target.x, target.z, BUILDING_RADIUS[target.kind] * 0.85, 0);
+    this.events.push({ type: 'death', id: target.id, x: target.x, z: target.z, building: true });
+    if (target.team === 0 || target.team === 1) this.stats.buildingsLost[target.team] += 1;
+    const loot = BUILDING_LOOT[target.kind];
+    if (attackerTeam === 0 || attackerTeam === 1) {
+      this.players[attackerTeam].gold += loot.gold;
+      this.players[attackerTeam].gems += loot.gems;
+      if (loot.gold) this.events.push({ type: 'gold', team: attackerTeam, amount: loot.gold, x: target.x, z: target.z });
+      if (loot.gems) this.events.push({ type: 'gem', team: attackerTeam, amount: loot.gems, x: target.x, z: target.z });
+      if (loot.gems && this.rng.next() < 0.35) this.dropItem(attackerTeam);
+    }
+    for (const u of this.units) {
+      if (u.gatherId === target.id) u.gatherId = null;
+    }
+  }
+
+  private refreshBuildingStates(): void {
+    for (const b of this.buildings) {
+      if (!b.alive) {
+        b.state = 'destroyed';
+        continue;
+      }
+      if (b.progress < 1) b.state = b.progress <= 0 ? 'placing' : 'scaffolding';
+      else if (b.burn > 0 || b.hp / b.maxHp < 0.45) b.state = 'burning';
+      else b.state = 'active';
+    }
   }
 }
 

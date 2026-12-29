@@ -70,7 +70,7 @@ export function hudHtml(match: Match, view: HudView): string {
   const hero = p.heroId ? match.unit(p.heroId) : undefined;
   const heroCost = p.heroDead ? HERO_REVIVE_GEMS : HERO_RECRUIT_GEMS;
   if (!hero) {
-    commands += cmdIcon('data-act="hero"', iconAsset('hero'), t(p.heroDead ? 'hud.revive' : 'hud.recruit'), t(p.faction === 'humans' ? 'hero.humans.desc' : 'hero.orcs.desc'), t('cost.gems', { gems: heroCost }));
+    commands += cmdIcon('data-act="hero"', iconAsset('hero'), String(heroCost), t(p.heroDead ? 'hud.revive' : 'hud.recruit'), t('cost.gems', { gems: heroCost }));
   }
   for (const item of ITEMS.filter((i) => i.available)) {
     commands += itemCmd(item.id, p.items.includes(item.id), item.gems, item.consumable);

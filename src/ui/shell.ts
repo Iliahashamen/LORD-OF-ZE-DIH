@@ -1,7 +1,7 @@
 import type { BuildingKind, ItemId, UnitKind } from '../data/ids';
 import { ITEMS } from '../data/items';
 import { getLang, setLang, t, type Lang } from '../i18n';
-import type { MatchSave, Settings } from '../save/storage';
+import { SaveError, type MatchSave, type Settings } from '../save/storage';
 import type { Match } from '../sim/match';
 import type { Command } from '../sim/types';
 import { hudHtml, patchHud } from './hud';
@@ -248,8 +248,8 @@ export class GameUi {
         this.host.storeSave(save);
         this.closeDialog();
         this.host.onToast(t('settings.imported'));
-      } catch {
-        this.host.onToast(t('settings.importFail'));
+      } catch (error) {
+        this.host.onToast(error instanceof SaveError ? error.message : t('settings.importFail'));
       }
       return;
     }

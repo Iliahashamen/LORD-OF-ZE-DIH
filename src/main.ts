@@ -6,6 +6,7 @@ import { AudioEngine } from './audio/engine';
 import { Controls } from './input/controls';
 import { getLang, onLang, setLang, t, type MsgKey } from './i18n';
 import { View } from './render/view';
+import { emitGameCue } from './game/events';
 import { clearMatch, exportSave, importSave, loadMatch, loadSettings, storeMatch, storeSettings, type MatchSave, type Settings } from './save/storage';
 import { Match } from './sim/match';
 import type { Command } from './sim/types';
@@ -34,6 +35,10 @@ let toastTimer = 0;
 let autosave = 0;
 let last = performance.now();
 let acc = 0;
+let fpsFrames = 0;
+let fpsClock = 0;
+let lowFpsFor = 0;
+let qualityDropped = false;
 
 const ui = new GameUi({
   root: uiRoot,
@@ -275,6 +280,10 @@ function onKey(key: string, ctrl: boolean): void {
     return;
   }
   const hot: Record<string, BuildingKind> = { h: 'house', m: 'sawmill', b: 'barracks', r: 'archery', y: 'heavy', t: 'tower', v: 'wall', g: 'gate' };
+  if (key === 'q') {
+    issue({ type: 'stance' });
+    return;
+  }
   if (hot[key]) {
     if (hot[key] === 'wall' || hot[key] === 'gate' || hot[key] === 'tower') freeBuild = hot[key];
     else buildKind = hot[key];
@@ -318,7 +327,7 @@ function act(name: string): void {
   else if (name === 'load') { const save = loadMatch(); if (save) startMatch(save); }
   else if (name === 'menu' || name === 'again') { saveNow(); match = null; screen = name === 'again' ? 'setup' : 'menu'; paused = false; render(); }
   else if (name === 'hero') issue({ type: 'recruitHero' });
-  else if (name === 'stance') issue({ type: 'stance' } as unknown as Command);
+  else if (name === 'stance') issue({ type: 'stance' });
   else if (name === 'ab0') { abilityAim = 0; toast(t('hud.aim')); }
   else if (name === 'ab1') { abilityAim = 1; toast(t('hud.aim')); }
 }
@@ -334,8 +343,8 @@ function handleEvents(): void {
     else if (ev.type === 'hit') view.burst(ev.x, 1.4, ev.z, ev.fire ? 0xff7a32 : 0xffe0a0, 4, 0.35);
     else if (ev.type === 'shot') audio.play(ev.kind === 'sword' ? 'sword' : 'arrow', ev.x, view.target.x);
     else if (ev.type === 'death' && ev.building) view.burst(ev.x, 1.2, ev.z, 0xc2a27a, 10, 0.8);
-    else if (ev.type === 'built') audio.play('built');
-    else if (ev.type === 'trained' && ev.team === 0) audio.play('train');
+    else if (ev.type === 'built') { audio.play('built'); emitGameCue('building_complete', { x: ev.x, z: ev.z }); }
+    else if (ev.type === 'trained' && ev.team === 0) { audio.play('train'); emitGameCue('unit_trained', { team: ev.team, kind: ev.kind }); }
     else if (ev.type === 'levelup') { audio.play('level'); view.burst(ev.x, 2, ev.z, 0xffe08a, 12, 0.7); }
     else if (ev.type === 'underAttack') { audio.play('alert'); toast(t('notify.underAttack'), true); }
     else if (ev.type === 'notify' && ev.key) toast(t(ev.key as MsgKey));
@@ -349,15 +358,19 @@ function handleEvents(): void {
 }
 
 function frame(now: number): void {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  noteFps(now, dt);
   if (screen === 'game' && match && !paused && match.winner === null) {
     controls.tick(dt);
     acc += dt;
-    while (acc >= 0.05) {
+    let steps = 0;
+    while (acc >= 0.05 && steps < 4) {
       match.tick(0.05);
       acc -= 0.05;
+      steps += 1;
     }
+    if (steps === 4) acc = 0;
     handleEvents();
     autosave += dt;
     if (autosave > 12) {
@@ -378,6 +391,22 @@ function frame(now: number): void {
     view.draw();
   }
   requestAnimationFrame(frame);
+}
+
+function noteFps(now: number, dt: number): void {
+  fpsFrames += 1;
+  fpsClock += dt;
+  if (fpsClock < 0.5) return;
+  const fps = fpsFrames / fpsClock;
+  fpsFrames = 0;
+  fpsClock = 0;
+  if (fps < 45) lowFpsFor += 0.5;
+  else lowFpsFor = 0;
+  if (!qualityDropped && lowFpsFor > 3 && settings.quality !== 'low') {
+    qualityDropped = true;
+    view.setQuality('low');
+  }
+  void now;
 }
 
 window.addEventListener('resize', () => view.resize());

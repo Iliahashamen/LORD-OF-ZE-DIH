@@ -31,7 +31,7 @@ export function menuHtml(hasSave: boolean): string {
       <div class="subtitle">${t('game.subtitle')}</div>
       <div class="stack">${actions}</div>
     </div>
-    <button class="gear" data-act="settings" aria-label="${t('menu.settings')}">⚙</button>
+    <button class="gear" data-act="settings" aria-label="${t('menu.settings')}">${t('menu.settings')}</button>
     <div class="lang-switch">
       <button class="tiny" data-lang="en">${t('settings.lang.en')}</button>
       <button class="tiny" data-lang="ru">${t('settings.lang.ru')}</button>

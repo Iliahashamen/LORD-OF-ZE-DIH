@@ -1,0 +1,4 @@
+All clips in public/audio/ are original procedural synthesis for LORD OF ZE DIH
+(src/audio/tools/generate_sounds.py). No third-party samples are bundled.
+
+License: CC0 1.0 Universal (public domain dedication) for the rendered audio files.

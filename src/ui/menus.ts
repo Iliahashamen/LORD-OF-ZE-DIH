@@ -40,9 +40,8 @@ export function menuHtml(hasSave: boolean): string {
     <img class="menu-banner left" src="./assets/craftpix/props/banner-blue.webp" alt="" />
     <img class="menu-banner right" src="./assets/craftpix/props/banner-red.webp" alt="" />
     <div class="menu-card panel">
-      <div class="panel-head">${t('map.name')}</div>
       <h1 class="title">${t('game.title')}</h1>
-      <div class="subtitle">${t('game.subtitle')}</div>
+      <div class="subtitle">${t('map.name')}</div>
       <div class="stack">${actions}<button class="ghost" data-act="settings">${t('menu.settings')}</button></div>
     </div>
     <div class="lang-switch">

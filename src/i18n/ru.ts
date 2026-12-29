@@ -2,7 +2,6 @@ import type { MsgKey } from './en';
 
 export const ru: Record<MsgKey, string> = {
   'game.title': 'ЛОРД ОФ ЗЕ ДИХ',
-  'game.subtitle': 'Долина Телка Биб',
   'menu.play': 'Играть',
   'menu.loading': 'Долина просыпается',
   'load.tipLabel': 'Совет',

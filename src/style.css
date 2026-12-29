@@ -70,10 +70,19 @@ html, body, #app { margin: 0; width: 100%; height: 100%; overflow: hidden; backg
 .panel-head.red { color: #ffd8d2; box-shadow: inset 0 -3px 0 var(--red); }
 
 .menu-card { width: min(560px, 92vw); padding: 4px 18px 16px; text-align: center; }
+.menu-screen .menu-card { width: min(700px, 94vw); padding: 10px 28px 18px; }
 .modal { width: min(560px, 92vw); padding: 4px 14px 14px; max-height: 92vh; overflow: auto; }
 .modal.wide { width: min(780px, 96vw); }
 .title { font-family: 'Lozd Display', 'Lozd Text', serif; font-weight: 700; font-size: clamp(30px, 4.2vw, 48px); letter-spacing: 0.03em; line-height: 1.08; margin: 10px 0 0; color: #2c1c12; white-space: nowrap; }
+.menu-screen .title {
+  margin: 18px 0 0;
+  font-size: clamp(38px, 4.6vw, 54px);
+  letter-spacing: 0.045em;
+  color: #c9a24e;
+  text-shadow: 0 0 12px rgba(224, 196, 138, 0.72), 0 0 28px rgba(196, 161, 90, 0.4), 0 1px 0 #7a5428, 0 2px 6px rgba(42, 26, 18, 0.28);
+}
 .subtitle { color: #6a4a2c; margin: 6px 0 16px; letter-spacing: 0.14em; text-transform: uppercase; font-size: 14px; font-family: 'Lozd Text', serif; font-weight: 700; white-space: nowrap; }
+.menu-screen .subtitle { color: #8a6230; margin-top: 8px; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
 
 button, .choice {
@@ -246,6 +255,7 @@ button.tiny { min-height: 38px; padding: 4px 10px; font-size: 13px; }
   .minimap-wrap { width: 132px; height: 132px; }
   .minimap { left: 14px; top: 14px; width: 104px; height: 104px; }
   .title { font-size: 28px; }
+  .menu-screen .title { font-size: 32px; letter-spacing: 0.03em; }
   .picks.three { grid-template-columns: 1fr; }
   .topbar { flex-wrap: wrap; justify-content: center; max-width: 96vw; }
   .build-ring { width: 240px; height: 240px; bottom: 250px; }
@@ -261,6 +271,7 @@ button.tiny { min-height: 38px; padding: 4px 10px; font-size: 13px; }
   .pick img { width: 56px; height: 56px; }
   .setup-block { margin: 6px 0; }
   .title { font-size: 32px; }
+  .menu-screen .title { font-size: 44px; }
   .menu-card { padding-bottom: 10px; }
   .end-card { max-height: 92vh; }
   #stat-graph { height: 108px; }

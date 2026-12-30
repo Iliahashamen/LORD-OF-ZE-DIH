@@ -115,6 +115,16 @@ describe('top-down battle', () => {
     expect(crossed.length).toBeGreaterThan(4);
   });
 
+  it('lets a scripted army win the Castle in about eight minutes', () => {
+    const sim = new BattleSim(demoBattle('hall'));
+    for (let i = 0; i < 16000 && !sim.result; i++) sim.tick(0.05);
+    expect(sim.result?.won).toBe(true);
+    expect(sim.result?.duration).toBeGreaterThan(420);
+    expect(sim.result?.duration).toBeLessThan(560);
+    expect(sim.result?.lootGold).toBeGreaterThan(0);
+    expect(sim.result?.lostSoldiers.length).toBeGreaterThanOrEqual(0);
+  });
+
   it('does not advance the fight while paused', () => {
     const sim = new BattleSim(demoBattle('farms'));
     sim.paused = true;

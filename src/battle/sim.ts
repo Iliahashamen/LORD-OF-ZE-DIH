@@ -169,7 +169,7 @@ export class BattleSim {
       breached: false,
     });
     this.spawn(config.enemySquads, 'enemy', config.map.id === 'hall' ? 6.2 : 11);
-    const stretch = config.map.id === 'hall' ? 6.15 : 7.55;
+    const stretch = config.map.id === 'hall' ? 6.0 : 7.55;
     for (const unit of this.fighters) {
       unit.hp = Math.max(1, Math.round(unit.hp * stretch));
       unit.maxHp = Math.max(1, Math.round(unit.maxHp * stretch));
@@ -413,8 +413,8 @@ export class BattleSim {
         unit.y += (my / md) * walk;
       }
       if (step > 0.01) unit.facing = facing;
-      if (unit.moving && (unit.kind === 'lancer' || unit.kind === 'hero') && Math.floor(this.time * 7 + unit.x) !== Math.floor((this.time - dt) * 7 + unit.x)) {
-        this.fx.push({ x: unit.x, y: unit.y + 0.2, life: 0.45, kind: 'dust' });
+      if (unit.moving && Math.floor(this.time * 6 + unit.x) !== Math.floor((this.time - dt) * 6 + unit.x)) {
+        this.fx.push({ x: unit.x, y: unit.y + 0.25, life: unit.kind === 'lancer' || unit.kind === 'hero' ? 0.55 : 0.38, kind: 'dust' });
       }
       if (crossingGate && Math.abs(unit.y - CASTLE_WALL_Y) < 1.2) {
         unit.x = Math.max(14.95, Math.min(16.05, unit.x));
@@ -755,7 +755,7 @@ export class BattleSim {
     if (target.kind === 'hero') damage = heroIncoming(damage, this.relics);
     target.hp -= damage;
     target.hurt = 0.22;
-    this.fx.push({ x: target.x, y: target.y, life: 0.2, kind: 'flash' });
+    this.fx.push({ x: target.x, y: target.y, life: 0.32, kind: 'flash' });
     if (target.hp <= 0) {
       target.hp = 0;
       target.alive = false;

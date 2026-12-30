@@ -231,10 +231,11 @@
 .army-prep button.prep-back,
 .army-prep button.prep-lang {
   appearance: none;
-  min-width: 120px;
+  min-width: 180px;
   min-height: 44px;
   height: 44px;
-  padding: 0 18px;
+  padding: 0 24px;
+  overflow: visible;
   border: 2px solid #c4b48a;
   background: linear-gradient(180deg, #6a5a3a, #3a3020);
   color: #f6e7b8;
@@ -242,6 +243,11 @@
   font-size: 16px;
   text-shadow: -1px -1px 0 #1b1b24, 1px -1px 0 #1b1b24, -1px 1px 0 #1b1b24, 1px 1px 0 #1b1b24;
   cursor: pointer;
+}
+.army-prep button.prep-lang {
+  min-width: 88px;
+  width: 88px;
+  padding: 0 12px;
 }
 
 .army-prep button.prep-fight {

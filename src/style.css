@@ -16,16 +16,15 @@ html, body, #app {
   overflow: hidden;
   background: #1a120e;
   color: var(--ink);
-  font-family: 'Lozd Pixel', monospace;
-  font-size: 8px;
-  line-height: 1;
-  font-smooth: never;
-  -webkit-font-smoothing: none;
-  -moz-osx-font-smoothing: unset;
-  text-rendering: optimizeSpeed;
-  image-rendering: pixelated;
+  font-family: 'Lozd Text', 'Palatino Linotype', serif;
+  font-size: 16px;
+  line-height: 1.15;
+  font-smooth: auto;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  image-rendering: auto;
 }
-#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; image-rendering: pixelated; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; image-rendering: auto; }
 #overlay, #ui { position: absolute; inset: 0; pointer-events: none; }
 #ui button, #ui input, #ui label, #ui .panel, #ui .modal, #ui .menu-card, #ui .td-bar, #ui .td-dock, #ui .td-hint, #ui .td-preview, #ui .td-town, #ui .td-ring, #ui .td-back, #ui .toast, #ui .ui-tip, #ui .bt-top, #ui .bt-bottom, #ui .bt-end { pointer-events: auto; }
 

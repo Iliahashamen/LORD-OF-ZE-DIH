@@ -1,6 +1,10 @@
 /** Square-grid top-down 3/4 view. World units are pixels; tile (tx, ty) is a TILE square. */
 export const TILE = 48;
+/** Kept for callers that still name the old steps. Zoom itself is continuous. */
 export const ZOOM_STEPS = [0.5, 1, 2, 3] as const;
+export const ZOOM_MIN = 0.45;
+export const ZOOM_MAX = 2.4;
+export const ZOOM_FACTOR = 1.12;
 
 export interface Camera {
   x: number;
@@ -28,13 +32,17 @@ export function mapPixels(width: number, height: number): { w: number; h: number
   return { w: width * TILE, h: height * TILE };
 }
 
+export function clampZoom(zoom: number): number {
+  return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoom));
+}
+
+/** Continuous camera zoom. No integer snap. */
 export function drawZoom(zoom: number): number {
-  return ZOOM_STEPS.reduce((best, step) => (Math.abs(step - zoom) < Math.abs(best - zoom) ? step : best), ZOOM_STEPS[0]);
+  return clampZoom(zoom);
 }
 
 export function stepZoom(current: number, direction: 1 | -1): number {
-  const index = ZOOM_STEPS.reduce((best, step, i) => (Math.abs(step - current) < Math.abs(ZOOM_STEPS[best] - current) ? i : best), 0);
-  return ZOOM_STEPS[Math.max(0, Math.min(ZOOM_STEPS.length - 1, index + direction))];
+  return clampZoom(current * (direction > 0 ? ZOOM_FACTOR : 1 / ZOOM_FACTOR));
 }
 
 export function tweenZoom(zoom: number, goal: number, dt: number): number {
@@ -42,8 +50,9 @@ export function tweenZoom(zoom: number, goal: number, dt: number): number {
   return Math.abs(next - goal) < 0.01 ? goal : next;
 }
 
+/** Smooth camera. Pixel snapping is intentionally off. */
 export function snapCamera(value: number): number {
-  return Math.round(value);
+  return value;
 }
 
 export function facing8(dx: number, dy: number, fallback = 2): number {
@@ -122,8 +131,17 @@ export function jumpCamera(cam: Camera, wx: number, wy: number): void {
 export function tickCamera(cam: Camera, dt: number, mapW: number, mapH: number, viewW: number, viewH: number): void {
   cam.zoom = tweenZoom(cam.zoom, cam.zoomGoal, dt);
   clampCamera(cam, mapW, mapH, viewW, viewH);
-  cam.x = snapCamera(cam.x + (cam.goalX - cam.x) * Math.min(1, dt * 8));
-  cam.y = snapCamera(cam.y + (cam.goalY - cam.y) * Math.min(1, dt * 8));
+  cam.x = cam.x + (cam.goalX - cam.x) * Math.min(1, dt * 8);
+  cam.y = cam.y + (cam.goalY - cam.y) * Math.min(1, dt * 8);
+  clampCamera(cam, mapW, mapH, viewW, viewH);
+  cam.x = cam.goalX;
+  cam.y = cam.goalY;
+}
+
+/** World size that never draws a source sprite larger than 1x on screen. */
+export function fitSource(wantWorld: number, sourcePx: number, zoom: number): number {
+  const maxWorld = sourcePx / Math.max(0.001, zoom);
+  return Math.min(wantWorld, maxWorld);
 }
 
 export function viewRect(cam: Camera, viewW: number, viewH: number): { x: number; y: number; w: number; h: number } {

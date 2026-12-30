@@ -1,0 +1,15 @@
+{
+  "tile.grass": "assets/campaign/tile-grass.png",
+  "tile.field": "assets/campaign/tile-field.png",
+  "tile.road": "assets/campaign/tile-road.png",
+  "building.keep": "assets/campaign/keep.png",
+  "building.farm": "assets/campaign/farm.png",
+  "building.market": "assets/campaign/market.png",
+  "building.barracks": "assets/campaign/barracks.png",
+  "building.tower": "assets/campaign/tower.png",
+  "district.farms": "assets/campaign/district-farms.png",
+  "district.hall": "assets/campaign/district-hall.png",
+  "banner.player": "assets/campaign/banner.png",
+  "unit.infantry": "assets/campaign/infantry.png",
+  "unit.archers": "assets/campaign/archers.png"
+}

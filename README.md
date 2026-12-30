@@ -4,6 +4,8 @@ Browser skirmish demo. Play: https://iliahashamen.github.io/LORD-OF-ZE-DIH/
 
 `npm install` then `npm run dev`. Tests: `npm test`.
 
+Play, pick a faction, then click RIZHON to open the campaign town. Farms and the Castle use `?armyPrep=farms` and `?armyPrep=hall`.
+
 ## Art and credits
 
 Battle sprites load from `public/assets/battle/manifest.json`. Change `root` to swap kits; keep the same relative files under that folder.

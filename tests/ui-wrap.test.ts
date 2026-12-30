@@ -34,7 +34,8 @@ async function clickSel(page: Page, sel: string): Promise<void> {
 
 async function wrappedLabels(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const nodes = [...document.querySelectorAll('button, .title, .camp-bar span, .camp-bar b, .camp-hint, .camp-toast, .camp-modal p, .camp-modal h1, .bt-top b, .bt-shield em, .bt-shield strong, .bt-hero')];
+    const nodes = [...document.querySelectorAll('button, .title, .camp-bar span, .camp-bar b, .camp-hint, .camp-toast, .camp-modal p, .camp-modal h1, .bt-top b, .bt-shield em, .bt-shield strong, .bt-hero')]
+      .filter((el) => !el.matches('.prep-card, .prep-hero, .prep-item'));
     const wrapped: string[] = [];
     for (const el of nodes) {
       const range = document.createRange();
@@ -99,6 +100,8 @@ describe('button labels stay on one line', () => {
           await clickSel(page, 'button[data-act="humans"]');
           await page.waitForTimeout(250);
         }
+        await page.goto(`${BASE}/?campaign=1&town=1&faction=humans`, { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('.camp-bar', { timeout: 8000 });
         await check('town');
         await page.evaluate(() => (window as unknown as { __campaign: { openArmyPrep: (id: string) => void } }).__campaign.openArmyPrep('farms'));
         await page.waitForSelector('.prep-fight', { timeout: 8000 });

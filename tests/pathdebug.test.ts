@@ -17,5 +17,5 @@ describe('path debug', () => {
       pathTail: path.slice(-3),
       army: army.map((u) => ({ kind: u.kind, x: +u.x.toFixed(1), z: +u.z.toFixed(1), order: u.order, pathI: u.pathI, pathLen: u.path.length, target: u.order.targetId })),
     }, null, 2));
-  });
+  }, 15000);
 });

@@ -7,6 +7,7 @@ import { BUILDINGS, DISTRICT_POS, FIELDS, MAP, PLACEABLE, SHOP } from './balance
 import { resolveBattle } from './battle';
 import { canPlace, placeBuilding } from './buildings';
 import { armyPrepHook, battleHook, itemsHook } from './bridges';
+import { installCampaignHooks } from './hooks';
 import {
   applyBattleResult,
   canAttack,
@@ -62,6 +63,8 @@ let drag: { x: number; y: number; cx: number; cy: number; pan: boolean; button: 
 let zoomAnchor: { sx: number; sy: number; x: number; y: number } | null = null;
 const keys = new Set<string>();
 let lastFrame = performance.now();
+let paused = false;
+const fromMenu = new URLSearchParams(location.search).get('town') === '1';
 
 function resize(): void {
   canvas.width = Math.floor(window.innerWidth * devicePixelRatio);
@@ -270,7 +273,7 @@ function renderUi(): void {
   } else if (screen === 'town' && state) {
     const camp = state;
     const next = nextDistrict(camp);
-    ui.innerHTML = `<div class="camp-bar"><b>${t('camp.town')}</b><span>${t('hud.gold')} ${Math.floor(camp.resources.gold)}</span><span>${t('camp.food')} ${Math.floor(camp.resources.food)}</span><span>${t('camp.gems')} ${camp.resources.gems}</span><span>${t('camp.squad')} ${livingCount(camp)}</span><button data-act="menu">${t('hud.menu')}</button></div>
+    ui.innerHTML = `<div class="camp-bar"><b>${t('camp.town')}</b><span>${t('hud.gold')} ${Math.floor(camp.resources.gold)}</span><span>${t('camp.food')} ${Math.floor(camp.resources.food)}</span><span>${t('camp.gems')} ${camp.resources.gems}</span><span>${t('camp.squad')} ${livingCount(camp)}</span>${fromMenu ? `<button data-act="world">${t('menu.back')}</button>` : ''}<button data-act="menu">${t('hud.menu')}</button></div>
       <div class="camp-panel">
         <b>${t('camp.manage')}</b>
         <p>${t('camp.income')}</p>
@@ -381,7 +384,11 @@ function act(name: string): void {
     settings.lang = getLang() === 'en' ? 'ru' : 'en';
     setLang(settings.lang);
     storeSettings(settings);
-  } else if (name === 'menu') {
+  } else if (name === 'menu' || name === 'world') {
+    if (fromMenu || name === 'world') {
+      location.assign(new URL('./', location.href).toString());
+      return;
+    }
     screen = 'menu';
     placing = null;
   } else if (name === 'cancel') placing = null;
@@ -408,6 +415,7 @@ export function onBattleResult(result: BattleResult): void {
   save();
   screen = 'result';
   pending = null;
+  resize();
   renderUi();
 }
 
@@ -523,6 +531,25 @@ export function bootCampaign(): void {
   resize();
   watchUi(ui);
   void loadCampaignSprites();
+  installCampaignHooks({
+    getState: () => state,
+    save,
+    pause: (on) => {
+      paused = on;
+    },
+    showTown: () => {
+      if (!state) state = freshCampaign();
+      screen = 'town';
+      lookAtCamp();
+      renderUi();
+    },
+    applyResult: onBattleResult,
+  });
+  if (fromMenu) {
+    if (!state) state = freshCampaign();
+    save();
+    screen = 'town';
+  }
   renderUi();
   canvas.addEventListener('pointermove', onPointer);
   canvas.addEventListener('pointerdown', onPointer);
@@ -548,6 +575,10 @@ export function bootCampaign(): void {
   const loop = (now: number) => {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
+    if (paused) {
+      requestAnimationFrame(loop);
+      return;
+    }
     if (screen === 'town') panCamera(dt);
     cam.x = snap(cam.x);
     cam.y = snap(cam.y);

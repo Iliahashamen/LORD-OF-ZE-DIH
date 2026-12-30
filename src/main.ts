@@ -1,7 +1,8 @@
 import './style.css';
-import { bootCampaign } from './campaign/game';
+import './td/game.css';
+import { bootTd } from './td/game';
 import { bootBattlePreview } from './battle';
-import { wireCampaignBattles } from './flow';
+import { bootCampaign } from './campaign/game';
 
 const params = new URLSearchParams(location.search);
 const prep = params.get('armyPrep') ?? params.get('prep');
@@ -13,7 +14,8 @@ if (prep) {
   });
 } else if (battle) {
   bootBattlePreview(battle);
-} else {
-  wireCampaignBattles();
+} else if (params.has('campaign')) {
   bootCampaign();
+} else {
+  bootTd();
 }

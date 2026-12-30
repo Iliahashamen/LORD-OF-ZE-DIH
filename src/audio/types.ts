@@ -41,15 +41,7 @@ export type SoundId =
   | "fire_arrow_shot"
   | "fire_arrow_hit"
   | "heavy_step"
-  | "body_fling"
-  | "vo_resource_attack"
-  | "vo_base_under_attack"
-  | "vo_building_complete"
-  | "vo_unit_ready"
-  | "vo_hero_level"
-  | "vo_power_ready"
-  | "vo_victory"
-  | "vo_defeat";
+  | "body_fling";
 
 export type LoadGroup = "ui" | "game";
 

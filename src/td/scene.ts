@@ -400,10 +400,10 @@ function overlays(ctx: CanvasRenderingContext2D, key: string, w: number, h: numb
       const y = (i * 53) % h;
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(x + Math.sin(time * 2 + i) * 4, y - 8);
+      ctx.lineTo(x, y - 8);
       ctx.stroke();
     }
-  } else drawLayer(ctx, `${key}.grass`, w, h, Math.sin(time * 1.4) * 3, 0, 0.7);
+  } else drawLayer(ctx, `${key}.grass`, w, h, 0, 0, 0.7);
   drawLayer(ctx, `${key}.clouds`, w, h, (time * 12) % w - w, 0, 0.28);
   if (!hasArt(`${key}.clouds`)) {
     ctx.fillStyle = 'rgba(20, 24, 18, 0.12)';

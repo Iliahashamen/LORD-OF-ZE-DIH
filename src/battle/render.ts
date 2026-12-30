@@ -226,7 +226,7 @@ function drawGround(ctx: CanvasRenderingContext2D, sim: BattleSim, zoom: number)
         [25.0, 11.8, 6.5, 4.5],
         [0.7, 17.4, 6.2, 4.2],
       ];
-    for (const [fx, fy, fw, fh] of fields) drawWheatField(ctx, fieldTile, fx, fy, fw, fh, sim.time);
+    for (const [fx, fy, fw, fh] of fields) drawWheatField(ctx, fieldTile, fx, fy, fw, fh);
   }
 }
 
@@ -237,13 +237,11 @@ function drawWheatField(
   ty: number,
   tw: number,
   th: number,
-  time: number,
 ): void {
   const x = tx * TILE;
   const y = ty * TILE;
   const w = tw * TILE;
   const h = th * TILE;
-  const sway = Math.sin(time * 1.35 + tx * 0.4) * 3.4;
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(x + 10, y + 6);
@@ -265,24 +263,20 @@ function drawWheatField(
     for (let px = x - tile; px < x + w + tile; px += step) {
       const insetX = wheat.width * 0.14;
       const insetY = wheat.height * 0.14;
-      const ripple = Math.sin(time * 2.1 + px * 0.02 + py * 0.015) * 2.6;
       ctx.drawImage(
         wheat.image,
         wheat.sx + insetX,
         wheat.sy + insetY,
         wheat.width - insetX * 2,
         wheat.height - insetY * 2,
-        px + ox + sway + ripple,
-        py + Math.sin(time * 1.7 + px * 0.01) * 0.8,
+        px + ox,
+        py,
         tile,
         tile,
       );
     }
     row += 1;
   }
-  const gust = ((time * 46 + tx * 30) % (w + 80)) - 40;
-  ctx.fillStyle = 'rgba(255, 236, 170, 0.16)';
-  ctx.fillRect(x + gust, y, 28, h);
   ctx.restore();
   ctx.save();
   ctx.strokeStyle = 'rgba(92, 74, 32, 0.72)';

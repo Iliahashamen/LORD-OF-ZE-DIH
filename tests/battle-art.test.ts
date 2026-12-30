@@ -51,6 +51,13 @@ describe('battle sprite manifest', () => {
     }
   });
 
+  it('keeps battle wheat fields free of wind sway', () => {
+    const src = readFileSync('src/battle/render.ts', 'utf8');
+    const field = src.slice(src.indexOf('function drawWheatField'), src.indexOf('function drawClouds'));
+    expect(field).toContain('function drawWheatField');
+    expect(field).not.toMatch(/sway|ripple|gust|time/);
+  });
+
   it('faces eight directions and covers cavalry and monk gaps with walk frames', () => {
     expect(dirName(0)).toBe('e');
     expect(dirName(2)).toBe('s');

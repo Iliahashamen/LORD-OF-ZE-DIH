@@ -1,4 +1,5 @@
 import { drawLayer, drawMap, drawSprite, hasArt } from './art';
+import { drawTilemap } from './tilemap';
 import type { Battle, Faction } from './battle';
 import { distanceToPath, placeCheck, pointOnPath, type BattleMap } from './path';
 
@@ -61,7 +62,7 @@ export function paintGround(ctx: CanvasRenderingContext2D, w: number, h: number,
     canvas.getContext('2d')!.putImageData(image, 0, 0);
     grounds.set(cacheKey, canvas);
   }
-  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingEnabled = false;
   ctx.drawImage(canvas, 0, 0, w, h);
   hill(ctx, w * 0.18, h * 0.72, w * 0.22, h * 0.16, 'rgba(62, 92, 48, 0.55)');
   hill(ctx, w * 0.78, h * 0.28, w * 0.2, h * 0.14, 'rgba(48, 74, 40, 0.5)');
@@ -313,7 +314,8 @@ export function drawBattleScene(
   const sx = viewW / map.width;
   const sy = viewH / map.height;
   const key = map.background;
-  if (!drawMap(ctx, key, viewW, viewH)) {
+  ctx.imageSmoothingEnabled = false;
+  if (!drawTilemap(ctx, key, viewW, viewH) && !drawMap(ctx, key, viewW, viewH)) {
     paintGround(ctx, viewW, viewH, map.id.length, map.water.map((rect) => ({
       x: rect.x * sx, y: rect.y * sy, w: rect.w * sx, h: rect.h * sy,
     })));

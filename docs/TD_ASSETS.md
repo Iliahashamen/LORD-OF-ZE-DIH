@@ -19,9 +19,11 @@ Paths in the manifest are relative to `public/assets/td/`.
 ```
 
 - `anchor` is the ground point, as a fraction of width and height. Default `[0.5, 0.85]`.
-- Sheets are horizontal strips, left to right, no padding.
+- Sheets are horizontal strips, left to right, no padding. A sheet may set `columns` when the frames wrap onto more than one row.
+- Draw with nearest-neighbour sampling and integer scale. Do not pre-blur or filter the pixels.
 - PNG with alpha. First load of the whole game stays under about 15 MB.
 - Painted maps are full-bleed. Roads are painted into battle backgrounds. Logic reads JSON, not pixels.
+- A battle, town, or world map may be a Tiled JSON file listed under `tilemaps`. Orthogonal maps only. Tile layers draw in file order. Flip flags on tile ids are honored.
 - A map may also ship layers. The renderer draws them in this order: `bg`, `water`, `grass`, units and towers, `clouds`, `birds`, `smoke`, then `fg` over the units. Missing layers are skipped.
 
 ```json

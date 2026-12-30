@@ -1,0 +1,201 @@
+import './battle.css';
+import { applyUiTheme } from '../ui/theme';
+import {
+  createCamera,
+  drawZoom,
+  jumpCamera,
+  mapPixels,
+  panCamera,
+  screenToWorld,
+  tickCamera,
+  tileToWorld,
+  worldToTile,
+  zoomCameraAt,
+  type Camera,
+} from '../render/projection';
+import { demoBattle } from './demo';
+import { drawBattle, drawMinimap, worldToScreen } from './render';
+import { BattleSim } from './sim';
+import type { BattleConfig, BattleResultHandler } from './types';
+
+export type { BattleConfig, BattleResult, BattleResultHandler } from './types';
+export { battleMapFor } from './maps';
+export { demoBattle } from './demo';
+export { depthOf, screenToWorld, worldToScreen } from '../render/projection';
+
+let active: { stop: () => void } | null = null;
+
+export function startBattle(config: BattleConfig, onBattleResult: BattleResultHandler): void {
+  active?.stop();
+  applyUiTheme();
+  const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
+  const ui = document.querySelector<HTMLDivElement>('#ui')!;
+  const ctx = canvas.getContext('2d')!;
+  const sim = new BattleSim(config);
+  const map = mapPixels(config.map.width, config.map.height);
+  const cam: Camera = createCamera(map.w, map.h, window.innerWidth, window.innerHeight);
+  const keys = new Set<string>();
+  let pointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+  let drag: { x: number; y: number; cx: number; cy: number } | null = null;
+  let moved = false;
+  let last = performance.now();
+  let reported = false;
+  let raf = 0;
+
+  const resize = () => {
+    canvas.width = Math.floor(window.innerWidth * devicePixelRatio);
+    canvas.height = Math.floor(window.innerHeight * devicePixelRatio);
+    canvas.style.width = `${window.innerWidth}px`;
+    canvas.style.height = `${window.innerHeight}px`;
+    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+  };
+
+  const paintHud = () => {
+    const player = sim.fighters.filter((unit) => unit.side === 'player' && unit.alive).length;
+    const enemy = sim.fighters.filter((unit) => unit.side === 'enemy' && unit.alive).length;
+    const cards = sim.playerSquadIds().map((id, index) => {
+      const live = sim.fighters.filter((unit) => unit.squadId === id && unit.alive);
+      const kind = live[0]?.kind ?? id;
+      return `<button data-squad="${id}" class="${sim.selected === id ? 'pick' : ''}">${index + 1} ${kind}<br>${live.length}</button>`;
+    }).join('');
+    ui.innerHTML = `<div class="bt-top"><div class="bt-shield">${player}</div><b>${config.districtId.toUpperCase()}</b><div class="bt-shield enemy">${enemy}</div></div>
+      <div class="bt-bottom"><div class="bt-hero">${config.hero.name}</div><div class="bt-cards">${cards}</div><button data-ability="1">Ability</button><canvas class="bt-minimap" width="160" height="96"></canvas></div>
+      ${sim.result ? `<div class="bt-end"><p>${sim.result.won ? 'Victory' : 'Defeat'}</p><button data-done="1">Continue</button></div>` : ''}`;
+    ui.querySelectorAll<HTMLElement>('[data-squad]').forEach((el) => el.addEventListener('click', () => {
+      sim.select(el.dataset.squad!);
+      paintHud();
+    }));
+    ui.querySelector<HTMLElement>('[data-ability]')?.addEventListener('click', () => sim.castAbility());
+    ui.querySelector<HTMLElement>('[data-done]')?.addEventListener('click', () => {
+      if (sim.result && !reported) {
+        reported = true;
+        onBattleResult(sim.result);
+      }
+    });
+    const mini = ui.querySelector<HTMLCanvasElement>('.bt-minimap');
+    if (mini) {
+      drawMinimap(mini.getContext('2d')!, sim, mini.width, mini.height, cam, window.innerWidth, window.innerHeight);
+      mini.onclick = (event) => {
+        const rect = mini.getBoundingClientRect();
+        jumpCamera(cam, ((event.clientX - rect.left) / rect.width) * map.w, ((event.clientY - rect.top) / rect.height) * map.h);
+      };
+    }
+  };
+
+  const onDown = (event: PointerEvent) => {
+    if (event.button === 1 || event.button === 2) {
+      drag = { x: event.clientX, y: event.clientY, cx: cam.goalX, cy: cam.goalY };
+      moved = true;
+      return;
+    }
+    drag = { x: event.clientX, y: event.clientY, cx: cam.goalX, cy: cam.goalY };
+    moved = false;
+  };
+  const onMove = (event: PointerEvent) => {
+    pointer = { x: event.clientX, y: event.clientY };
+    if (!drag) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (Math.hypot(dx, dy) > 5) moved = true;
+    if (!moved) return;
+    cam.goalX = drag.cx;
+    cam.goalY = drag.cy;
+    panCamera(cam, dx, dy);
+  };
+  const onUp = (event: PointerEvent) => {
+    if (!drag) return;
+    drag = null;
+    if (moved || event.button !== 0) return;
+    const worldPx = screenToWorld(cam, window.innerWidth, window.innerHeight, event.clientX, event.clientY);
+    const world = worldToTile(worldPx.x, worldPx.y);
+    const hit = sim.fighters.find((unit) => unit.alive && Math.hypot(unit.x - world.x, unit.y - world.y) < 0.8);
+    if (hit?.side === 'player') sim.select(hit.squadId);
+    else if (hit?.side === 'enemy') sim.orderAttack(hit.squadId);
+    else sim.orderMove(world.x, world.y);
+    paintHud();
+  };
+  const onWheel = (event: WheelEvent) => {
+    event.preventDefault();
+    zoomCameraAt(cam, window.innerWidth, window.innerHeight, event.clientX, event.clientY, event.deltaY > 0 ? -1 : 1);
+  };
+  const onKey = (event: KeyboardEvent) => {
+    if (event.code === 'Space') {
+      event.preventDefault();
+      sim.paused = !sim.paused;
+    }
+    const index = Number(event.key);
+    if (index >= 1 && index <= 6) {
+      const id = sim.playerSquadIds()[index - 1];
+      if (id) sim.select(id);
+      paintHud();
+    }
+    if (event.key.toLowerCase() === 'q') sim.castAbility();
+    if (event.key === '+' || event.key === '=') zoomCameraAt(cam, window.innerWidth, window.innerHeight, window.innerWidth / 2, window.innerHeight / 2, 1);
+    if (event.key === '-' || event.key === '_') zoomCameraAt(cam, window.innerWidth, window.innerHeight, window.innerWidth / 2, window.innerHeight / 2, -1);
+    keys.add(event.key.toLowerCase());
+  };
+  const onKeyUp = (event: KeyboardEvent) => keys.delete(event.key.toLowerCase());
+
+  const frame = (now: number) => {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    sim.tick(dt);
+    const pan = 420 * dt * drawZoom(cam.zoom);
+    if (keys.has('a') || keys.has('arrowleft') || pointer.x < 18) panCamera(cam, -pan, 0);
+    if (keys.has('d') || keys.has('arrowright') || pointer.x > window.innerWidth - 18) panCamera(cam, pan, 0);
+    if (keys.has('w') || keys.has('arrowup') || pointer.y < 18) panCamera(cam, 0, -pan);
+    if (keys.has('s') || keys.has('arrowdown') || pointer.y > window.innerHeight - 18) panCamera(cam, 0, pan);
+    tickCamera(cam, dt, map.w, map.h, window.innerWidth, window.innerHeight);
+    drawBattle(ctx, sim, cam, window.innerWidth, window.innerHeight);
+    const mini = ui.querySelector<HTMLCanvasElement>('.bt-minimap');
+    if (mini) drawMinimap(mini.getContext('2d')!, sim, mini.width, mini.height, cam, window.innerWidth, window.innerHeight);
+    if (sim.result && !ui.querySelector('.bt-end')) paintHud();
+    raf = requestAnimationFrame(frame);
+  };
+
+  resize();
+  paintHud();
+  canvas.addEventListener('pointerdown', onDown);
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  canvas.addEventListener('wheel', onWheel, { passive: false });
+  window.addEventListener('keydown', onKey);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('resize', resize);
+  raf = requestAnimationFrame(frame);
+
+  active = {
+    stop() {
+      cancelAnimationFrame(raf);
+      canvas.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('wheel', onWheel);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('resize', resize);
+    },
+  };
+
+  if (import.meta.env.DEV) {
+    (window as unknown as { __battle?: BattleSim; __battleZoom?: () => number }).__battle = sim;
+    (window as unknown as { __battleZoom?: () => number }).__battleZoom = () => cam.zoom;
+    (window as unknown as { __battleSetZoom?: (zoom: number) => void }).__battleSetZoom = (zoom) => {
+      cam.zoomGoal = zoom;
+      cam.zoom = zoom;
+    };
+  }
+}
+
+export function bootBattlePreview(district: string): void {
+  const id = district === 'hall' ? 'hall' : 'farms';
+  startBattle(demoBattle(id), () => {
+    bootBattlePreview(id);
+  });
+}
+
+export function screenOf(sim: BattleSim, cam: Camera, x: number, y: number) {
+  const world = tileToWorld(x, y);
+  return worldToScreen(cam, window.innerWidth, window.innerHeight, world.x, world.y);
+}

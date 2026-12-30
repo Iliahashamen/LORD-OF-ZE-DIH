@@ -26,7 +26,7 @@ All sound is generated in the browser with the Web Audio API. No audio files are
 The Battle for Wesnoth
 GPL-2.0-or-later unit, hero, and item art from the Wesnoth project.
 Source: https://github.com/wesnoth/wesnoth
-Kit: /cursor/stores/bot/lozd-art/wesnoth-kit.tgz
+Kit: the RIZHON Wesnoth art kit.
 Used files live under public/assets/wesnoth/. License text: public/assets/wesnoth/COPYING
 Portraits use the Wesnoth top-down 3/4 view and are team-colored blue for Humans and red for Orcs.
 Human roster: spearman, swordsman, bowman, pikeman, knight, white mage.

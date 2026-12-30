@@ -10,6 +10,7 @@ import { Battle, towerCost, type Faction, type ItemId, type PowerId, type TowerL
 import { applyIncome, battleTier, clearCampaign, comebackGold, equipItem, freshCampaign, grantDrop, incomeRate, loadCampaign, recruitInTown, spotUnlocked, storeCampaign, townUnlocked, type ConquestSave } from './campaign';
 import { distanceToPath, placeCheck, type BattleMap } from './path';
 import { drawTilemap, drawTilemapWorld, rectsFromTilemap, roadFromTilemap, tilemapSize } from './tilemap';
+import { snapCamera, stepZoom, tweenZoom } from '../render/projection';
 import { fitPlayfield, viewPoint } from './view';
 import world from './world.json';
 import rizhonTown from './towns/rizhon.json';
@@ -75,6 +76,8 @@ let settingsOpen = false;
 let hintStep = 0;
 let dropNote = '';
 let incomeNote = 0;
+let townZoom = 1;
+let townZoomGoal = 1;
 
 function resize(): void {
   canvas.width = Math.floor(window.innerWidth * devicePixelRatio);
@@ -399,7 +402,9 @@ function townView(town: { width: number; height: number }) {
 function townClick(x: number, y: number): void {
   const town = towns[townId as keyof typeof towns];
   if (!town) return;
-  const point = viewPoint(townView(town), x, y);
+  const zx = (x - window.innerWidth / 2) / townZoom + window.innerWidth / 2;
+  const zy = (y - window.innerHeight / 2) / townZoom + window.innerHeight / 2;
+  const point = viewPoint(townView(town), zx, zy);
   const spot = town.spots.find((item) => Math.hypot(item.x - point.x, item.y - point.y) < 48);
   if (spot && campaign && spotUnlocked(campaign, town.id, spot.battle)) openLoadout(spot.battle);
 }
@@ -491,6 +496,11 @@ canvas.addEventListener('pointerup', (event) => {
   drag = null;
 });
 canvas.addEventListener('wheel', (event) => {
+  if (screen === 'town') {
+    event.preventDefault();
+    townZoomGoal = stepZoom(townZoomGoal, event.deltaY > 0 ? -1 : 1);
+    return;
+  }
   if (screen !== 'world') return;
   event.preventDefault();
   const fit = Math.min(window.innerWidth / world.width, window.innerHeight / world.height);
@@ -508,6 +518,8 @@ window.addEventListener('keydown', (event) => {
   if (screen === 'battle' && battle && event.key === '1') targeting = 'rain';
   if (screen === 'battle' && battle && event.key === '2') targeting = 'reinforce';
   if (screen === 'battle' && event.key.toLowerCase() === 'q') battle?.castAbility();
+  if (screen === 'town' && (event.key === '+' || event.key === '=')) townZoomGoal = stepZoom(townZoomGoal, 1);
+  if (screen === 'town' && (event.key === '-' || event.key === '_')) townZoomGoal = stepZoom(townZoomGoal, -1);
 });
 window.addEventListener('resize', resize);
 
@@ -634,6 +646,10 @@ function drawTown(time: number): void {
   const biome = biomeForTown(town.id);
   const view = townView(town);
   ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(snapCamera(window.innerWidth / 2), snapCamera(window.innerHeight / 2));
+  ctx.scale(townZoom, townZoom);
+  ctx.translate(-snapCamera(window.innerWidth / 2), -snapCamera(window.innerHeight / 2));
   ctx.translate(view.x, view.y);
   ctx.scale(view.scale, view.scale);
   if (!drawTilemap(ctx, town.background, town.width, town.height) && !drawMap(ctx, town.background, town.width, town.height)) {
@@ -698,6 +714,7 @@ function drawBattle(time: number): void {
 function frame(now: number): void {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  if (screen === 'town') townZoom = tweenZoom(townZoom, townZoomGoal, dt);
   if (screen === 'world') {
     cam.zoom += (zoomGoal - cam.zoom) * Math.min(1, dt * 8);
     if (!drag) {

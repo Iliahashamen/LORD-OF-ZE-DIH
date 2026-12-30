@@ -254,7 +254,7 @@ describe('town buildings', () => {
 
 describe('sprite manifest', () => {
   it('points every unit, hero, item, and building at placeholder art', () => {
-    expect(spriteByKey('unit.humans.militia').placeholder).toContain('/assets/wesnoth/unit-humans-militia.png');
+    expect(spriteByKey('unit.humans.militia').placeholder).toContain('/assets/portraits/unit-humans-militia.png');
     expect(spriteByKey('unit.humans.knights').placeholder).toContain('unit-humans-knights.png');
     expect(spriteByKey('unit.humans.monk').placeholder).toContain('unit-humans-monk.png');
     expect(spriteByKey('unit.orcs.wolfRiders').placeholder).toContain('unit-orcs-wolfRiders.png');

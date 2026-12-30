@@ -4,11 +4,14 @@
   z-index: 40;
   pointer-events: auto;
   overflow: hidden;
-  color: #f3ead2;
+  color: #e6dcc8;
   font-family: 'Lozd Stone Text', 'Times New Roman', serif;
+  font-smooth: auto;
+  -webkit-font-smoothing: antialiased;
+  image-rendering: auto;
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(90, 78, 58, 0.45), transparent 55%),
-    linear-gradient(180deg, #2a241c 0%, #14110e 100%);
+    radial-gradient(ellipse at 50% 0%, rgba(72, 64, 52, 0.35), transparent 55%),
+    linear-gradient(180deg, #2c2824 0%, #161310 100%);
 }
 
 .army-prep * { box-sizing: border-box; }
@@ -25,9 +28,9 @@
 .army-prep-foot,
 .army-prep-panel {
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.08), transparent 28%),
-    linear-gradient(180deg, #4a4338, #2b261f);
-  border: 3px solid #8d8474;
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 32%),
+    linear-gradient(180deg, #3e3830, #26211c);
+  border: 2px solid #6e675c;
   box-shadow:
     inset 0 0 0 2px #1a1612,
     inset 0 1px 0 #cfc3a8,
@@ -122,17 +125,17 @@
 }
 
 .prep-card.picked {
-  border-color: #d4b56a;
-  box-shadow: inset 0 0 0 1px #d4b56a, 0 0 0 1px #1a1612;
+  border-color: #a89878;
+  box-shadow: inset 0 0 0 1px #a89878, 0 0 0 1px #1a1612;
 }
 
 .prep-card img {
   width: 72px;
   height: 72px;
   object-fit: contain;
-  image-rendering: pixelated;
-  background: #0c0a08;
-  border: 1px solid #5a4a32;
+  image-rendering: auto;
+  background: #2a2622;
+  border: 1px solid #5c564c;
 }
 
 .prep-hero img,
@@ -140,9 +143,9 @@
   width: 48px;
   height: 48px;
   object-fit: contain;
-  image-rendering: pixelated;
-  background: #1a1612;
-  border: 1px solid #8d8474;
+  image-rendering: auto;
+  background: #2a2622;
+  border: 1px solid #6e675c;
 }
 
 .prep-name {
@@ -169,7 +172,7 @@
 .prep-hp > span {
   display: block;
   height: 100%;
-  background: linear-gradient(180deg, #7dcc62, #2f7a32);
+  background: linear-gradient(180deg, #8a9a72, #4e5c40);
 }
 
 .prep-heroes {
@@ -212,7 +215,7 @@
 }
 
 .prep-hero.picked,
-.prep-item.picked { border-color: #d4b56a; }
+.prep-item.picked { border-color: #a89878; }
 .prep-hero.locked { opacity: 0.55; cursor: not-allowed; }
 
 .prep-flavor {

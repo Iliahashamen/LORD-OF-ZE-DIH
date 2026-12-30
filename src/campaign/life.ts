@@ -9,9 +9,9 @@ export interface Peasant {
 }
 
 const PATHS: { x: number; y: number }[][] = [
-  [{ x: 3.4, y: 7.5 }, { x: 6.2, y: 7.4 }, { x: 7.35, y: 7.35 }, { x: 7.35, y: 5.4 }],
-  [{ x: 2.2, y: 8.6 }, { x: 3.3, y: 7.6 }, { x: 5.0, y: 7.45 }, { x: 7.2, y: 7.4 }],
-  [{ x: 5.2, y: 8.7 }, { x: 4.4, y: 8.0 }, { x: 3.6, y: 7.5 }, { x: 7.4, y: 7.4 }, { x: 11.15, y: 7.35 }, { x: 11.15, y: 4.2 }],
+  [{ x: 3.55, y: 7.5 }, { x: 5.65, y: 7.52 }, { x: 7.15, y: 6.72 }, { x: 7.32, y: 5.95 }],
+  [{ x: 2.35, y: 8.55 }, { x: 3.45, y: 7.62 }, { x: 5.65, y: 7.52 }, { x: 7.15, y: 7.15 }],
+  [{ x: 8.55, y: 8.85 }, { x: 8.35, y: 7.55 }, { x: 10.45, y: 6.95 }, { x: 11.12, y: 5.15 }, { x: 11.15, y: 4.05 }],
 ];
 
 export function spawnPeasants(): Peasant[] {
@@ -60,10 +60,10 @@ export function peasantFrame(peasant: Peasant, frames = 8): number {
 }
 
 export const CHIMNEYS: { x: number; y: number; lift: number }[] = [
-  { x: 0.95, y: 9.35, lift: 0.85 },
-  { x: 5.7, y: 5.85, lift: 0.82 },
-  { x: 0.85, y: 5.15, lift: 0.8 },
-  { x: 6.35, y: 8.55, lift: 0.84 },
+  { x: 1.15, y: 8.65, lift: 0.85 },
+  { x: 10.3, y: 9.35, lift: 0.82 },
+  { x: 0.85, y: 4.35, lift: 0.8 },
+  { x: 12.65, y: 5.35, lift: 0.84 },
   { x: 3.05, y: 7.15, lift: 1.15 },
   { x: 3.45, y: 7.15, lift: 1.15 },
 ];

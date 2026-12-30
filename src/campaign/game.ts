@@ -153,40 +153,209 @@ function project(x: number, y: number, z = 0): { x: number; y: number } {
 }
 
 const SCENERY = [
-  { key: 'scenery.tree', x: 4.55, y: 8.85 },
-  { key: 'scenery.treeB', x: 0.55, y: 4.55 },
+  { key: 'scenery.tree', x: 4.55, y: 8.95 },
+  { key: 'scenery.treeB', x: 0.55, y: 4.15 },
   { key: 'scenery.treeC', x: 5.85, y: 3.55 },
-  { key: 'scenery.tree', x: 9.55, y: 9.35 },
-  { key: 'scenery.treeB', x: 12.85, y: 6.35 },
-  { key: 'scenery.treeC', x: 0.7, y: 10.85 },
-  { key: 'scenery.tree', x: 13.15, y: 4.55 },
-  { key: 'scenery.house', x: 1.15, y: 8.55 },
-  { key: 'scenery.stone', x: 5.55, y: 6.15 },
-  { key: 'scenery.hut', x: 0.95, y: 6.35 },
-  { key: 'scenery.gable', x: 6.15, y: 8.75 },
-  { key: 'scenery.bush', x: 2.55, y: 4.35 },
-  { key: 'scenery.bush', x: 8.35, y: 9.55 },
-  { key: 'scenery.bush', x: 10.35, y: 8.55 },
+  { key: 'scenery.tree', x: 10.55, y: 8.55 },
+  { key: 'scenery.treeB', x: 13.25, y: 4.85 },
+  { key: 'scenery.treeC', x: 0.55, y: 11.25 },
+  { key: 'scenery.tree', x: 13.15, y: 7.85 },
+  { key: 'scenery.house', x: 1.25, y: 9.85 },
+  { key: 'scenery.stone', x: 10.15, y: 10.55 },
+  { key: 'scenery.hut', x: 0.95, y: 5.55 },
+  { key: 'scenery.gable', x: 12.45, y: 6.55 },
+  { key: 'scenery.bush', x: 2.85, y: 4.55 },
+  { key: 'scenery.bush', x: 8.55, y: 9.85 },
+  { key: 'scenery.bush', x: 9.55, y: 5.55 },
 ];
+
+function catmull(p0: number, p1: number, p2: number, p3: number, t: number): number {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+}
+
+function sampleRoad(path: { x: number; y: number }[]): { x: number; y: number }[] {
+  if (path.length < 2) return path;
+  const padded = [path[0], ...path, path[path.length - 1]];
+  const samples: { x: number; y: number }[] = [];
+  for (let i = 1; i < padded.length - 2; i++) {
+    const steps = 10;
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps;
+      samples.push({
+        x: catmull(padded[i - 1].x, padded[i].x, padded[i + 1].x, padded[i + 2].x, t),
+        y: catmull(padded[i - 1].y, padded[i].y, padded[i + 1].y, padded[i + 2].y, t),
+      });
+    }
+  }
+  samples.push(path[path.length - 1]);
+  return samples;
+}
+
+function roadEdge(samples: { x: number; y: number }[], side: 1 | -1, seed: number): { x: number; y: number }[] {
+  return samples.map((point, index) => {
+    const prev = samples[Math.max(0, index - 1)];
+    const next = samples[Math.min(samples.length - 1, index + 1)];
+    const dx = next.x - prev.x;
+    const dy = next.y - prev.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const wobble = Math.sin(index * 0.37 + seed) * 0.028 + Math.sin(index * 0.19 + seed * 1.7) * 0.018;
+    const half = 0.34 + wobble;
+    return {
+      x: point.x + (-dy / len) * half * side,
+      y: point.y + (dx / len) * half * side,
+    };
+  });
+}
+
+function fillRoadPoly(points: { x: number; y: number }[], color: string): void {
+  if (!points.length) return;
+  ctx.beginPath();
+  const first = project(points[0].x, points[0].y);
+  ctx.moveTo(first.x, first.y);
+  for (let i = 1; i < points.length; i++) {
+    const p = project(points[i].x, points[i].y);
+    ctx.lineTo(p.x, p.y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+}
 
 function drawRoads(): void {
   ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  for (const path of ROADS) {
-    const points = path.map((point) => project(point.x, point.y));
-    const stroke = (color: string, width: number) => {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width * cam.zoom;
-      ctx.beginPath();
-      ctx.moveTo(points[0].x, points[0].y);
-      for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
-      ctx.stroke();
-    };
-    stroke('#5a4630', 26);
-    stroke('#8a704c', 18);
-    stroke('#9a8160', 8);
+  for (const [index, path] of ROADS.entries()) {
+    const samples = sampleRoad(path);
+    const left = roadEdge(samples, 1, index * 3.1);
+    const right = roadEdge(samples, -1, index * 3.1 + 1.4);
+    const fringeLeft = roadEdge(samples, 1, index * 3.1).map((point, i) => ({
+      x: point.x + (point.x - samples[i].x) * 0.28,
+      y: point.y + (point.y - samples[i].y) * 0.28,
+    }));
+    const fringeRight = roadEdge(samples, -1, index * 3.1 + 1.4).map((point, i) => ({
+      x: point.x + (point.x - samples[i].x) * 0.28,
+      y: point.y + (point.y - samples[i].y) * 0.28,
+    }));
+    fillRoadPoly([...fringeLeft, ...fringeRight.slice().reverse()], 'rgba(86, 70, 44, 0.32)');
+    fillRoadPoly([...left, ...right.slice().reverse()], '#8a7048');
+    ctx.save();
+    ctx.beginPath();
+    const start = project(left[0].x, left[0].y);
+    ctx.moveTo(start.x, start.y);
+    for (const point of left.slice(1)) {
+      const p = project(point.x, point.y);
+      ctx.lineTo(p.x, p.y);
+    }
+    for (const point of right.slice().reverse()) {
+      const p = project(point.x, point.y);
+      ctx.lineTo(p.x, p.y);
+    }
+    ctx.closePath();
+    ctx.clip();
+    const xs = samples.map((point) => project(point.x, point.y).x);
+    const ys = samples.map((point) => project(point.x, point.y).y);
+    const minX = Math.min(...xs) - 24;
+    const maxX = Math.max(...xs) + 24;
+    const minY = Math.min(...ys) - 24;
+    const maxY = Math.max(...ys) + 24;
+    ctx.globalAlpha = 0.55;
+    for (let y = minY; y < maxY; y += 28) {
+      for (let x = minX; x < maxX; x += 28) {
+        drawTile(ctx, 'tile.dirt', x, y, 30, 30);
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
   }
+  ctx.restore();
+}
+
+function drawFields(): void {
+  for (const field of FIELDS) {
+    const nw = project(field.x, field.y);
+    const ne = project(field.x + field.w, field.y);
+    const se = project(field.x + field.w, field.y + field.h);
+    const sw = project(field.x, field.y + field.h);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(nw.x, nw.y);
+    ctx.lineTo(ne.x, ne.y);
+    ctx.lineTo(se.x, se.y);
+    ctx.lineTo(sw.x, sw.y);
+    ctx.closePath();
+    ctx.clip();
+    ctx.fillStyle = '#8a7a3a';
+    ctx.fill();
+    const minX = Math.min(nw.x, ne.x, se.x, sw.x);
+    const maxX = Math.max(nw.x, ne.x, se.x, sw.x);
+    const minY = Math.min(nw.y, ne.y, se.y, sw.y);
+    const maxY = Math.max(nw.y, ne.y, se.y, sw.y);
+    for (let y = minY; y < maxY; y += 46) {
+      for (let x = minX; x < maxX; x += 46) {
+        drawTile(ctx, 'tile.fieldPatch', x, y, 48, 48);
+      }
+    }
+    ctx.restore();
+    drawFence(field);
+  }
+}
+
+function drawFence(field: { x: number; y: number; w: number; h: number }): void {
+  const posts: { x: number; y: number }[] = [];
+  const step = 0.42;
+  for (let x = field.x; x <= field.x + field.w + 0.01; x += step) {
+    posts.push({ x, y: field.y }, { x, y: field.y + field.h });
+  }
+  for (let y = field.y + step; y < field.y + field.h - 0.01; y += step) {
+    posts.push({ x: field.x, y }, { x: field.x + field.w, y });
+  }
+  ctx.save();
+  ctx.strokeStyle = '#6a5434';
+  ctx.lineWidth = Math.max(1.5, 2.2 * cam.zoom);
+  const rails = [
+    [{ x: field.x, y: field.y }, { x: field.x + field.w, y: field.y }],
+    [{ x: field.x, y: field.y + field.h }, { x: field.x + field.w, y: field.y + field.h }],
+    [{ x: field.x, y: field.y }, { x: field.x, y: field.y + field.h }],
+    [{ x: field.x + field.w, y: field.y }, { x: field.x + field.w, y: field.y + field.h }],
+  ];
+  for (const [a, b] of rails) {
+    const pa = project(a.x, a.y);
+    const pb = project(b.x, b.y);
+    ctx.beginPath();
+    ctx.moveTo(pa.x, pa.y - 7 * cam.zoom);
+    ctx.lineTo(pb.x, pb.y - 7 * cam.zoom);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(pa.x, pa.y - 3 * cam.zoom);
+    ctx.lineTo(pb.x, pb.y - 3 * cam.zoom);
+    ctx.stroke();
+  }
+  for (const post of posts) {
+    const p = project(post.x, post.y);
+    ctx.fillStyle = '#5a4630';
+    ctx.fillRect(p.x - 1.4 * cam.zoom, p.y - 11 * cam.zoom, 2.8 * cam.zoom, 12 * cam.zoom);
+    ctx.fillStyle = '#8a7048';
+    ctx.fillRect(p.x - 1.4 * cam.zoom, p.y - 11 * cam.zoom, 2.8 * cam.zoom, 2.2 * cam.zoom);
+  }
+  ctx.restore();
+}
+
+function drawFarmsMark(x: number, y: number): void {
+  const ground = project(x, y + 0.55);
+  ctx.save();
+  ctx.fillStyle = 'rgba(92, 74, 42, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(ground.x, ground.y, 34 * cam.zoom, 12 * cam.zoom, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const sign = project(x + 1.15, y + 0.55);
+  ctx.fillStyle = '#5a4630';
+  ctx.fillRect(sign.x - 1.6 * cam.zoom, sign.y - 16 * cam.zoom, 3.2 * cam.zoom, 16 * cam.zoom);
+  ctx.fillStyle = '#8a7048';
+  ctx.fillRect(sign.x - 11 * cam.zoom, sign.y - 26 * cam.zoom, 22 * cam.zoom, 11 * cam.zoom);
+  ctx.strokeStyle = '#4a3a24';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(sign.x - 11 * cam.zoom, sign.y - 26 * cam.zoom, 22 * cam.zoom, 11 * cam.zoom);
   ctx.restore();
 }
 
@@ -328,19 +497,7 @@ function drawTown(): void {
     }
   }
   drawRoads();
-  for (const spot of FIELDS) {
-    const a = project(spot.x - spot.r, spot.y - spot.r);
-    const b = project(spot.x + spot.r, spot.y + spot.r);
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse((a.x + b.x) / 2, (a.y + b.y) / 2, Math.abs(b.x - a.x) / 2, Math.abs(b.y - a.y) / 2, 0, 0, Math.PI * 2);
-    ctx.clip();
-    if (!drawTile(ctx, 'tile.fieldPatch', a.x, a.y, b.x - a.x, b.y - a.y)) {
-      ctx.fillStyle = '#8a7a3a';
-      ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
-    }
-    ctx.restore();
-  }
+  drawFields();
 
   const keep = state.buildings.find((building) => building.kind === 'keep');
   if (placing && keep) drawWorldEllipse(keep.x, keep.y, 5.2, 'rgba(220, 200, 120, 0.28)');
@@ -408,10 +565,13 @@ function drawTown(): void {
         ctx.fillStyle = status === 'locked' ? '#666' : '#8a4030';
         ctx.fillRect(p.x - 22, p.y - 40, 44, 28);
       }
-      if (status === 'next') {
-        ctx.strokeStyle = '#f0d27a';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(p.x - 28, p.y - 56, 56, 60);
+      if (status === 'next' && item.id === 'farms') drawFarmsMark(pos.x, pos.y);
+      if (status === 'next' && item.id === 'hall') {
+        const mark = project(pos.x, pos.y + 0.45);
+        ctx.fillStyle = 'rgba(92, 74, 42, 0.24)';
+        ctx.beginPath();
+        ctx.ellipse(mark.x, mark.y, 36 * cam.zoom, 12 * cam.zoom, 0, 0, Math.PI * 2);
+        ctx.fill();
       }
       if (status === 'conquered') drawWavingBanner(ctx, 'banner.player', p.x + 22, p.y - 4, cam.zoom * 1.15, townTime);
       ctx.restore();

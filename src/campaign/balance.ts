@@ -28,10 +28,18 @@ export const DISTRICTS: { id: DistrictId; reward: { gold: number; food: number; 
 
 export const DISTRICT_ORDER: DistrictId[] = ['farms', 'hall'];
 
-export const FIELDS = [
-  { x: 1.25, y: 2.35, r: 1.28 },
-  { x: 4.85, y: 10.55, r: 1.22 },
-  { x: 12.15, y: 9.15, r: 1.3 },
+export interface FieldRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Fenced wheat plots. Coordinates are the north-west corner of each rectangle. */
+export const FIELDS: FieldRect[] = [
+  { x: 0.28, y: 0.72, w: 2.55, h: 2.05 },
+  { x: 3.55, y: 10.35, w: 2.85, h: 1.45 },
+  { x: 11.05, y: 8.85, w: 2.55, h: 2.35 },
 ];
 
 export const DISTRICT_POS: Record<DistrictId, { x: number; y: number }> = {
@@ -39,10 +47,25 @@ export const DISTRICT_POS: Record<DistrictId, { x: number; y: number }> = {
   hall: { x: 11.15, y: 2.85 },
 };
 
-/** Continuous cart roads from the Keep to Farms and the Castle. */
+/** Cart tracks from the Keep to Farms and the Castle, routed around the houses. */
 export const ROADS: { x: number; y: number }[][] = [
-  [{ x: 3.2, y: 7.4 }, { x: 7.35, y: 7.4 }, { x: 7.35, y: 5.15 }],
-  [{ x: 7.35, y: 7.4 }, { x: 11.15, y: 7.4 }, { x: 11.15, y: 2.85 }],
+  [
+    { x: 3.55, y: 7.48 },
+    { x: 4.55, y: 7.62 },
+    { x: 5.65, y: 7.52 },
+    { x: 6.55, y: 7.28 },
+    { x: 7.15, y: 6.72 },
+    { x: 7.32, y: 5.95 },
+  ],
+  [
+    { x: 7.18, y: 7.38 },
+    { x: 8.35, y: 7.55 },
+    { x: 9.55, y: 7.42 },
+    { x: 10.45, y: 6.95 },
+    { x: 10.95, y: 6.15 },
+    { x: 11.12, y: 5.15 },
+    { x: 11.15, y: 3.85 },
+  ],
 ];
 
 export interface BuildingDef {

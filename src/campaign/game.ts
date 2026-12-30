@@ -26,19 +26,17 @@ import {
   depthByFootY,
   dragPan,
   DRAG_THRESHOLD,
-  edgePan,
   keyPan,
   holdWorldUnderCursor,
   screenToWorldCam,
   snap,
-  stepTownZoom,
   TILT,
   TOWN_TILE,
   tweenZoom,
   type TownCamera,
   type ViewInset,
 } from '../render/projection';
-import { heal, healCost, livingCount, recruit, recruitCost } from './roster';
+import { canRecruitType, heal, healCost, livingCount, recruit, recruitCost } from './roster';
 import { clearCampaign, loadCampaign, storeCampaign } from './save';
 import { CHIMNEYS, peasantFacing, peasantFrame, spawnPeasants, tickPeasants, type Peasant } from './life';
 import { drawFrame, drawSprite, drawTile, drawWavingBanner, loadCampaignSprites } from './sprites';
@@ -73,6 +71,14 @@ const fromMenu = new URLSearchParams(location.search).get('town') === '1';
 const peasants: Peasant[] = spawnPeasants();
 let townTime = 0;
 let hoverHint = '';
+const TOWN_EDGE = 8;
+const WHEEL_ZOOM_GAP_MS = 220;
+const WHEEL_ZOOM_DELTA = 40;
+const COACH_KEY = 'lozd-town-coach-v1';
+let wheelAcc = 0;
+let lastWheelZoom = 0;
+let coachStep = 0;
+let recruitShow: { type: SquadType; until: number } | null = null;
 
 const TOWN_INSET: ViewInset = { left: 10, top: 64, right: 328, bottom: 92 };
 
@@ -85,7 +91,7 @@ function resize(): void {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   canvas.style.imageRendering = 'auto';
-  if (screen === 'town') lookAtCamp();
+  if (screen === 'town') clampTown();
 }
 
 function view() {
@@ -216,8 +222,75 @@ function drawWorldEllipse(x: number, y: number, radius: number, stroke: string, 
 
 function zoomAt(sx: number, sy: number, direction: 1 | -1): void {
   const world = screenToWorld(sx, sy);
-  cam.zoomGoal = stepTownZoom(cam.zoomGoal, direction);
+  const next = Math.max(0.72, Math.min(2.4, cam.zoomGoal * (direction > 0 ? 1.12 : 1 / 1.12)));
+  if (Math.abs(next - cam.zoomGoal) < 0.001) return;
+  cam.zoomGoal = next;
   zoomAnchor = { sx, sy, x: world.x, y: world.y };
+}
+
+function townEdgePan(sx: number, sy: number, inside: boolean): { dx: number; dy: number } {
+  if (!inside) return { dx: 0, dy: 0 };
+  const area = view();
+  let dx = 0;
+  let dy = 0;
+  if (sx <= TOWN_EDGE) dx = -1;
+  else if (sx >= area.w - TOWN_EDGE) dx = 1;
+  if (sy <= TOWN_EDGE) dy = -1;
+  else if (sy >= area.h - TOWN_EDGE) dy = 1;
+  return { dx, dy };
+}
+
+function coachDone(): boolean {
+  try {
+    return localStorage.getItem(COACH_KEY) === 'done';
+  } catch {
+    return true;
+  }
+}
+
+function startCoach(): void {
+  coachStep = coachDone() ? 0 : 1;
+}
+
+function finishCoach(): void {
+  coachStep = 0;
+  try {
+    localStorage.setItem(COACH_KEY, 'done');
+  } catch {
+    /* private mode */
+  }
+}
+
+function advanceCoach(from: number): void {
+  if (coachStep === from) coachStep = from + 1;
+  if (coachStep > 3) finishCoach();
+}
+
+function buildBlock(kind: PlaceableKind): string | null {
+  if (!state) return t('camp.why.kind');
+  const def = BUILDINGS[kind];
+  if (state.resources.gold < def.gold) return t('camp.why.gold');
+  if (state.resources.food < def.food) return t('camp.why.food');
+  return null;
+}
+
+function recruitBlock(type: SquadType): string | null {
+  if (!state) return t('camp.cantRecruit');
+  if (!canRecruitType(state, type)) return t('camp.why.barracks');
+  if (state.resources.gold < recruitCost(state, type)) return t('camp.why.gold');
+  return null;
+}
+
+function aimGhost(): void {
+  if (!state || !placing) return;
+  const sx = pointer.x || window.innerWidth / 2;
+  const sy = pointer.y || window.innerHeight / 2;
+  const world = screenToWorld(sx, sy);
+  ghost.x = world.x;
+  ghost.y = world.y;
+  const check = canPlace(state, placing, world.x, world.y);
+  ghost.ok = check.ok;
+  ghost.reason = check.reason;
 }
 
 function save(): void {
@@ -365,6 +438,16 @@ function drawTown(): void {
     ctx.restore();
   }
 
+  if (recruitShow && townTime < recruitShow.until && keep) {
+    const p = project(keep.x + 0.85, keep.y + 0.35);
+    if (!drawSprite(ctx, recruitShow.type === 'archers' ? 'unit.archers' : 'unit.infantry', p.x, p.y, cam.zoom * 0.9)) {
+      ctx.fillStyle = '#d8c48a';
+      ctx.fillRect(p.x - 5, p.y - 16, 10, 16);
+    }
+  } else if (recruitShow && townTime >= recruitShow.until) {
+    recruitShow = null;
+  }
+
   drawSmoke();
   const keepFlag = state.buildings.find((building) => building.kind === 'keep');
   if (keepFlag) {
@@ -425,23 +508,32 @@ function renderUi(): void {
         <p>${t('camp.roster')}</p>
         ${camp.roster.squads.map((squad) => `<span>${t(`camp.u.${squad.type}` as MsgKey)} ${squad.count} HP${squad.hp} XP${squad.xp}</span>`).join('')}
         <div class="row">
-          <button data-act="feed">${t('camp.feed')} ${feedCost(camp)}</button>
-          <button data-act="heal">${t('camp.heal')} ${healCost(camp)}</button>
+          <button data-act="feed" ${camp.fed || camp.resources.food < feedCost(camp) ? `disabled title="${camp.fed ? t('camp.why.fed') : t('camp.why.food')}"` : ''}>${camp.fed ? t('camp.why.fed') : camp.resources.food < feedCost(camp) ? t('camp.why.food') : `${t('camp.feed')} ${feedCost(camp)}`}</button>
+          <button data-act="heal" ${healCost(camp) <= 0 || camp.resources.gold < healCost(camp) ? `disabled title="${healCost(camp) <= 0 ? t('camp.why.healthy') : t('camp.why.gold')}"` : ''}>${healCost(camp) <= 0 ? t('camp.why.healthy') : camp.resources.gold < healCost(camp) ? t('camp.why.gold') : `${t('camp.heal')} ${healCost(camp)}`}</button>
         </div>
         <div class="row">
-          ${(['infantry', 'archers', 'lancers', 'cavalry'] as SquadType[]).map((type) => `<button data-recruit="${type}">${t(`camp.u.${type}` as MsgKey)} ${recruitCost(camp, type)}</button>`).join('')}
+          ${(['infantry', 'archers', 'lancers', 'cavalry'] as SquadType[]).map((type) => {
+            const why = recruitBlock(type);
+            return `<button data-recruit="${type}" ${why ? `disabled title="${why}"` : ''}>${why ?? `${t(`camp.u.${type}` as MsgKey)} ${recruitCost(camp, type)}`}</button>`;
+          }).join('')}
         </div>
         <p>${t('camp.items')}</p>
         <div class="row">${SHOP.map((item) => `<button data-buy="${item.id}">${itemName(item.id)} ${item.gems}</button>`).join('')}</div>
         <span>${camp.bag.map(itemName).join(', ') || t('td.noItems')}</span>
         <div class="row">${camp.bag.map((item) => `<button data-equip="${item}">${t('td.equip')} ${itemName(item)}</button>`).join('')}</div>
         ${camp.won ? `<p>${t('camp.won')}</p>` : `<p>${t('camp.next')}: ${next ? districtName(next) : '—'}</p>`}
+        ${next === 'farms' ? `<button class="camp-attack" data-attack="farms">${t('camp.attackFarms')}</button>` : ''}
+        ${next === 'hall' ? `<button class="camp-attack" data-attack="hall">${t('camp.attack')} ${districtName('hall')}</button>` : ''}
       </div>
-      <div class="camp-build">${PLACEABLE.map((kind) => `<button data-build="${kind}" title="${t(`camp.fx.${kind}` as MsgKey)}">${buildingName(kind)} ${BUILDINGS[kind].gold}${t('camp.goldShort')} ${BUILDINGS[kind].food}${t('camp.foodShort')}</button>`).join('')}<button data-act="cancel">${t('camp.cancel')}</button></div>
+      <div class="camp-build">${PLACEABLE.map((kind) => {
+        const why = buildBlock(kind);
+        return `<button data-build="${kind}" title="${why ?? t(`camp.fx.${kind}` as MsgKey)}" ${why ? 'disabled' : ''}>${why ?? `${buildingName(kind)} ${BUILDINGS[kind].gold}${t('camp.goldShort')} ${BUILDINGS[kind].food}${t('camp.foodShort')}`}</button>`;
+      }).join('')}<button data-act="cancel">${t('camp.cancel')}</button></div>
       ${toast ? `<div class="camp-toast">${toast}</div>` : ''}
       <div class="camp-hint">${placing ? t('camp.placeHint') : hoverHint || t('camp.townHint')}</div>
       ${placing && !ghost.ok ? `<div class="camp-place-tip" style="left:${pointer.x + 16}px;top:${pointer.y - 28}px">${t(`camp.why.${ghost.reason}` as MsgKey)}</div>` : ''}
-      ${!placing && hoverHint ? `<div class="camp-hover-tip" style="left:${pointer.x + 16}px;top:${pointer.y - 28}px">${hoverHint}</div>` : ''}`;
+      ${!placing && hoverHint ? `<div class="camp-hover-tip" style="left:${pointer.x + 16}px;top:${pointer.y - 28}px">${hoverHint}</div>` : ''}
+      ${coachStep ? `<div class="camp-coach" data-coach="${coachStep}"><p>${t(`camp.coach.${coachStep}` as MsgKey)}</p><div class="row"><button data-act="coach-next">${t('camp.coach.next')}</button><button data-act="coach-skip">${t('camp.coach.skip')}</button></div></div>` : ''}`;
   } else if (screen === 'prep' && state && pending) {
     ui.innerHTML = `<div class="camp-modal"><div class="card"><h1 class="title">${districtName(pending)}</h1><p>${state.fed ? t('camp.fed') : t('camp.hungry')}</p><p>${t('camp.squad')} ${livingCount(state)}</p><button data-act="fight">${t('td.fight')}</button><button class="ghost" data-act="town">${t('menu.back')}</button></div></div>`;
   } else if (screen === 'result' && lastResult) {
@@ -454,15 +546,37 @@ function renderUi(): void {
 function bindUi(): void {
   ui.querySelectorAll<HTMLElement>('[data-act]').forEach((el) => el.addEventListener('click', () => act(el.dataset.act!)));
   ui.querySelectorAll<HTMLElement>('[data-build]').forEach((el) => el.addEventListener('click', () => {
-    placing = el.dataset.build as PlaceableKind;
+    const kind = el.dataset.build as PlaceableKind;
+    const why = buildBlock(kind);
+    if (why) {
+      toast = why;
+      renderUi();
+      return;
+    }
+    placing = kind;
     hoverHint = '';
+    aimGhost();
     renderUi();
   }));
   ui.querySelectorAll<HTMLElement>('[data-recruit]').forEach((el) => el.addEventListener('click', () => {
     if (!state) return;
-    toast = recruit(state, el.dataset.recruit as SquadType) ? t('camp.recruited') : t('camp.cantRecruit');
+    const type = el.dataset.recruit as SquadType;
+    const why = recruitBlock(type);
+    if (why || !recruit(state, type)) {
+      toast = why ?? t('camp.cantRecruit');
+      renderUi();
+      return;
+    }
+    toast = t('camp.recruited', { name: t(`camp.u.${type}` as MsgKey) });
+    recruitShow = { type, until: townTime + 1.6 };
+    advanceCoach(2);
     save();
     renderUi();
+  }));
+  ui.querySelectorAll<HTMLElement>('[data-attack]').forEach((el) => el.addEventListener('click', () => {
+    const id = el.dataset.attack as DistrictId;
+    if (id === 'farms') advanceCoach(3);
+    openArmyPrep(id);
   }));
   ui.querySelectorAll<HTMLElement>('[data-buy]').forEach((el) => el.addEventListener('click', () => buy(el.dataset.buy!)));
   ui.querySelectorAll<HTMLElement>('[data-equip]').forEach((el) => el.addEventListener('click', () => equip(el.dataset.equip!)));
@@ -513,9 +627,11 @@ function act(name: string): void {
     save();
     screen = 'town';
     lookAtCamp();
+    startCoach();
   } else if (name === 'continue' && state) {
     screen = 'town';
     lookAtCamp();
+    startCoach();
   } else if (name === 'new') confirmNew = true;
   else if (name === 'confirm-new') {
     clearCampaign();
@@ -540,11 +656,17 @@ function act(name: string): void {
     placing = null;
   } else if (name === 'cancel') placing = null;
   else if (name === 'feed' && state) {
-    toast = feedArmy(state) ? t('camp.fed') : t('camp.hungry');
+    toast = feedArmy(state) ? t('camp.fed') : (state.fed ? t('camp.why.fed') : t('camp.why.food'));
+    if (toast === t('camp.fed')) advanceCoach(2);
     save();
   } else if (name === 'heal' && state) {
-    toast = heal(state) ? t('camp.healed') : t('notify.noGold');
+    toast = heal(state) ? t('camp.healed') : (healCost(state) <= 0 ? t('camp.why.healthy') : t('camp.why.gold'));
     save();
+  } else if (name === 'coach-next') {
+    if (coachStep >= 3) finishCoach();
+    else coachStep += 1;
+  } else if (name === 'coach-skip') {
+    finishCoach();
   } else if (name === 'town') {
     screen = 'town';
     pending = null;
@@ -625,7 +747,22 @@ function onPointer(event: PointerEvent): void {
       : '';
     if (nextHint !== hoverHint) {
       hoverHint = nextHint;
-      renderUi();
+      const hint = ui.querySelector<HTMLElement>('.camp-hint');
+      if (hint) hint.textContent = hoverHint || t('camp.townHint');
+      const existing = ui.querySelector<HTMLElement>('.camp-hover-tip');
+      if (!hoverHint) existing?.remove();
+      else if (existing) {
+        existing.textContent = hoverHint;
+        existing.style.left = `${event.clientX + 16}px`;
+        existing.style.top = `${event.clientY - 28}px`;
+      } else {
+        const tip = document.createElement('div');
+        tip.className = 'camp-hover-tip';
+        tip.textContent = hoverHint;
+        tip.style.left = `${event.clientX + 16}px`;
+        tip.style.top = `${event.clientY - 28}px`;
+        ui.appendChild(tip);
+      }
     } else {
       const tip = ui.querySelector<HTMLElement>('.camp-hover-tip');
       if (tip) {
@@ -675,6 +812,7 @@ function onPointerUp(event: PointerEvent): void {
       toast = t('camp.built');
       placing = null;
       hoverHint = '';
+      advanceCoach(1);
       save();
     } else toast = t(`camp.why.${canPlace(state, placing, world.x, world.y).reason}` as MsgKey);
     renderUi();
@@ -692,7 +830,7 @@ function onPointerUp(event: PointerEvent): void {
 
 function panCamera(dt: number): void {
   const keysMove = keyPan(keys);
-  const edge = edgePan(pointer.x, pointer.y, view(), pointer.inside);
+  const edge = townEdgePan(pointer.x, pointer.y, pointer.inside);
   applyPan(cam, keysMove.dx + edge.dx, keysMove.dy + edge.dy, dt);
   clampTown();
 }
@@ -724,6 +862,7 @@ export function bootCampaign(): void {
       if (!state) state = freshCampaign();
       screen = 'town';
       lookAtCamp();
+      startCoach();
       renderUi();
     },
     applyResult: onBattleResult,
@@ -733,6 +872,7 @@ export function bootCampaign(): void {
     if (!state || state.faction !== wanted) state = freshCampaign(wanted);
     save();
     screen = 'town';
+    startCoach();
   }
   renderUi();
   canvas.addEventListener('pointermove', onPointer);
@@ -744,7 +884,15 @@ export function bootCampaign(): void {
   canvas.addEventListener('wheel', (event) => {
     if (screen !== 'town') return;
     event.preventDefault();
-    zoomAt(event.clientX, event.clientY, event.deltaY > 0 ? -1 : 1);
+    const delta = event.deltaY;
+    if (Math.abs(delta) < 1.5) return;
+    wheelAcc += delta;
+    const now = performance.now();
+    if (now - lastWheelZoom < WHEEL_ZOOM_GAP_MS) return;
+    if (Math.abs(wheelAcc) < WHEEL_ZOOM_DELTA) return;
+    zoomAt(event.clientX, event.clientY, wheelAcc > 0 ? -1 : 1);
+    wheelAcc = 0;
+    lastWheelZoom = now;
   }, { passive: false });
   canvas.addEventListener('contextmenu', (event) => cancelPlace(event));
   window.addEventListener('keydown', (event) => {
@@ -786,6 +934,8 @@ export function bootCampaign(): void {
     openArmyPrep,
     getState: () => state,
     getCamera: () => ({ ...cam }),
+    getPlacing: () => placing,
+    getGhost: () => ({ ...ghost }),
     setZoom: (zoom: number) => {
       cam.zoom = zoom;
       cam.zoomGoal = zoom;
@@ -794,6 +944,7 @@ export function bootCampaign(): void {
       if (!state) state = freshCampaign();
       screen = 'town';
       lookAtCamp();
+      startCoach();
       renderUi();
     },
   };
@@ -814,5 +965,6 @@ export function showTown(): void {
   if (!state.faction) state.faction = 'humans';
   screen = 'town';
   lookAtCamp();
+  startCoach();
   renderUi();
 }

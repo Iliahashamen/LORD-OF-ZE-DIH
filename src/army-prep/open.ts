@@ -76,7 +76,7 @@ function render(): void {
   host.innerHTML = `<div class="army-prep-shell">
     <div class="army-prep-bar">
       <h1>${prepText('title', lang)}</h1>
-      <span class="prep-stat">${prepText('rizhon', lang)} · ${sessionDistrictName(session, lang)}</span>
+      <span class="prep-stat">${prepText('rizhon', lang)} · ${prepText('district', lang)} ${sessionDistrictName(session, lang)}</span>
       <span class="prep-stat">${factionName}</span>
       <span class="prep-spacer"></span>
       <span class="prep-stat">${prepText('gold', lang)} ${session.ctx.gold}</span>
@@ -157,7 +157,7 @@ function heroHtml(id: HeroId, lang: Lang): string {
   const hero = heroById(id);
   const unlocked = session.ctx.unlockedHeroes.includes(id);
   const picked = session.heroId === id;
-  const name = lang === 'ru' ? hero.nameRu : hero.name;
+  const name = hero.name;
   return `<button class="prep-hero${picked ? ' picked' : ''}${unlocked ? '' : ' locked'}" data-hero="${id}">
     <img src="${spriteUrl(hero.sprite)}" alt="" />
     <span>
@@ -172,7 +172,7 @@ function itemSlots(lang: Lang): string {
   const owned = session.ctx.ownedItems.map((id) => {
     const item = RELICS[id];
     const picked = session!.items.includes(id);
-    const name = lang === 'ru' ? item.nameRu : item.name;
+    const name = item.name;
     return `<button class="prep-item${picked ? ' picked' : ''}" data-item="${id}">
       <img src="${spriteUrl(item.sprite)}" alt="" />
       <span>

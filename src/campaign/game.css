@@ -1,0 +1,96 @@
+.camp-bar, .camp-panel, .camp-build, .camp-toast, .camp-hint {
+  position: absolute;
+  z-index: 6;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+.camp-bar {
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: #f4fbff;
+  text-shadow: 1px 1px 0 #1b1b24, 2px 2px 0 #1b1b24;
+  font-size: 16px;
+}
+.camp-bar b, .camp-panel b, .camp-build b, .camp-hint, .camp-toast {
+  font-weight: 400;
+  white-space: nowrap;
+}
+.camp-panel {
+  top: 56px;
+  right: 8px;
+  width: 280px;
+  max-height: calc(100vh - 150px);
+  overflow: auto;
+  padding: 10px;
+  color: #f4fbff;
+  background: rgba(18, 22, 28, 0.82);
+  border: 2px solid #1b1b24;
+  text-shadow: 1px 1px 0 #1b1b24;
+}
+.camp-panel .row, .camp-build {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.camp-panel button, .camp-build button, .camp-bar button {
+  min-height: 48px;
+  height: 48px;
+  min-width: 72px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.camp-build {
+  left: 8px;
+  bottom: 8px;
+  padding: 8px;
+  background: rgba(18, 22, 28, 0.82);
+  border: 2px solid #1b1b24;
+}
+.camp-toast, .camp-hint {
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 12px;
+  color: #f4fbff;
+  background: rgba(18, 22, 28, 0.88);
+  border: 2px solid #1b1b24;
+  text-shadow: 1px 1px 0 #1b1b24;
+  font-size: 14px;
+}
+.camp-toast { top: 56px; }
+.camp-hint { bottom: 72px; }
+.camp-panel p, .camp-panel span, .camp-income {
+  display: block;
+  margin: 4px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+  font-size: 12px;
+}
+.camp-modal {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 10, 14, 0.45);
+  pointer-events: auto;
+  z-index: 8;
+}
+.camp-modal .card {
+  min-width: 320px;
+  padding: 16px;
+  background: rgba(18, 22, 28, 0.94);
+  border: 2px solid #1b1b24;
+  color: #f4fbff;
+  text-align: center;
+  text-shadow: 1px 1px 0 #1b1b24, 2px 2px 0 #1b1b24;
+}
+.camp-modal p, .camp-modal h1, .camp-modal button {
+  white-space: nowrap;
+  color: #f4fbff;
+}

@@ -34,7 +34,7 @@ async function clickSel(page: Page, sel: string): Promise<void> {
 
 async function wrappedLabels(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const nodes = [...document.querySelectorAll('button, .title, .td-hint span, .td-hint b, .td-dock button span, .td-result p, .menu-card p, .modal label, .td-preview, .td-town span, .td-stats > b, .ui-tip')];
+    const nodes = [...document.querySelectorAll('button, .title, .camp-bar span, .camp-bar b, .camp-panel p, .camp-panel span, .camp-hint, .camp-toast, .camp-modal p, .camp-modal h1')];
     const wrapped: string[] = [];
     for (const el of nodes) {
       const range = document.createRange();
@@ -43,7 +43,6 @@ async function wrappedLabels(page: Page): Promise<string[]> {
       let node: Node | null;
       while ((node = walker.nextNode())) {
         if (!node.textContent?.trim()) continue;
-        if (node.parentElement?.closest('small') && el.matches('button.choice, button.pick')) continue;
         range.selectNodeContents(node);
         for (const rect of range.getClientRects()) {
           if (rect.width > 0 && rect.height > 0) tops.add(Math.round(rect.top));
@@ -61,7 +60,6 @@ async function openGame(page: Page, lang: 'en' | 'ru'): Promise<void> {
   await page.addInitScript((language) => {
     localStorage.clear();
     localStorage.setItem('lozd-settings-v1', JSON.stringify({ master: 0.8, music: 0.55, sfx: 0.8, mute: true, brightness: 1, quality: 'low', lang: language }));
-    localStorage.setItem('lozd-hints-v1', 'done');
   }, lang);
   await page.goto(BASE, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('button[data-act="play"], button[data-act="continue"]', { timeout: 8000 });
@@ -93,29 +91,15 @@ describe('button labels stay on one line', () => {
           if (wrapped.length) screens.push(`${name}: ${wrapped.join(' | ')}`);
         };
         await check('menu');
-        await clickSel(page, 'button[data-act="settings"]');
-        await page.waitForTimeout(200);
-        await check('settings');
-        await clickSel(page, 'button[data-act="close-settings"]');
-        await page.waitForTimeout(150);
         await clickSel(page, 'button[data-act="play"], button[data-act="continue"]');
-        await page.waitForTimeout(200);
-        await check('faction');
-        await clickSel(page, 'button[data-act="humans"]');
-        await page.waitForTimeout(200);
-        await check('world');
-        await page.evaluate(() => (window as unknown as { __td: { showLoadout: () => void } }).__td.showLoadout());
+        await page.waitForTimeout(250);
+        await check('town');
+        await page.evaluate(() => (window as unknown as { __campaign: { openArmyPrep: (id: string) => void } }).__campaign.openArmyPrep('farms'));
         await page.waitForTimeout(150);
-        await check('loadout');
-        await page.evaluate(() => (window as unknown as { __td: { showBattle: () => void } }).__td.showBattle());
-        await page.waitForTimeout(200);
-        await check('battle');
-        await page.evaluate(() => (window as unknown as { __td: { showWin: () => void } }).__td.showWin());
+        await check('prep');
+        await clickSel(page, 'button[data-act="fight"]');
         await page.waitForTimeout(150);
-        await check('win');
-        await page.evaluate(() => (window as unknown as { __td: { showLose: () => void } }).__td.showLose());
-        await page.waitForTimeout(150);
-        await check('lose');
+        await check('result');
         await page.close();
         expect(screens).toEqual([]);
       }, 30000);

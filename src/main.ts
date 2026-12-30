@@ -1,5 +1,4 @@
 import './style.css';
-import './td/game.css';
-import { bootTd } from './td/game';
+import { bootCampaign } from './campaign/game';
 
-bootTd();
+bootCampaign();

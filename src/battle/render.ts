@@ -115,6 +115,15 @@ export function drawBattle(ctx: CanvasRenderingContext2D, sim: BattleSim, cam: C
       ctx.beginPath();
       ctx.ellipse(view.x, view.y - 8, 6, 3.5, 0, 0, Math.PI * 2);
       ctx.fill();
+    } else if (fx.kind === 'debris') {
+      ctx.save();
+      ctx.translate(view.x, view.y);
+      ctx.rotate((1 - fx.life) * 2.4);
+      ctx.fillStyle = '#9a907c';
+      ctx.fillRect(-7, -5, 14, 10);
+      ctx.fillStyle = '#5e584c';
+      ctx.fillRect(-5, -3, 7, 5);
+      ctx.restore();
     } else {
       const puff = Math.max(0.2, fx.life);
       ctx.fillStyle = `rgba(214, 196, 154, ${puff})`;
@@ -307,11 +316,12 @@ function drawTower(ctx: CanvasRenderingContext2D, x: number, zoom: number): void
 }
 
 function drawGatehouse(ctx: CanvasRenderingContext2D, sim: BattleSim, zoom: number): void {
-  const broken = sim.gateOpen || sim.gateHp <= sim.gateMaxHp * 0.35;
+  const broken = sim.gateCollapsed || sim.gateOpen || sim.gateHp <= sim.gateMaxHp * 0.35;
   const gate = propImage(broken ? 'prop.gateOpen' : 'prop.gate') ?? propImage('prop.gate');
   const view = tileToWorld(CASTLE_GATE_X[0] + 0.5, CASTLE_WALL_Y);
+  const drop = broken ? Math.min(10, (1.4 - Math.max(0, sim.gateCollapse)) * 8) : 0;
   contactShadow(ctx, view.x, view.y + 18, 70, 16);
-  if (gate) drawProp(ctx, gate, view.x, view.y + 28, broken ? 176 : 168, zoom);
+  if (gate) drawProp(ctx, gate, view.x, view.y + 28 + drop, broken ? 176 : 168, zoom);
   const banner = propImage('prop.bannerEnemy');
   const wave = Math.sin(sim.time * 3) * 2;
   if (banner) drawProp(ctx, banner, view.x + 42, view.y - 92 + wave, 40, zoom);
@@ -334,10 +344,23 @@ function drawGatehouse(ctx: CanvasRenderingContext2D, sim: BattleSim, zoom: numb
     ctx.fill();
   }
   if (broken) {
-    ctx.fillStyle = 'rgba(48, 42, 36, 0.28)';
+    ctx.fillStyle = 'rgba(48, 42, 36, 0.34)';
     ctx.beginPath();
-    ctx.ellipse(view.x, view.y + 8, 46, 16, 0, 0, Math.PI * 2);
+    ctx.ellipse(view.x, view.y + 10, 52, 18, 0, 0, Math.PI * 2);
     ctx.fill();
+    for (let i = 0; i < 7; i++) {
+      const rx = view.x - 28 + i * 9;
+      const ry = view.y + 16 + (i % 3) * 3;
+      ctx.fillStyle = i % 2 ? '#7d7566' : '#5c564c';
+      ctx.fillRect(rx, ry, 10 + (i % 3), 6);
+    }
+    if (sim.gateCollapse > 0) {
+      const puff = Math.min(1, sim.gateCollapse);
+      ctx.fillStyle = `rgba(196, 176, 132, ${0.22 + puff * 0.28})`;
+      ctx.beginPath();
+      ctx.ellipse(view.x, view.y + 6, 38 + (1 - puff) * 16, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   if (!sim.gateOpen) {
     const bar = 54;

@@ -131,6 +131,11 @@
 .koh-card.koh-result {
   width: min(760px, calc(100vw - 32px));
 }
+.koh-result .koh-title,
+.koh-result p,
+.koh-result button {
+  white-space: nowrap;
+}
 .koh-result .koh-title {
   font-size: 36px;
 }

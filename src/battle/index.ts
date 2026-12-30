@@ -1,6 +1,6 @@
 import './battle.css';
 import { applyUiTheme } from '../ui/theme';
-import { getLang, setLang, t } from '../i18n';
+import { setLang, t, type MsgKey } from '../i18n';
 import { loadSettings } from '../save/storage';
 import {
   clampCamera,
@@ -107,14 +107,16 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
     const player = sim.fighters.filter((unit) => unit.side === 'player' && unit.alive).length;
     const enemy = sim.fighters.filter((unit) => unit.side === 'enemy' && unit.alive).length;
     const orc = config.hero.id === 'zazi-bazazi';
+    const kindLabel = (kind: string) => t(`battle.kind.${kind}` as MsgKey);
     const cards = sim.playerSquadIds().map((id, index) => {
       const live = sim.fighters.filter((unit) => unit.squadId === id && unit.alive);
       const kind = live[0]?.kind ?? 'pawn';
       const portrait = id === 'hero' ? 'hero' : kind;
-      return `<button data-squad="${id}" class="${sim.selected === id ? 'pick' : ''}"><img src="./assets/battle/portraits/${portrait}.png" alt="" /><span>${index + 1} ${kind}</span><span data-live>${live.length}</span></button>`;
+      return `<button data-squad="${id}" class="${sim.selected === id ? 'pick' : ''}"><img src="./assets/battle/portraits/${portrait}.png" alt="" /><span>${index + 1} ${kindLabel(kind)}</span><span data-live>${live.length}</span></button>`;
     }).join('');
-    const heroPortrait = config.hero.id === 'zazi-bazazi' ? 'boss' : 'hero';
-    const district = getLang() === 'ru' ? 'РИЖОН' : 'RIZHON';
+    const heroPortrait = orc ? 'boss' : 'hero';
+    const heroName = orc ? t('unit.hero.orcs') : t('unit.hero.humans');
+    const district = t('town.rizhon');
     const result = sim.result;
     const lost = result?.lostSoldiers ?? [];
     const survivors = result?.survivors.reduce((sum, squad) => sum + squad.soldiers.length, 0) ?? 0;
@@ -129,12 +131,12 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
           <li>${t('battle.losses')}: ${lost.length}</li>
           <li>${result.heroFallen ? t('battle.heroFallen') : t('battle.heroStood')}</li>
           <li>${t('battle.itemsLost')}: ${result.itemsLost.length ? result.itemsLost.join(', ') : t('battle.none')}</li>
-          <li>${t('battle.permadeath')}: ${lost.length ? lost.join(', ') : t('battle.none')}</li>
+          <li>${t('battle.permadeath')}: ${lost.length ? lost.length : t('battle.none')}</li>
         </ul>
         <button data-done="1">${t('menu.continue')}</button>
       </div>` : '';
-    ui.innerHTML = `<div class="bt-top"><div class="bt-shield"><em>${getLang() === 'ru' ? 'Атака' : 'Attacker'}</em><strong data-count="player">${player}</strong></div><b>${district}</b><div class="bt-shield enemy"><em>${getLang() === 'ru' ? 'Защита' : 'Defender'}</em><strong data-count="enemy">${enemy}</strong></div></div>
-      <div class="bt-bottom"><div class="bt-hero"><img src="./assets/battle/portraits/${heroPortrait}.png" alt="" /><span>${config.hero.name}</span></div><div class="bt-cards">${cards}</div><button data-ability="1">${t('hud.ability')}</button><canvas class="bt-minimap" width="160" height="96"></canvas></div>
+    ui.innerHTML = `<div class="bt-top"><div class="bt-shield"><em>${t('battle.attacker')}</em><strong data-count="player">${player}</strong></div><b>${district}</b><div class="bt-shield enemy"><em>${t('battle.defender')}</em><strong data-count="enemy">${enemy}</strong></div></div>
+      <div class="bt-bottom"><div class="bt-hero"><img src="./assets/battle/portraits/${heroPortrait}.png" alt="" /><span>${heroName}</span></div><div class="bt-cards">${cards}</div><button data-ability="1">${t('hud.ability')}</button><canvas class="bt-minimap" width="160" height="96"></canvas></div>
       ${end}`;
     ui.querySelectorAll<HTMLElement>('[data-squad]').forEach((el) => el.addEventListener('click', () => {
       sim.select(el.dataset.squad!);

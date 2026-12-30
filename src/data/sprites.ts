@@ -6,13 +6,16 @@ import type { SpriteRef } from './types';
 
 const PLACEHOLDER_ROOT = './assets/iso/placeholders';
 const ISO_ROOT = './assets/iso';
+const WESNOTH_ROOT = './assets/wesnoth';
 
 function ref(key: string, kind: SpriteRef['kind'], file: string): SpriteRef {
+  const png = file.replace(/\.svg$/, '.png');
+  const wesnoth = kind === 'unit' || kind === 'hero' || kind === 'item';
   return {
     key,
     kind,
-    placeholder: `${PLACEHOLDER_ROOT}/${file}`,
-    iso: `${ISO_ROOT}/${file.replace(/\.svg$/, '.png')}`,
+    placeholder: wesnoth ? `${WESNOTH_ROOT}/${png}` : `${PLACEHOLDER_ROOT}/${file}`,
+    iso: `${ISO_ROOT}/${png}`,
   };
 }
 
@@ -43,7 +46,7 @@ export function spriteByKey(key: string): SpriteRef {
   return found;
 }
 
-/** Prefer the isometric kit file when the campaign or battle reports it loaded. */
+/** Wesnoth 3/4 portraits are the default. The iso kit can replace them later. */
 export function spriteUrl(key: string, isoReady = false): string {
   const sprite = spriteByKey(key);
   return isoReady ? sprite.iso : sprite.placeholder;

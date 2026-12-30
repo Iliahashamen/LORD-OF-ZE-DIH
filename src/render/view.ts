@@ -8,11 +8,15 @@ import { CELL, MAP_CELLS, WORLD } from '../data/balance';
 import { heightAt, type ValleyMap } from '../data/map';
 import type { Match } from '../sim/match';
 import type { Settings } from '../save/storage';
-import { makePlotMarker, makeSelectRing, makeUnit, teamColor } from './models';
-import { bannerArt, billboard, buildingArt, setBillboard, tex, treeArt } from './sprites';
+import { makePlotMarker, makeScaffold, teamColor } from './models';
+import { exposeQualityApi, QUALITY_PRESETS, QualityController, type QualityLevel } from './quality';
+import { bannerArt, billboard, buildingArt, preloadArt, setBillboard, textureReady } from './sprites';
+import { buildWorld, swayInstances, syncTrees, tickAmbient, type WorldBuild } from './terrain';
+import { UnitRenderer } from './units';
+import { VfxPool } from './vfx';
 
 const VignetteShader = {
-  uniforms: { tDiffuse: { value: null }, uAmount: { value: 0.42 } },
+  uniforms: { tDiffuse: { value: null }, uAmount: { value: 0.38 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `
     uniform sampler2D tDiffuse; uniform float uAmount; varying vec2 vUv;
@@ -21,12 +25,10 @@ const VignetteShader = {
       vec2 p = vUv - 0.5;
       float v = smoothstep(0.95, 0.25, dot(p,p) * 1.6);
       c.rgb *= mix(1.0, v, uAmount);
-      c.rgb = mix(c.rgb, c.rgb * vec3(1.06, 0.98, 0.88), 0.18);
+      c.rgb = mix(c.rgb, c.rgb * vec3(1.06, 0.98, 0.88), 0.16);
       gl_FragColor = c;
     }`,
 };
-
-interface Floater { el: HTMLDivElement; x: number; y: number; z: number; life: number; }
 
 export class View {
   readonly renderer: THREE.WebGLRenderer;
@@ -35,41 +37,47 @@ export class View {
   readonly canvas: HTMLCanvasElement;
   target = new THREE.Vector3(WORLD * 0.28, 0, WORLD * 0.72);
   yaw = 0.7;
-  pitch = 0.92;
-  dist = 42;
+  pitch = 0.78;
+  dist = 36;
+  selected = new Set<number>();
+
   private composer: EffectComposer | null = null;
   private bloom: UnrealBloomPass | null = null;
   private sun: THREE.DirectionalLight;
-  private water: THREE.Mesh;
-  private waterMat: THREE.ShaderMaterial;
-  private trees: THREE.Object3D[] = [];
-  private units = new Map<number, THREE.Group>();
+  private waterMat: THREE.ShaderMaterial | null = null;
   private buildings = new Map<number, THREE.Group>();
   private rings = new Map<number, THREE.Mesh>();
-  private projectiles = new Map<number, THREE.Mesh>();
-  private particles: { mesh: THREE.Mesh; vx: number; vy: number; vz: number; life: number }[] = [];
-  private floaters: Floater[] = [];
   private overlay: HTMLDivElement;
   private clock = 0;
   private quality: Settings['quality'] = 'medium';
+  private qualityCtl = new QualityController();
   private map: ValleyMap | null = null;
   private plotGroup = new THREE.Group();
   private worldRoot = new THREE.Group();
-  selected = new Set<number>();
+  private world: WorldBuild | null = null;
+  private units: UnitRenderer;
+  private vfx: VfxPool;
+  private lastMatch: Match | null = null;
+  private hoverBuilding: number | null = null;
+  private collapsing = new Set<number>();
+  private lastMenuDraw = 0;
+  private worldBooted = false;
+  private pendingWorld: Promise<void> = Promise.resolve();
+  private baking = false;
 
   constructor(canvas: HTMLCanvasElement, overlay: HTMLDivElement) {
     this.canvas = canvas;
     this.overlay = overlay;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.08;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.setClearColor(0xc98458, 1);
-    this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 420);
-    this.scene.fog = new THREE.FogExp2(0xd7a06a, 0.0075);
-    this.sun = new THREE.DirectionalLight(0xffd2a1, 2.4);
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 460);
+    this.scene.fog = new THREE.FogExp2(0xd7a06a, 0.0072);
+    this.sun = new THREE.DirectionalLight(0xffd2a1, 2.55);
     this.sun.position.set(-40, 48, 24);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
@@ -79,99 +87,71 @@ export class View {
     this.sun.shadow.camera.right = 70;
     this.sun.shadow.camera.top = 70;
     this.sun.shadow.camera.bottom = -70;
-    this.sun.shadow.bias = -0.0008;
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.04;
     this.scene.add(this.sun);
-    this.scene.add(new THREE.HemisphereLight(0xffe1c2, 0x6a5340, 0.85));
-    this.scene.add(new THREE.AmbientLight(0xffe6cc, 0.22));
-    this.waterMat = new THREE.ShaderMaterial({
-      transparent: true,
-      uniforms: { uTime: { value: 0 }, uDeep: { value: new THREE.Color(0x1d5f78) }, uShallow: { value: new THREE.Color(0x6eb7b0) } },
-      vertexShader: `
-        uniform float uTime; varying vec2 vUv; varying float vWave;
-        void main(){
-          vUv = uv;
-          vec3 p = position;
-          float w = sin(p.x * 0.18 + uTime * 1.3) * 0.08 + cos(p.y * 0.22 + uTime) * 0.06;
-          p.z += w; vWave = w;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-        }`,
-      fragmentShader: `
-        uniform vec3 uDeep; uniform vec3 uShallow; uniform float uTime;
-        varying vec2 vUv; varying float vWave;
-        void main(){
-          float fres = pow(1.0 - abs(vWave) * 3.0, 2.0);
-          vec3 col = mix(uDeep, uShallow, 0.35 + vWave * 2.0);
-          float foam = smoothstep(0.42, 0.5, abs(sin(vUv.x * 40.0 + uTime)) * abs(cos(vUv.y * 28.0 - uTime * 0.7)));
-          col = mix(col, vec3(0.92, 0.95, 0.93), foam * 0.35);
-          col += fres * 0.08;
-          gl_FragColor = vec4(col, 0.86);
-        }`,
-    });
-    this.water = new THREE.Mesh(new THREE.PlaneGeometry(WORLD * 1.1, WORLD * 1.1, 40, 40), this.waterMat);
-    this.water.rotation.x = -Math.PI / 2;
-    this.water.position.set(WORLD / 2, 0.42, WORLD / 2);
+    this.scene.add(new THREE.HemisphereLight(0xffe1c2, 0x5d6a48, 0.9));
+    this.scene.add(new THREE.AmbientLight(0xffe6cc, 0.2));
     this.scene.add(this.plotGroup);
     this.scene.add(this.worldRoot);
+    this.units = new UnitRenderer(this.scene, overlay);
+    this.vfx = new VfxPool(this.scene, overlay, 140);
+    preloadArt();
+    this.canvas.addEventListener('pointermove', (ev) => this.onHover(ev));
+    (window as unknown as { lozdView?: View }).lozdView = this;
+    exposeQualityApi({
+      getQuality: () => this.qualityCtl.level,
+      setQuality: (level) => this.setQuality(level),
+      setAdaptive: (on) => this.qualityCtl.setAdaptive(on),
+      getPerf: () => this.qualityCtl.sample(),
+      presets: QUALITY_PRESETS,
+    });
     this.resize();
   }
 
   setQuality(quality: Settings['quality']): void {
     this.quality = quality;
-    const cap = quality === 'low' ? 1.25 : quality === 'medium' ? 1.6 : 2;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
-    this.renderer.shadowMap.enabled = quality !== 'low';
-    this.sun.castShadow = quality !== 'low';
-    this.sun.shadow.mapSize.set(quality === 'high' ? 2048 : 1024, quality === 'high' ? 2048 : 1024);
-    this.composer = null;
-    if (quality !== 'low') this.buildComposer();
-    this.resize();
+    this.qualityCtl.setLevel(quality);
+    this.applyPreset();
   }
 
-  private buildComposer(): void {
-    const composer = new EffectComposer(this.renderer);
-    composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(this.canvas.clientWidth, this.canvas.clientHeight), this.quality === 'high' ? 0.28 : 0.16, 0.7, 0.82);
-    composer.addPass(this.bloom);
-    composer.addPass(new ShaderPass(VignetteShader));
-    composer.addPass(new OutputPass());
-    this.composer = composer;
+  setAdaptive(on: boolean): void {
+    this.qualityCtl.setAdaptive(on);
+  }
+
+  getPerf(): ReturnType<QualityController['sample']> {
+    return this.qualityCtl.sample();
+  }
+
+  terrainReady(): Promise<void> {
+    return this.pendingWorld.then(() => this.world?.terrainReady ?? Promise.resolve());
   }
 
   loadMap(map: ValleyMap): void {
     this.map = map;
     this.clearWorld();
-    this.worldRoot.add(this.makeSky());
-    this.worldRoot.add(this.makeTerrain(map));
-    this.worldRoot.add(this.water);
-    for (const tree of map.trees) {
-      const sprite = billboard(treeArt(tree.kind), 3.4 * tree.s);
-      sprite.position.set(tree.x, heightAt(map, tree.x, tree.z), tree.z);
-      sprite.userData.phase = tree.x * 0.3 + tree.z;
-      this.worldRoot.add(sprite);
-      this.trees.push(sprite);
+    if (!this.worldBooted) {
+      // The opening menu covers the canvas, so leave the valley unbuilt until a match starts.
+      this.worldBooted = true;
+      this.pendingWorld = Promise.resolve();
+      return;
     }
-    const propLimit = this.quality === 'low' ? 80 : 220;
-    map.props.slice(0, propLimit).forEach((prop, i) => {
-      const path = prop.kind === 'rock' ? './assets/craftpix/props/rock-1.webp' : prop.kind === 'bush' ? './assets/craftpix/props/bush-m.webp' : './assets/craftpix/props/bush-l.webp';
-      const sprite = billboard(path, prop.kind === 'rock' ? 1.3 * prop.s : 1.6 * prop.s);
-      sprite.position.set(prop.x, heightAt(map, prop.x, prop.z), prop.z);
-      sprite.userData.phase = i;
-      this.worldRoot.add(sprite);
-      if (prop.kind !== 'rock') this.trees.push(sprite);
+    this.finishLoad(map);
+  }
+
+  private finishLoad(map: ValleyMap): void {
+    this.world = buildWorld(map, this.qualityCtl.preset());
+    this.baking = true;
+    void this.world.terrainReady.finally(() => {
+      this.baking = false;
     });
-    for (let cz = 0; cz < 80; cz++) {
-      for (let cx = 0; cx < 80; cx++) {
-        if (map.cells[cz * 80 + cx] !== 'bridge') continue;
-        if ((cx + cz) % 3 !== 0) continue;
-        const x = (cx + 0.5) * 2.4;
-        const z = (cz + 0.5) * 2.4;
-        const bridge = billboard('./assets/craftpix/props/bridge-v.webp', 3.2);
-        bridge.position.set(x, heightAt(map, x, z), z);
-        this.worldRoot.add(bridge);
-      }
-    }
+    this.worldRoot.add(this.world.root);
+    this.waterMat = this.world.waterMat;
+    this.updateCamera();
+    swayInstances(this.world.sway, 0, this.qualityCtl.preset().sway, this.camera);
     for (const plot of map.plots) {
-      const marker = makePlotMarker();
+      const fortress = (plot as { role?: string }).role === 'fortress';
+      const marker = makePlotMarker(fortress);
       marker.position.set(plot.x, heightAt(map, plot.x, plot.z) + 0.08, plot.z);
       marker.userData.plotId = plot.id;
       this.plotGroup.add(marker);
@@ -225,132 +205,46 @@ export class View {
   }
 
   sync(match: Match, dt: number, alpha: number): void {
+    this.lastMatch = match;
     this.clock += dt;
-    this.waterMat.uniforms.uTime.value = this.clock;
-    const sway = this.quality === 'low' ? 0.02 : 0.05;
-    for (const tree of this.trees) {
-      tree.rotation.z = Math.sin(this.clock * 1.3 + (tree.userData.phase ?? 0)) * sway;
-    }
-    for (const cloth of this.scene.getObjectsByProperty('name', 'cloth')) {
-      cloth.rotation.y = Math.sin(this.clock * 3 + cloth.id) * 0.25;
-    }
-
-    const seenU = new Set<number>();
-    for (const u of match.units) {
-      if (!u.alive) continue;
-      if (u.team !== 0 && !match.visibleToPlayer(u.x, u.z)) continue;
-      seenU.add(u.id);
-      let g = this.units.get(u.id);
-      if (!g) {
-        g = makeUnit(u.faction, u.kind, u.team);
-        this.units.set(u.id, g);
-        this.scene.add(g);
-      }
-      const x = u.px + (u.x - u.px) * alpha;
-      const z = u.pz + (u.z - u.pz) * alpha;
-      const y = this.map ? heightAt(this.map, x, z) : 1;
-      const moving = Math.hypot(u.x - u.px, u.z - u.pz) > 0.01;
-      g.position.set(x, y + (moving ? Math.abs(Math.sin(this.clock * 10 + u.id)) * 0.08 : 0), z);
-      g.rotation.y = u.facing;
-      g.scale.setScalar(u.kind === 'hero' ? 1.8 : 1.55);
-      this.placeRing(u.id, x, y, z, this.selected.has(u.id), teamColor(u.team));
-    }
-    for (const [id, g] of this.units) {
-      if (!seenU.has(id)) {
-        this.scene.remove(g);
-        this.units.delete(id);
-        this.dropRing(id);
-      }
+    if (this.waterMat) this.waterMat.uniforms.uTime.value = this.clock;
+    const preset = this.qualityCtl.preset();
+    if (this.world) {
+      syncTrees(this.world, match.map);
+      swayInstances(this.world.sway, this.clock, preset.sway, this.camera);
+      tickAmbient(this.world, this.clock);
     }
 
-    const seenB = new Set<number>();
-    for (const b of match.buildings) {
-      if (!b.alive) continue;
-      if (b.team === 1 && !match.visibleToPlayer(b.x, b.z) && !match.fogExplored[0]) {
-        // keep explored enemy buildings faintly? hide if never seen
-      }
-      if (b.team === 1 && !match.fogExplored[cellIndex(b.x, b.z)]) continue;
-      seenB.add(b.id);
-      let g = this.buildings.get(b.id);
-      if (!g) {
-        const faction = b.team === 1 ? match.players[1].faction : match.players[0].faction;
-        g = new THREE.Group();
-        const art = buildingArt(b.kind, faction, b.level);
-        const sprite = billboard(art.path, art.height);
-        sprite.name = 'art';
-        g.add(sprite);
-        if (b.team >= 0) {
-          const banner = billboard(bannerArt(b.team), 2.4);
-          banner.position.set(1.3, 0, 0.2);
-          banner.name = 'banner';
-          g.add(banner);
-        }
-        this.buildings.set(b.id, g);
-        this.scene.add(g);
-      }
-      const factionNow = b.team === 1 ? match.players[1].faction : match.players[0].faction;
-      const art = buildingArt(b.kind, factionNow, b.level);
-      const sprite = g.getObjectByName('art') as THREE.Sprite | undefined;
-      if (sprite) setBillboard(sprite, art.path, art.height * (b.progress < 1 ? 0.55 + b.progress * 0.45 : 1));
-      const y = this.map ? heightAt(this.map, b.x, b.z) : 1;
-      g.position.set(b.x, y, b.z);
-      g.traverse((obj) => {
-        if (obj instanceof THREE.Sprite) (obj.material as THREE.SpriteMaterial).opacity = b.progress < 1 ? 0.72 : 1;
-      });
-      const hurt = b.hp / b.maxHp < 0.55 && b.progress >= 1;
-      if (hurt && this.quality !== 'low' && Math.random() < 0.2) this.burst(b.x, y + 1.6, b.z, 0xff6a2a, 1, 0.8);
-      this.placeRing(b.id, b.x, y, b.z, this.selected.has(b.id), 0xf0d7a2);
-    }
-    for (const [id, g] of this.buildings) {
-      if (!seenB.has(id)) {
-        this.scene.remove(g);
-        this.buildings.delete(id);
-        this.dropRing(id);
-      }
-    }
+    const unitCount = this.units.sync(match, this.map, this.clock, alpha, this.selected, preset, this.camera, this.canvas);
+    this.syncBuildings(match);
+    this.syncProjectiles(match);
+    this.syncRally(match);
 
-    const seenP = new Set<number>();
-    for (const p of match.projectiles) {
-      seenP.add(p.id);
-      let m = this.projectiles.get(p.id);
-      if (!m) {
-        m = new THREE.Mesh(new THREE.SphereGeometry(p.kind === 'fire' ? 0.16 : 0.1, 6, 6), new THREE.MeshBasicMaterial({ color: p.kind === 'fire' ? 0xff7a32 : 0xf2e2b0 }));
-        this.projectiles.set(p.id, m);
-        this.scene.add(m);
-      }
-      const y = (this.map ? heightAt(this.map, p.x, p.z) : 1) + p.y;
-      m.position.set(p.x, y, p.z);
-      if (this.quality !== 'low') this.burst(p.x, y, p.z, p.kind === 'fire' ? 0xff8a3a : 0xffe6b0, 1, 0.18);
-    }
-    for (const [id, m] of this.projectiles) {
-      if (!seenP.has(id)) {
-        this.scene.remove(m);
-        this.projectiles.delete(id);
-      }
-    }
-
-    this.stepParticles(dt);
-    this.stepFloaters(dt);
+    this.vfx.step(dt, this.camera, this.canvas);
     this.updateCamera();
+
+    const dropped = this.qualityCtl.tick(dt, unitCount);
+    if (dropped) {
+      this.quality = dropped;
+      this.applyPreset();
+    }
   }
 
   burst(x: number, y: number, z: number, color: number, count: number, life: number): void {
-    const n = this.quality === 'low' ? Math.min(2, count) : count;
-    for (let i = 0; i < n; i++) {
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.08, 4, 4), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }));
-      mesh.position.set(x, y, z);
-      this.scene.add(mesh);
-      this.particles.push({ mesh, vx: (Math.random() - 0.5) * 3, vy: 1 + Math.random() * 2, vz: (Math.random() - 0.5) * 3, life });
+    const yy = this.map ? heightAt(this.map, x, z) + y : y;
+    if (color === 0xff7a32 || color === 0xff8a3a) this.vfx.fire(x, yy, z);
+    else if (color === 0xffe08a) this.vfx.levelGlow(x, yy, z);
+    else if (color === 0xc2a27a) this.vfx.collapse(x, yy, z);
+    else {
+      this.vfx.burst(x, yy, z, color, count, life);
+      this.vfx.dust(x, yy - 0.6, z);
     }
   }
 
   floatText(text: string, x: number, z: number, color: string): void {
-    const el = document.createElement('div');
-    el.className = 'floater';
-    el.textContent = text;
-    el.style.color = color;
-    this.overlay.appendChild(el);
-    this.floaters.push({ el, x, y: (this.map ? heightAt(this.map, x, z) : 1) + 2.2, z, life: 1.1 });
+    const y = (this.map ? heightAt(this.map, x, z) : 1) + 2.2;
+    this.vfx.floatText(text, x, y, z, color);
+    if (color === '#d7a6ff') this.vfx.sparkle(x, y - 0.6, z);
   }
 
   renderMenu(dt: number): void {
@@ -359,15 +253,144 @@ export class View {
     this.dist = 58;
     this.pitch = 0.78;
     this.target.set(WORLD * 0.42, 0, WORLD * 0.48);
-    this.waterMat.uniforms.uTime.value = this.clock;
-    for (const tree of this.trees) tree.rotation.z = Math.sin(this.clock * 1.2 + (tree.userData.phase ?? 0)) * 0.05;
-    this.updateCamera();
-    this.draw();
+    if (this.waterMat) this.waterMat.uniforms.uTime.value = this.clock;
+    // Menus and results paint an opaque backdrop over the canvas.
+    void dt;
   }
 
   draw(): void {
+    if (this.baking) return;
     if (this.composer) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
+  }
+
+  private applyPreset(): void {
+    const preset = this.qualityCtl.preset();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.dprCap));
+    this.renderer.shadowMap.enabled = preset.shadows;
+    this.sun.castShadow = preset.shadows;
+    this.sun.shadow.mapSize.set(preset.shadowMap, preset.shadowMap);
+    this.scene.fog = new THREE.FogExp2(0xd7a06a, preset.fog);
+    this.vfx.setCap(preset.particles);
+    this.composer = null;
+    if (preset.bloom) this.buildComposer(preset.bloomStrength);
+    this.resize();
+  }
+
+  private buildComposer(strength: number): void {
+    const composer = new EffectComposer(this.renderer);
+    composer.addPass(new RenderPass(this.scene, this.camera));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(this.canvas.clientWidth, this.canvas.clientHeight), strength, 0.7, 0.82);
+    composer.addPass(this.bloom);
+    composer.addPass(new ShaderPass(VignetteShader));
+    composer.addPass(new OutputPass());
+    this.composer = composer;
+  }
+
+  private syncBuildings(match: Match): void {
+    const seenB = new Set<number>();
+    for (const b of match.buildings) {
+      if (!b.alive) continue;
+      if (b.team === 1 && !match.fogExplored[cellIndex(b.x, b.z)]) continue;
+      seenB.add(b.id);
+      let g = this.buildings.get(b.id);
+      const faction = b.team === 1 ? match.players[1].faction : match.players[0].faction;
+      if (!g) {
+        g = new THREE.Group();
+        const art = buildingArt(b.kind, faction, b.level, b.progress);
+        const sprite = billboard(art.path, art.height);
+        sprite.name = 'art';
+        g.add(sprite);
+        const blob = new THREE.Mesh(
+          new THREE.CircleGeometry(1, 18),
+          new THREE.MeshBasicMaterial({ color: 0x1a120c, transparent: true, opacity: 0.3, depthWrite: false }),
+        );
+        blob.rotation.x = -Math.PI / 2;
+        blob.position.y = 0.05;
+        blob.name = 'blob';
+        g.add(blob);
+        const scaffold = makeScaffold();
+        scaffold.name = 'scaffold';
+        g.add(scaffold);
+        if (b.team >= 0) {
+          const banner = billboard(bannerArt(b.team), 2.5);
+          banner.position.set(1.4, 0, 0.2);
+          banner.name = 'banner';
+          g.add(banner);
+        }
+        this.buildings.set(b.id, g);
+        this.scene.add(g);
+      }
+      const art = buildingArt(b.kind, faction, b.level, b.progress);
+      const sprite = g.getObjectByName('art') as THREE.Sprite | undefined;
+      const rise = b.progress < 1 ? 0.45 + b.progress * 0.55 : 1;
+      if (sprite) {
+        setBillboard(sprite, art.path, art.height * rise);
+        const hurt = b.hp / b.maxHp;
+        const mat = sprite.material as THREE.SpriteMaterial;
+        mat.color.set(hurt < 0.55 ? 0xb8a090 : 0xffffff);
+        const ready = textureReady(mat.map);
+        sprite.userData.baseOpacity = b.progress < 1 ? 0.82 : 1;
+        mat.opacity = ready ? sprite.userData.baseOpacity : 0;
+      }
+      const blob = g.getObjectByName('blob') as THREE.Mesh | undefined;
+      if (blob) blob.scale.setScalar(Math.max(1.8, art.height * 0.38));
+      const scaffold = g.getObjectByName('scaffold');
+      if (scaffold) scaffold.visible = b.progress < 1;
+      const y = this.map ? heightAt(this.map, b.x, b.z) : 1;
+      g.position.set(b.x, y, b.z);
+      if (b.hp / b.maxHp < 0.55 && b.progress >= 1 && this.quality !== 'low' && Math.random() < 0.18) {
+        this.vfx.fire(b.x, y + 1.8, b.z);
+      }
+      const selected = this.selected.has(b.id) || this.hoverBuilding === b.id;
+      this.placeRing(b.id, b.x, y, b.z, selected, b.team >= 0 ? teamColor(b.team) : 0xf0d7a2);
+    }
+    for (const [id, g] of this.buildings) {
+      if (seenB.has(id)) continue;
+      const y = g.position.y;
+      this.vfx.collapse(g.position.x, y, g.position.z);
+      this.scene.remove(g);
+      this.buildings.delete(id);
+      this.dropRing(id);
+      this.collapsing.add(id);
+    }
+  }
+
+  private syncProjectiles(match: Match): void {
+    const seen = new Set<number>();
+    for (const p of match.projectiles) {
+      seen.add(p.id);
+      const ground = this.map ? heightAt(this.map, p.x, p.z) : 1;
+      this.vfx.syncArrow(p.id, p.x, ground + p.y, p.z, p.tx, p.tz, p.kind === 'fire', this.clock);
+    }
+    this.vfx.dropMissingArrows(seen);
+  }
+
+  private syncRally(match: Match): void {
+    for (const flag of this.vfx.rallyFlags) this.scene.remove(flag);
+    this.vfx.rallyFlags = [];
+    for (const id of this.selected) {
+      const b = match.building(id);
+      if (!b || !b.alive) continue;
+      const flag = billboard(bannerArt(b.team === 1 ? 1 : 0), 2.2);
+      const y = this.map ? heightAt(this.map, b.rallyX, b.rallyZ) : 1;
+      flag.position.set(b.rallyX, y, b.rallyZ);
+      this.scene.add(flag);
+      this.vfx.rallyFlags.push(flag as unknown as THREE.Group);
+    }
+  }
+
+  private onHover(ev: PointerEvent): void {
+    if (!this.lastMatch) return;
+    const ground = this.groundPoint(ev.clientX, ev.clientY);
+    if (!ground) return;
+    this.units.hoverId = this.units.pick(this.lastMatch, ground.x, ground.z);
+    this.hoverBuilding = null;
+    if (this.units.hoverId) return;
+    for (const b of this.lastMatch.buildings) {
+      if (!b.alive) continue;
+      if (Math.hypot(b.x - ground.x, b.z - ground.z) < 3.2) this.hoverBuilding = b.id;
+    }
   }
 
   private updateCamera(): void {
@@ -390,7 +413,11 @@ export class View {
       return;
     }
     if (!ring) {
-      ring = makeSelectRing(color);
+      ring = new THREE.Mesh(
+        new THREE.RingGeometry(1.6, 1.95, 28),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }),
+      );
+      ring.rotation.x = -Math.PI / 2;
       this.rings.set(id, ring);
       this.scene.add(ring);
     }
@@ -405,101 +432,13 @@ export class View {
     this.rings.delete(id);
   }
 
-  private stepParticles(dt: number): void {
-    for (const p of this.particles) {
-      p.life -= dt;
-      p.vy -= 4 * dt;
-      p.mesh.position.x += p.vx * dt;
-      p.mesh.position.y += p.vy * dt;
-      p.mesh.position.z += p.vz * dt;
-      (p.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, p.life);
-    }
-    this.particles = this.particles.filter((p) => {
-      if (p.life > 0) return true;
-      this.scene.remove(p.mesh);
-      return false;
-    });
-  }
-
-  private stepFloaters(dt: number): void {
-    const rect = this.canvas.getBoundingClientRect();
-    for (const f of this.floaters) {
-      f.life -= dt;
-      f.y += dt * 1.4;
-      const v = new THREE.Vector3(f.x, f.y, f.z).project(this.camera);
-      f.el.style.left = `${(v.x * 0.5 + 0.5) * rect.width}px`;
-      f.el.style.top = `${(-v.y * 0.5 + 0.5) * rect.height}px`;
-      f.el.style.opacity = String(Math.max(0, f.life));
-    }
-    this.floaters = this.floaters.filter((f) => {
-      if (f.life > 0) return true;
-      f.el.remove();
-      return false;
-    });
-  }
-
-  private makeSky(): THREE.Mesh {
-    const mat = new THREE.ShaderMaterial({
-      side: THREE.BackSide,
-      depthWrite: false,
-      uniforms: {},
-      vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `
-        varying vec3 vP;
-        void main(){
-          float h = normalize(vP).y;
-          vec3 top = vec3(0.45, 0.62, 0.86);
-          vec3 mid = vec3(0.98, 0.72, 0.48);
-          vec3 bot = vec3(0.86, 0.52, 0.38);
-          vec3 col = mix(bot, mid, smoothstep(-0.05, 0.25, h));
-          col = mix(col, top, smoothstep(0.2, 0.85, h));
-          float sun = pow(max(0.0, dot(normalize(vP), normalize(vec3(-0.4, 0.35, 0.2)))), 80.0);
-          col += vec3(1.0, 0.82, 0.5) * sun;
-          gl_FragColor = vec4(col, 1.0);
-        }`,
-    });
-    return new THREE.Mesh(new THREE.SphereGeometry(300, 24, 16), mat);
-  }
-
-  private makeTerrain(map: ValleyMap): THREE.Mesh {
-    const geo = new THREE.PlaneGeometry(WORLD, WORLD, MAP_CELLS - 1, MAP_CELLS - 1);
-    geo.rotateX(-Math.PI / 2);
-    const pos = geo.attributes.position;
-    const colors = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i) + WORLD / 2;
-      const z = pos.getZ(i) + WORLD / 2;
-      const cx = Math.max(0, Math.min(MAP_CELLS - 1, Math.round(x / CELL - 0.5)));
-      const cz = Math.max(0, Math.min(MAP_CELLS - 1, Math.round(z / CELL - 0.5)));
-      const h = map.height[cz * MAP_CELLS + cx];
-      pos.setY(i, h);
-      const s = (cz * MAP_CELLS + cx) * 4;
-      const grass = map.splat[s];
-      const dirt = map.splat[s + 1];
-      const rock = map.splat[s + 2];
-      const sand = map.splat[s + 3];
-      const n = 0.92 + ((cx * 17 + cz * 9) % 7) * 0.012;
-      colors[i * 3] = (0.42 * grass + 0.62 * dirt + 0.55 * rock + 0.82 * sand) * n;
-      colors[i * 3 + 1] = (0.62 * grass + 0.48 * dirt + 0.52 * rock + 0.72 * sand) * n;
-      colors[i * 3 + 2] = (0.28 * grass + 0.26 * dirt + 0.46 * rock + 0.46 * sand) * n;
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    geo.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.02, flatShading: false });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(WORLD / 2, 0, WORLD / 2);
-    mesh.receiveShadow = true;
-    return mesh;
-  }
-
   private clearWorld(): void {
-    for (const g of this.units.values()) this.scene.remove(g);
     for (const g of this.buildings.values()) this.scene.remove(g);
-    this.units.clear();
     this.buildings.clear();
-    this.trees = [];
     this.plotGroup.clear();
     this.worldRoot.clear();
+    this.world = null;
+    this.waterMat = null;
   }
 }
 
@@ -508,3 +447,5 @@ function cellIndex(x: number, z: number): number {
   const cz = Math.max(0, Math.min(MAP_CELLS - 1, Math.floor(z / CELL)));
   return cz * MAP_CELLS + cx;
 }
+
+export type { QualityLevel };

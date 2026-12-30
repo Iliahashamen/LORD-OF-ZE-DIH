@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { BuildingKind, FactionId, UnitKind } from '../data/ids';
+import type { FactionId, UnitKind } from '../data/ids';
 
 const geo = {
   box: new THREE.BoxGeometry(1, 1, 1),
@@ -35,158 +35,16 @@ export function makeBanner(team: number): THREE.Group {
   return g;
 }
 
-export function makeUnit(faction: FactionId, kind: UnitKind, team: number): THREE.Group {
-  const g = new THREE.Group();
-  const skin = faction === 'humans' ? 0xe2b48a : 0x6f8f45;
-  const cloth = teamColor(team);
-  const dark = faction === 'humans' ? 0x2c3d66 : 0x3a2418;
-  const scale = kind === 'hero' ? 1.35 : kind === 'heavy' && faction === 'orcs' ? 1.7 : 1;
-  const bodyH = kind === 'heavy' && faction === 'humans' ? 0.7 : 0.85;
-
-  if (kind === 'heavy' && faction === 'humans') {
-    const horse = mesh(geo.box, mat(0x6a4630), 0, 0.55, 0, 0.55, 0.45, 1.15);
-    const neck = mesh(geo.box, mat(0x6a4630), 0, 0.85, 0.5, 0.28, 0.45, 0.28);
-    g.add(horse, neck);
-  }
-
-  const body = mesh(geo.box, mat(cloth), 0, kind === 'heavy' && faction === 'humans' ? 1.15 : 0.7, 0, 0.42 * scale, bodyH * scale, 0.32 * scale);
-  const head = mesh(geo.sph, mat(skin), 0, (kind === 'heavy' && faction === 'humans' ? 1.7 : 1.25) * scale, 0, 0.32 * scale, 0.32 * scale, 0.32 * scale);
-  g.add(body, head);
-
-  if (faction === 'orcs') {
-    const earL = mesh(geo.cone, mat(skin), -0.2 * scale, 1.28 * scale, 0, 0.1, 0.28, 0.08);
-    const earR = mesh(geo.cone, mat(skin), 0.2 * scale, 1.28 * scale, 0, 0.1, 0.28, 0.08);
-    earL.rotation.z = 0.8;
-    earR.rotation.z = -0.8;
-    g.add(earL, earR);
-  }
-
-  if (kind === 'heavy' && faction === 'orcs') {
-    const tooth = mesh(geo.cone, mat(0xf4efe2), 0.05, 1.55, 0.22, 0.08, 0.28, 0.08);
-    tooth.rotation.x = 0.4;
-    g.add(tooth);
-  }
-
-  if (kind === 'hero') {
-    const crown = mesh(geo.cyl, mat(0xe0b15a, { metalness: 0.45, roughness: 0.35 }), 0, 1.55 * scale, 0, 0.28, 0.12, 0.28);
-    g.add(crown);
-    const cape = mesh(geo.box, mat(dark), 0, 0.85, -0.22, 0.5, 0.9, 0.08);
-    g.add(cape);
-  }
-
-  if (kind === 'archer') {
-    const bow = mesh(geo.cyl, mat(0x6b4428), 0.28, 0.85, 0.1, 0.05, 0.7, 0.05);
-    bow.rotation.z = 0.4;
-    g.add(bow);
-  } else if (kind !== 'builder') {
-    const sword = mesh(geo.box, mat(0xd5dbe3, { metalness: 0.5, roughness: 0.3 }), 0.32, 0.85, 0.05, 0.06, 0.7, 0.06);
-    g.add(sword);
-  } else {
-    const hammer = mesh(geo.box, mat(0x8a6238), 0.28, 0.7, 0.1, 0.12, 0.45, 0.12);
-    g.add(hammer);
-  }
-
-  if (kind !== 'builder') g.add(makeBanner(team));
-  g.userData.kind = kind;
-  return g;
-}
-
-export function makeBuilding(kind: BuildingKind, faction: FactionId, team: number): THREE.Group {
-  const g = new THREE.Group();
-  const stone = faction === 'orcs' && team >= 0 ? 0x6a5344 : 0xb7aa96;
-  const roof = team === 1 || faction === 'orcs' ? 0x7a3030 : 0x3d5f9a;
-  const wood = 0x6e4a2c;
-
-  if (kind === 'townhall') {
-    g.add(mesh(geo.box, mat(stone), 0, 1.3, 0, 4.2, 2.6, 3.6));
-    g.add(mesh(geo.cone, mat(roof), 0, 3.3, 0, 3.4, 1.8, 3.2));
-    g.add(mesh(geo.box, mat(wood), 0, 0.7, 1.7, 1.1, 1.4, 0.3));
-    if (team >= 0) g.add(makeBanner(team));
-  } else if (kind === 'mine') {
-    g.add(mesh(geo.ico, mat(0x7d756c), 0, 0.8, 0, 3.2, 2.2, 2.8));
-    g.add(mesh(geo.box, mat(0x3a332c), 0, 0.7, 1.1, 1.2, 1.1, 0.4));
-    const gold = mesh(geo.ico, mat(0xe0b15a, { emissive: 0xaa7722, emissiveIntensity: 0.35, metalness: 0.4 }), 0.8, 1.3, 0.4, 0.5, 0.4, 0.5);
-    g.add(gold);
-  } else if (kind === 'crystal') {
-    for (let i = 0; i < 4; i++) {
-      const c = mesh(geo.cone, mat(0xa45cff, { emissive: 0x6a22cc, emissiveIntensity: 0.55, roughness: 0.25 }), Math.cos(i) * 0.5, 1.1, Math.sin(i) * 0.5, 0.45, 2.1, 0.45);
-      g.add(c);
-    }
-  } else if (kind === 'sawmill') {
-    g.add(mesh(geo.box, mat(wood), 0, 0.9, 0, 3.2, 1.8, 2.6));
-    g.add(mesh(geo.cone, mat(0x8a5a32), 0, 2.3, 0, 2.6, 1.2, 2.2));
-    g.add(mesh(geo.cyl, mat(0xc4b49a), 1.4, 0.7, 0.8, 0.7, 0.5, 0.7));
-  } else if (kind === 'barracks') {
-    g.add(mesh(geo.box, mat(stone), 0, 1.0, 0, 3.6, 2.0, 2.8));
-    g.add(mesh(geo.box, mat(roof), 0, 2.2, 0, 3.9, 0.35, 3.1));
-  } else if (kind === 'archery') {
-    g.add(mesh(geo.box, mat(wood), 0, 0.9, 0, 3.2, 1.8, 2.4));
-    g.add(mesh(geo.cyl, mat(0xd9c7a2), -1.1, 1.5, 1.3, 0.7, 0.12, 0.7));
-  } else if (kind === 'heavy') {
-    g.add(mesh(geo.box, mat(faction === 'orcs' ? 0x4a3428 : stone), 0, 1.0, 0, 3.8, 2.0, 3.0));
-    g.add(mesh(geo.cone, mat(roof), 0, 2.5, 0, 2.8, 1.3, 2.4));
-  } else if (kind === 'tower') {
-    g.add(mesh(geo.cyl, mat(stone), 0, 2.1, 0, 1.5, 4.2, 1.5));
-    g.add(mesh(geo.cone, mat(roof), 0, 4.6, 0, 1.8, 1.2, 1.8));
-    if (team >= 0) g.add(makeBanner(team));
-  } else if (kind === 'house') {
-    if (faction === 'orcs') {
-      g.add(mesh(geo.sph, mat(0x5a4634), 0, 0.7, 0, 2.4, 1.6, 2.2));
-      g.add(mesh(geo.box, mat(0x2a2018), 0, 0.45, 1.0, 0.7, 0.8, 0.2));
-    } else {
-      g.add(mesh(geo.box, mat(0xcbb89a), 0, 0.8, 0, 2.2, 1.6, 2.0));
-      g.add(mesh(geo.cone, mat(roof), 0, 2.0, 0, 1.8, 1.1, 1.7));
-    }
-  } else if (kind === 'wall') {
-    g.add(mesh(geo.box, mat(stone), 0, 0.85, 0, 2.3, 1.7, 0.7));
-    g.add(mesh(geo.box, mat(stone), -0.7, 1.85, 0, 0.4, 0.4, 0.7));
-    g.add(mesh(geo.box, mat(stone), 0.7, 1.85, 0, 0.4, 0.4, 0.7));
-  } else if (kind === 'gate') {
-    g.add(mesh(geo.box, mat(stone), -1.0, 1.1, 0, 0.55, 2.2, 0.7));
-    g.add(mesh(geo.box, mat(stone), 1.0, 1.1, 0, 0.55, 2.2, 0.7));
-    g.add(mesh(geo.box, mat(wood), 0, 1.0, 0, 1.5, 1.8, 0.25));
-  }
-
-  const scaffold = new THREE.Group();
-  scaffold.name = 'scaffold';
-  const poleMat = mat(0xc2a06a);
-  for (const [x, z] of [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]]) {
-    scaffold.add(mesh(geo.cyl, poleMat, x, 1.4, z, 0.12, 2.8, 0.12));
-  }
-  scaffold.add(mesh(geo.box, poleMat, 0, 2.2, 0, 2.8, 0.1, 2.8));
-  scaffold.visible = false;
-  g.add(scaffold);
-  g.userData.kind = kind;
-  return g;
-}
-
-export function makeTree(kind: number): THREE.Group {
-  const g = new THREE.Group();
-  const trunk = mesh(geo.cyl, mat(0x6a4630), 0, 0.7, 0, 0.28, 1.4, 0.28);
-  g.add(trunk);
-  if (kind === 2) {
-    g.add(mesh(geo.cone, mat(0x2f6a38), 0, 2.0, 0, 1.3, 2.4, 1.3));
-    g.add(mesh(geo.cone, mat(0x3d7d42), 0, 2.8, 0, 0.9, 1.6, 0.9));
-  } else {
-    const canopy = mesh(geo.ico, mat(kind === 0 ? 0x3f7a3a : 0x6a8a32), 0, 2.0, 0, 1.8, 1.5, 1.8);
-    canopy.name = 'canopy';
-    g.add(canopy);
-  }
-  return g;
-}
-
-export function makeProp(kind: 'rock' | 'bush' | 'reed'): THREE.Object3D {
-  if (kind === 'rock') return mesh(geo.ico, mat(0x8a847c), 0, 0.35, 0, 1.1, 0.7, 0.9);
-  if (kind === 'bush') return mesh(geo.ico, mat(0x3f6e34), 0, 0.4, 0, 1.0, 0.7, 1.0);
-  const reed = mesh(geo.cyl, mat(0x6f8a3a), 0, 0.6, 0, 0.06, 1.2, 0.06);
-  reed.name = 'reed';
-  return reed;
-}
-
-export function makePlotMarker(): THREE.Mesh {
+export function makePlotMarker(fortress = false): THREE.Mesh {
   const m = new THREE.Mesh(
-    new THREE.RingGeometry(1.5, 1.85, 24),
-    new THREE.MeshBasicMaterial({ color: 0xe7c98a, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
+    new THREE.RingGeometry(fortress ? 1.55 : 1.72, fortress ? 2.18 : 2.08, 32),
+    new THREE.MeshBasicMaterial({
+      color: fortress ? 0xb7c0c8 : 0xc4a46a,
+      transparent: true,
+      opacity: fortress ? 0.55 : 0.38,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
   );
   m.rotation.x = -Math.PI / 2;
   return m;
@@ -199,4 +57,200 @@ export function makeSelectRing(color: number): THREE.Mesh {
   );
   m.rotation.x = -Math.PI / 2;
   return m;
+}
+
+export function makeScaffold(): THREE.Group {
+  const g = new THREE.Group();
+  const poleMat = mat(0xc2a06a);
+  for (const [x, z] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]] as const) {
+    g.add(mesh(geo.cyl, poleMat, x, 1.5, z, 0.12, 3.0, 0.12));
+  }
+  g.add(mesh(geo.box, poleMat, 0, 1.4, 1.4, 2.9, 0.08, 0.08));
+  g.add(mesh(geo.box, poleMat, 0, 2.5, -1.4, 2.9, 0.08, 0.08));
+  g.add(mesh(geo.box, poleMat, 1.4, 2.0, 0, 0.08, 0.08, 2.9));
+  g.add(mesh(geo.box, mat(0xb08958), 0, 2.55, 0, 2.6, 0.08, 2.6));
+  return g;
+}
+
+export type UnitArchetype =
+  | 'human-builder'
+  | 'human-infantry'
+  | 'human-archer'
+  | 'human-heavy'
+  | 'human-hero'
+  | 'orc-builder'
+  | 'orc-infantry'
+  | 'orc-archer'
+  | 'orc-heavy'
+  | 'orc-hero';
+
+export function archetypeOf(faction: FactionId, kind: UnitKind): UnitArchetype {
+  const prefix = faction === 'humans' ? 'human' : 'orc';
+  return `${prefix}-${kind}` as UnitArchetype;
+}
+
+interface Part {
+  geo: THREE.BufferGeometry;
+  color: number;
+  x: number;
+  y: number;
+  z: number;
+  sx: number;
+  sy: number;
+  sz: number;
+  rx?: number;
+  rz?: number;
+  emissive?: number;
+}
+
+function bake(parts: Part[]): THREE.BufferGeometry {
+  const geos: THREE.BufferGeometry[] = [];
+  for (const p of parts) {
+    const g = p.geo.clone();
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(p.rx ?? 0, 0, p.rz ?? 0));
+    m.compose(new THREE.Vector3(p.x, p.y, p.z), q, new THREE.Vector3(p.sx, p.sy, p.sz));
+    g.applyMatrix4(m);
+    const count = g.attributes.position.count;
+    const colors = new Float32Array(count * 3);
+    const c = new THREE.Color(p.color);
+    for (let i = 0; i < count; i++) {
+      colors[i * 3] = c.r;
+      colors[i * 3 + 1] = c.g;
+      colors[i * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geos.push(g);
+  }
+  const merged = mergeGeometries(geos);
+  for (const g of geos) g.dispose();
+  merged.computeVertexNormals();
+  return merged;
+}
+
+function mergeGeometries(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  let vertCount = 0;
+  let indexCount = 0;
+  for (const g of geos) {
+    vertCount += g.attributes.position.count;
+    indexCount += g.index ? g.index.count : g.attributes.position.count;
+  }
+  const pos = new Float32Array(vertCount * 3);
+  const nrm = new Float32Array(vertCount * 3);
+  const col = new Float32Array(vertCount * 3);
+  const idx = new Uint32Array(indexCount);
+  let vOff = 0;
+  let iOff = 0;
+  for (const g of geos) {
+    const p = g.attributes.position;
+    const n = g.attributes.normal;
+    const c = g.attributes.color;
+    pos.set(p.array as Float32Array, vOff * 3);
+    if (n) nrm.set(n.array as Float32Array, vOff * 3);
+    if (c) col.set(c.array as Float32Array, vOff * 3);
+    if (g.index) {
+      for (let i = 0; i < g.index.count; i++) idx[iOff + i] = g.index.array[i] + vOff;
+      iOff += g.index.count;
+    } else {
+      for (let i = 0; i < p.count; i++) idx[iOff + i] = vOff + i;
+      iOff += p.count;
+    }
+    vOff += p.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.setIndex(new THREE.BufferAttribute(idx, 1));
+  return out;
+}
+
+function humanSkin(): number { return 0xe2b48a; }
+function orcSkin(): number { return 0x6f8f45; }
+
+export function buildUnitGeometry(arch: UnitArchetype, team: number): THREE.BufferGeometry {
+  const cloth = teamColor(team);
+  const dark = arch.startsWith('human') ? 0x2c3d66 : 0x3a2418;
+  const steel = 0xd5dbe3;
+  const wood = 0x6b4428;
+  const parts: Part[] = [];
+
+  const add = (geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, rx = 0, rz = 0) => {
+    parts.push({ geo, color, x, y, z, sx, sy, sz, rx, rz });
+  };
+
+  if (arch === 'human-builder') {
+    add(geo.box, 0xc4a574, 0, 0.62, 0, 0.38, 0.7, 0.28);
+    add(geo.sph, humanSkin(), 0, 1.12, 0, 0.3, 0.3, 0.3);
+    add(geo.box, 0x8a6238, 0.28, 0.62, 0.08, 0.1, 0.42, 0.1);
+    add(geo.box, 0x5a4632, 0, 0.95, 0, 0.42, 0.08, 0.32);
+  } else if (arch === 'human-infantry') {
+    add(geo.box, cloth, 0, 0.68, 0, 0.4, 0.78, 0.3);
+    add(geo.sph, humanSkin(), 0, 1.22, 0, 0.28, 0.28, 0.28);
+    add(geo.cyl, 0xb8c0cc, 0, 1.38, 0, 0.3, 0.16, 0.3);
+    add(geo.box, 0x8aa0c8, -0.28, 0.7, 0.08, 0.08, 0.55, 0.38);
+    add(geo.box, steel, 0.3, 0.78, 0.06, 0.06, 0.72, 0.06);
+  } else if (arch === 'human-archer') {
+    add(geo.box, 0x3f6a48, 0, 0.66, 0, 0.34, 0.74, 0.26);
+    add(geo.sph, humanSkin(), 0, 1.18, 0, 0.26, 0.26, 0.26);
+    add(geo.cyl, wood, 0.26, 0.82, 0.08, 0.05, 0.78, 0.05, 0, 0.35);
+    add(geo.box, 0x5a3a22, -0.16, 0.78, -0.16, 0.12, 0.42, 0.1);
+  } else if (arch === 'human-heavy') {
+    add(geo.box, 0x6a4630, 0, 0.48, 0, 0.5, 0.42, 1.05);
+    add(geo.box, 0x6a4630, 0, 0.78, 0.48, 0.26, 0.42, 0.26);
+    add(geo.box, cloth, 0, 1.05, 0, 0.38, 0.55, 0.3);
+    add(geo.sph, humanSkin(), 0, 1.46, 0.04, 0.26, 0.26, 0.26);
+    add(geo.box, steel, 0.28, 1.05, 0.1, 0.06, 0.7, 0.06);
+    add(geo.box, dark, 0, 1.18, -0.18, 0.42, 0.5, 0.08);
+  } else if (arch === 'human-hero') {
+    add(geo.box, cloth, 0, 0.78, 0, 0.48, 0.9, 0.34);
+    add(geo.sph, humanSkin(), 0, 1.42, 0, 0.32, 0.32, 0.32);
+    add(geo.cyl, 0xe0b15a, 0, 1.64, 0, 0.3, 0.12, 0.3);
+    add(geo.box, dark, 0, 0.9, -0.24, 0.55, 0.95, 0.08);
+    add(geo.box, steel, 0.34, 0.9, 0.08, 0.07, 0.85, 0.07);
+  } else if (arch === 'orc-builder') {
+    add(geo.box, 0x5a4634, 0, 0.6, 0, 0.42, 0.68, 0.32);
+    add(geo.sph, orcSkin(), 0, 1.1, 0.02, 0.32, 0.3, 0.32);
+    add(geo.cone, orcSkin(), -0.2, 1.16, 0, 0.1, 0.26, 0.08, 0, 0.8);
+    add(geo.cone, orcSkin(), 0.2, 1.16, 0, 0.1, 0.26, 0.08, 0, -0.8);
+    add(geo.box, wood, 0.28, 0.58, 0.08, 0.12, 0.4, 0.12);
+  } else if (arch === 'orc-infantry') {
+    add(geo.box, cloth, 0, 0.66, 0.02, 0.48, 0.74, 0.36);
+    add(geo.sph, orcSkin(), 0, 1.18, 0.04, 0.34, 0.3, 0.32);
+    add(geo.cone, orcSkin(), -0.22, 1.24, 0, 0.12, 0.3, 0.08, 0, 0.85);
+    add(geo.cone, orcSkin(), 0.22, 1.24, 0, 0.12, 0.3, 0.08, 0, -0.85);
+    add(geo.box, 0xf4efe2, 0.08, 1.05, 0.18, 0.06, 0.16, 0.06, 0.5);
+    add(geo.box, 0x8a6238, 0.32, 0.78, 0.08, 0.08, 0.7, 0.08);
+    add(geo.box, 0x6a6a6a, 0.32, 1.12, 0.08, 0.22, 0.12, 0.1);
+  } else if (arch === 'orc-archer') {
+    add(geo.box, 0x4a5a32, 0, 0.62, 0, 0.38, 0.7, 0.28);
+    add(geo.sph, orcSkin(), 0, 1.12, 0.02, 0.3, 0.28, 0.3);
+    add(geo.cone, orcSkin(), -0.18, 1.18, 0, 0.1, 0.26, 0.08, 0, 0.8);
+    add(geo.cone, orcSkin(), 0.18, 1.18, 0, 0.1, 0.26, 0.08, 0, -0.8);
+    add(geo.cyl, wood, 0.26, 0.78, 0.08, 0.05, 0.72, 0.05, 0, 0.35);
+  } else if (arch === 'orc-heavy') {
+    add(geo.sph, orcSkin(), 0, 0.72, 0.04, 0.95, 0.85, 0.9);
+    add(geo.sph, orcSkin(), 0, 1.28, 0.08, 0.55, 0.48, 0.52);
+    add(geo.box, 0xf4efe2, 0.08, 1.12, 0.28, 0.08, 0.28, 0.08, 0.45);
+    add(geo.box, cloth, 0, 0.55, 0, 0.7, 0.22, 0.55);
+    add(geo.cyl, wood, 0.42, 0.85, 0.1, 0.1, 1.05, 0.1);
+    add(geo.box, 0x5a4632, 0.42, 1.38, 0.1, 0.28, 0.22, 0.28);
+  } else {
+    add(geo.box, cloth, 0, 0.8, 0, 0.55, 0.95, 0.4);
+    add(geo.sph, orcSkin(), 0, 1.46, 0.04, 0.38, 0.34, 0.36);
+    add(geo.cone, orcSkin(), -0.24, 1.52, 0, 0.12, 0.32, 0.1, 0, 0.8);
+    add(geo.cone, orcSkin(), 0.24, 1.52, 0, 0.12, 0.32, 0.1, 0, -0.8);
+    add(geo.cyl, 0xe0b15a, 0, 1.7, 0, 0.32, 0.12, 0.32);
+    add(geo.box, dark, 0, 0.95, -0.26, 0.62, 1.0, 0.08);
+    add(geo.box, steel, 0.38, 0.95, 0.08, 0.08, 0.9, 0.08);
+  }
+
+  return bake(parts);
+}
+
+export function unitScale(arch: UnitArchetype): number {
+  if (arch.endsWith('hero')) return 2.15;
+  if (arch === 'orc-heavy') return 2.35;
+  if (arch === 'human-heavy') return 1.9;
+  return 1.75;
 }

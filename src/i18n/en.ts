@@ -301,6 +301,13 @@ export const en = {
   'td.kind.siege': 'Siege',
   'td.kind.flyer': 'Flyer',
   'td.kind.boss': 'Boss',
+  'td.tip.ranged': 'Shoots the road from beside it.',
+  'td.tip.barracks': 'Sends three soldiers onto the road.',
+  'td.tip.magic': 'Heavy shots. Slow, but they hurt.',
+  'td.tip.artillery': 'Lobs a boulder that splashes.',
+  'td.tip.ability': 'Hero skill. Key Q.',
+  'td.tip.rain': 'Gem strike. Key 1, then click.',
+  'td.tip.reinforce': 'Two helpers. Key 2, then click.',
 } as const;
 
 export type MsgKey = keyof typeof en;

@@ -303,4 +303,11 @@ export const ru: Record<MsgKey, string> = {
   'td.kind.siege': 'Осада',
   'td.kind.flyer': 'Летун',
   'td.kind.boss': 'Босс',
+  'td.tip.ranged': 'Бьёт по дороге с обочины.',
+  'td.tip.barracks': 'Выводит трёх солдат на дорогу.',
+  'td.tip.magic': 'Тяжёлые удары. Медленно, но больно.',
+  'td.tip.artillery': 'Кидает камень с плеском.',
+  'td.tip.ability': 'Умение героя. Клавиша Q.',
+  'td.tip.rain': 'Удар самоцветом. Клавиша 1 и клик.',
+  'td.tip.reinforce': 'Два помощника. Клавиша 2 и клик.',
 };

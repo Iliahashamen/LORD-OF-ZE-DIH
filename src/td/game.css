@@ -15,7 +15,9 @@
   color: #f3e6c8;
   border: 1px solid #c4a15a;
   white-space: nowrap;
+  font-size: 18px;
 }
+.td-bar span, .td-bar b { font-variant-numeric: tabular-nums; }
 .td-dock {
   left: 50%;
   bottom: 16px;
@@ -25,7 +27,8 @@
   background: #3a2818;
   color: #f3e6c8;
   border: 1px solid #c4a15a;
-  padding: 8px 10px;
+  padding: 10px 12px;
+  min-height: 44px;
   white-space: nowrap;
 }
 .td-ring { left: 16px; bottom: 80px; }

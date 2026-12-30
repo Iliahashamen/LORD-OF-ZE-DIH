@@ -54,6 +54,8 @@ let selectedTower = 0;
 let ghost = { x: 0, y: 0 };
 let cam = { x: 1600, y: 1000, zoom: 0.42 };
 let drag: { x: number; y: number; cx: number; cy: number } | null = null;
+const touches = new Map<number, { x: number; y: number }>();
+let pinch = 0;
 let last = performance.now();
 let confirmNew = false;
 let settingsOpen = false;
@@ -116,10 +118,10 @@ function renderUi(): void {
       ${hintHtml()}`;
   } else if (screen === 'battle' && battle) {
     const lines: TowerLine[] = ['ranged', 'barracks', 'magic', 'artillery'];
-    const preview = battle.preview().slice(0, 6).map((kind) => t(`td.kind.${kind}` as MsgKey)).join(' · ');
+    const preview = waveSummary(battle.preview());
     ui.innerHTML = `<div class="td-bar"><span>${t('hud.gold')} ${Math.floor(battle.gold)}</span><span>${t('td.lives')} ${battle.lives}</span><span>${t('td.wave')} ${battle.wave}/${battle.map.waves}</span><span>${t('td.soldiers')} ${battle.freeSoldiers().length}</span><span>${t('hud.gems')} ${battle.gems}</span><button data-act="wave">${t('td.callWave')}</button><button data-act="recruit">${t('td.recruit')}</button></div>
       <div class="td-preview">${t('td.nextWave')}: ${preview || '—'}</div>
-      <div class="td-dock">${lines.map((line) => `<button data-tower="${line}">${t(`td.tower.${battle!.faction}.${line}` as MsgKey)}<small>${towerCost(line)}</small></button>`).join('')}<button data-act="ability">${t('td.ability')}</button><button data-act="rain">${t('td.rain')}</button><button data-act="reinforce">${t('td.reinforce')}</button></div>
+      <div class="td-dock">${lines.map((line) => `<button data-tower="${line}" title="${t(`td.tip.${line}` as MsgKey)}">${t(`td.tower.${battle!.faction}.${line}` as MsgKey)}<small>${towerCost(line)}</small></button>`).join('')}<button data-act="ability" title="${t('td.tip.ability')}">${t('td.ability')}</button><button data-act="rain" title="${t('td.tip.rain')}">${t('td.rain')}</button><button data-act="reinforce" title="${t('td.tip.reinforce')}">${t('td.reinforce')}</button></div>
       ${selectedTower ? `<div class="td-ring"><button data-act="upgrade">${t('td.upgrade')}</button><button data-act="sell">${t('td.sell')}</button><button data-act="priority">${t('td.priority')}</button></div>` : ''}
       ${hintHtml()}`;
   } else if (screen === 'result' && battle) {
@@ -269,6 +271,11 @@ function battlePoint(x: number, y: number): { x: number; y: number } {
 
 canvas.addEventListener('pointerdown', (event) => {
   audio.unlock();
+  touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (touches.size === 2) {
+    const [a, b] = [...touches.values()];
+    pinch = Math.hypot(a.x - b.x, a.y - b.y);
+  }
   if (screen === 'world') drag = { x: event.clientX, y: event.clientY, cx: cam.x, cy: cam.y };
   if (screen === 'battle' && battle) {
     const point = battlePoint(event.clientX, event.clientY);
@@ -302,6 +309,14 @@ canvas.addEventListener('pointerdown', (event) => {
   }
 });
 canvas.addEventListener('pointermove', (event) => {
+  if (touches.has(event.pointerId)) touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (screen === 'world' && touches.size === 2) {
+    const [a, b] = [...touches.values()];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinch > 0) cam.zoom = Math.max(0.28, Math.min(1.1, cam.zoom * (dist / pinch)));
+    pinch = dist;
+    return;
+  }
   if (drag && screen === 'world') {
     cam.x = drag.cx - (event.clientX - drag.x) / cam.zoom;
     cam.y = drag.cy - (event.clientY - drag.y) / cam.zoom;
@@ -309,6 +324,8 @@ canvas.addEventListener('pointermove', (event) => {
   if (screen === 'battle') ghost = battlePoint(event.clientX, event.clientY);
 });
 canvas.addEventListener('pointerup', (event) => {
+  touches.delete(event.pointerId);
+  pinch = 0;
   if (screen === 'world' && drag && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) worldClick(event.clientX, event.clientY);
   if (screen === 'town') townClick(event.clientX, event.clientY);
   drag = null;
@@ -331,6 +348,13 @@ window.addEventListener('keydown', (event) => {
   if (screen === 'battle' && event.key.toLowerCase() === 'q') battle?.castAbility();
 });
 window.addEventListener('resize', resize);
+
+function waveSummary(plan: string[]): string {
+  if (!plan.length) return '—';
+  const counts = new Map<string, number>();
+  for (const kind of plan) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  return [...counts.entries()].map(([kind, count]) => `${count} ${t(`td.kind.${kind}` as MsgKey)}`).join(' · ');
+}
 
 function townLabel(id: string): string {
   const townKey = id === 'telka' ? 'town.telkaBib' : id === 'batyah' ? 'town.batYah' : id === 'amsterdam' ? 'town.newAmsterdam' : (`town.${id}` as MsgKey);

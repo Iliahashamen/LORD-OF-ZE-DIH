@@ -336,7 +336,14 @@ export function drawBattleScene(
       draw: () => {
         const art = `tower.${battle.faction}.${tower.line}.${Math.min(4, tower.level)}`;
         shadow(ctx, tower.x * sx, tower.y * sy, 18);
+        const rise = Math.min(1, (battle.time - tower.born) / 0.28);
+        const scale = 0.55 + rise * 0.45;
+        ctx.save();
+        ctx.translate(tower.x * sx, tower.y * sy);
+        ctx.scale(scale, scale);
+        ctx.translate(-tower.x * sx, -tower.y * sy);
         if (!drawSprite(ctx, art, tower.x * sx, tower.y * sy, 0.72, time)) paintTower(ctx, tower.x * sx, tower.y * sy, battle.faction, tower.line);
+        ctx.restore();
         ctx.fillStyle = '#2a1c12';
         ctx.fillRect(tower.x * sx - 16, tower.y * sy - 46, 32, 4);
         ctx.fillStyle = '#d4543c';
@@ -361,6 +368,10 @@ export function drawBattleScene(
       y: pos.y,
       draw: () => {
         if (!drawSprite(ctx, `unit.${foe}.${creep.kind}.walk`, pos.x * sx, pos.y * sy, 0.72, time)) paintUnit(ctx, pos.x * sx, pos.y * sy, creep.kind, foe, time);
+        if (creep.flash > 0) {
+          ctx.fillStyle = `rgba(255, 236, 190, ${creep.flash * 4})`;
+          ctx.fillRect(pos.x * sx - 10, pos.y * sy - 34, 20, 28);
+        }
         ctx.fillStyle = '#2a1c12';
         ctx.fillRect(pos.x * sx - 12, pos.y * sy - 36, 24, 4);
         ctx.fillStyle = '#d4543c';
@@ -388,9 +399,10 @@ export function drawBattleScene(
     ctx.lineTo(shot.tx * sx, shot.ty * sy);
     ctx.stroke();
   }
-  ctx.fillStyle = '#f6e2a8';
-  ctx.font = '16px serif';
-  for (const item of battle.floats) ctx.fillText(item.text, item.x * sx, item.y * sy - 18);
+  ctx.fillStyle = '#ffe08a';
+  ctx.font = '22px serif';
+  ctx.textAlign = 'center';
+  for (const item of battle.floats) ctx.fillText(item.text, item.x * sx, item.y * sy - 22 - (0.7 - item.life) * 16);
 
   if (placing || targeting) {
     const check = placing ? placeCheck(map, ghost.x, ghost.y, battle.towers) : { ok: true };

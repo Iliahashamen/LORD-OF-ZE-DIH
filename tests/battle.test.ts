@@ -38,12 +38,19 @@ describe('top-down battle', () => {
   it('holds player squads until ordered and lets enemies advance slowly', () => {
     const sim = new BattleSim(demoBattle('farms'));
     expect(sim.fighters.some((unit) => unit.side === 'player')).toBe(false);
-    sim.deployAll();
-    const start = sim.fighters.filter((unit) => unit.side === 'player' && (unit.kind === 'warrior' || unit.kind === 'pawn'));
-    const startY = start.reduce((sum, unit) => sum + unit.y, 0) / start.length;
     const enemyStart = sim.fighters.filter((unit) => unit.side === 'enemy');
     const enemyY = enemyStart.reduce((sum, unit) => sum + unit.y, 0) / enemyStart.length;
     for (let i = 0; i < 90; i++) sim.tick(0.05);
+    const held = sim.fighters.filter((unit) => unit.side === 'enemy' && unit.alive);
+    const heldY = held.reduce((sum, unit) => sum + unit.y, 0) / held.length;
+    expect(heldY).toBeCloseTo(enemyY, 1);
+    sim.deployAll();
+    const start = sim.fighters.filter((unit) => unit.side === 'player' && (unit.kind === 'warrior' || unit.kind === 'pawn'));
+    const startY = start.reduce((sum, unit) => sum + unit.y, 0) / start.length;
+    for (let i = 0; i < 90; i++) sim.tick(0.05);
+    const stillHeld = sim.fighters.filter((unit) => unit.side === 'enemy' && unit.alive);
+    expect(stillHeld.reduce((sum, unit) => sum + unit.y, 0) / stillHeld.length).toBeCloseTo(enemyY, 1);
+    for (let i = 0; i < 320; i++) sim.tick(0.05);
     const later = sim.fighters.filter((unit) => unit.alive && unit.side === 'player' && (unit.kind === 'warrior' || unit.kind === 'pawn'));
     const laterY = later.reduce((sum, unit) => sum + unit.y, 0) / later.length;
     const enemyLater = sim.fighters.filter((unit) => unit.side === 'enemy' && unit.alive);

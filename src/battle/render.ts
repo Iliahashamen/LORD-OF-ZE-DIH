@@ -10,7 +10,7 @@ import {
   type ViewInset,
 } from '../render/projection';
 import { CASTLE_GATE_X, CASTLE_LADDER_X, CASTLE_TOWER_X, CASTLE_WALL_Y, onBattleRoad } from './maps';
-import type { BattleSim, Fighter } from './sim';
+import { formationOf, formationSlots, type BattleSim, type Fighter } from './sim';
 import {
   battleArtReady,
   pickClip,
@@ -79,6 +79,29 @@ export function drawBattle(ctx: CanvasRenderingContext2D, sim: BattleSim, cam: C
     ctx.lineTo(view.x + 5, view.y - 28);
     ctx.closePath();
     ctx.fill();
+  }
+  if (sim.deployGhost) {
+    const ghost = sim.deployGhost;
+    const reserve = sim.reserves.find((squad) => squad.id === ghost.squadId);
+    const live = sim.fighters.filter((unit) => unit.squadId === ghost.squadId && unit.alive).length;
+    const count = Math.max(1, reserve?.soldiers.length || live || 1);
+    const kind = reserve?.kind ?? sim.fighters.find((unit) => unit.squadId === ghost.squadId)?.kind ?? 'warrior';
+    const slots = formationSlots(count, formationOf(kind), 6);
+    const midX = slots.reduce((sum, slot) => sum + slot.x, 0) / slots.length;
+    const midY = slots.reduce((sum, slot) => sum + slot.y, 0) / slots.length;
+    const ok = sim.inDeployZone(ghost.x, ghost.y);
+    ctx.save();
+    ctx.strokeStyle = ok ? 'rgba(236, 214, 150, 0.85)' : 'rgba(176, 92, 72, 0.8)';
+    ctx.fillStyle = ok ? 'rgba(236, 214, 150, 0.22)' : 'rgba(176, 92, 72, 0.18)';
+    ctx.lineWidth = 1.6;
+    for (const slot of slots) {
+      const view = tileToWorld(ghost.x + slot.x - midX, ghost.y + slot.y - midY);
+      ctx.beginPath();
+      ctx.ellipse(view.x, view.y + 4, 14, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
   }
   for (const shot of sim.shots) {
     const u = Math.min(1, shot.t / Math.max(0.001, shot.dur));

@@ -7,6 +7,8 @@ function scatter(kind: BattleObstacle['kind'], spots: [number, number][]): Battl
 export const CASTLE_WALL_Y = 8;
 export const CASTLE_GATE_X = [15, 16] as const;
 export const CASTLE_TOWER_X = [2, 6, 10, 21, 25, 29] as const;
+export const CASTLE_LADDER_X = [4, 8, 12, 19, 23, 27] as const;
+export const CASTLE_GATE_HP = 2200;
 
 function castleWall(): BattleObstacle[] {
   const wall: BattleObstacle[] = [];

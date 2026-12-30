@@ -304,13 +304,27 @@ export function panCamera(cam: Camera, dx: number, dy: number): void {
 }
 
 export function zoomCameraAt(cam: Camera, viewW: number, viewH: number, screenX: number, screenY: number, direction: 1 | -1): void {
+  zoomCameraBy(cam, viewW, viewH, screenX, screenY, direction > 0 ? ZOOM_FACTOR : 1 / ZOOM_FACTOR);
+}
+
+/** Continuous wheel zoom. `factor` is a multiplier on the current goal. */
+export function zoomCameraBy(cam: Camera, viewW: number, viewH: number, screenX: number, screenY: number, factor: number): void {
   const before = drawZoom(cam.zoom);
   const worldX = (screenX - viewW / 2) / before + cam.x;
   const worldY = (screenY - viewH / 2) / before + cam.y;
-  cam.zoomGoal = stepZoom(cam.zoomGoal, direction);
+  cam.zoomGoal = clampZoom(cam.zoomGoal * factor);
   const after = cam.zoomGoal;
   cam.goalX = worldX - (screenX - viewW / 2) / after;
   cam.goalY = worldY - (screenY - viewH / 2) / after;
+}
+
+/** Keep one world point under a screen pixel while zoom interpolates. */
+export function holdBattlePoint(cam: Camera, viewW: number, viewH: number, screenX: number, screenY: number, worldX: number, worldY: number): void {
+  const zoom = drawZoom(cam.zoom);
+  cam.x = worldX - (screenX - viewW / 2) / zoom;
+  cam.y = worldY - (screenY - viewH / 2) / zoom;
+  cam.goalX = cam.x;
+  cam.goalY = cam.y;
 }
 
 export function jumpCamera(cam: Camera, wx: number, wy: number): void {
@@ -321,11 +335,9 @@ export function jumpCamera(cam: Camera, wx: number, wy: number): void {
 export function tickCamera(cam: Camera, dt: number, mapW: number, mapH: number, viewW: number, viewH: number): void {
   cam.zoom = tweenZoom(cam.zoom, cam.zoomGoal, dt);
   clampCamera(cam, mapW, mapH, viewW, viewH);
-  cam.x = cam.x + (cam.goalX - cam.x) * Math.min(1, dt * 8);
-  cam.y = cam.y + (cam.goalY - cam.y) * Math.min(1, dt * 8);
+  cam.x = cam.x + (cam.goalX - cam.x) * Math.min(1, dt * 10);
+  cam.y = cam.y + (cam.goalY - cam.y) * Math.min(1, dt * 10);
   clampCamera(cam, mapW, mapH, viewW, viewH);
-  cam.x = cam.goalX;
-  cam.y = cam.goalY;
 }
 
 /** World size that never draws a source sprite larger than 1x on screen. */

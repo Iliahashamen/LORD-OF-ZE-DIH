@@ -8,7 +8,7 @@ import {
   worldToScreen,
   type Camera,
 } from '../render/projection';
-import { CASTLE_GATE_X, CASTLE_TOWER_X, CASTLE_WALL_Y, onBattleRoad } from './maps';
+import { CASTLE_GATE_X, CASTLE_LADDER_X, CASTLE_TOWER_X, CASTLE_WALL_Y, onBattleRoad } from './maps';
 import type { BattleSim, Fighter } from './sim';
 import {
   battleArtReady,
@@ -50,7 +50,7 @@ export function drawBattle(ctx: CanvasRenderingContext2D, sim: BattleSim, cam: C
   }
   if (sim.config.map.id === 'hall') {
     const gate = tileToWorld(CASTLE_GATE_X[0] + 0.5, CASTLE_WALL_Y);
-    drawables.push({ y: depthOf(gate.x, gate.y) + 8, draw: () => drawGatehouse(ctx, sim.time, zoom) });
+    drawables.push({ y: depthOf(gate.x, gate.y) + 8, draw: () => drawGatehouse(ctx, sim, zoom) });
     for (const tx of CASTLE_TOWER_X) {
       const tower = tileToWorld(tx, CASTLE_WALL_Y);
       drawables.push({ y: depthOf(tower.x, tower.y) + 10, draw: () => drawTower(ctx, tx, zoom) });
@@ -72,13 +72,50 @@ export function drawBattle(ctx: CanvasRenderingContext2D, sim: BattleSim, cam: C
     ctx.ellipse(view.x, view.y, 12, 6, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
+  for (const shot of sim.shots) {
+    const u = Math.min(1, shot.t / Math.max(0.001, shot.dur));
+    const from = tileToWorld(shot.sx, shot.sy);
+    const to = tileToWorld(shot.tx, shot.ty);
+    const x = from.x + (to.x - from.x) * u;
+    const y = from.y + (to.y - from.y) * u - Math.sin(u * Math.PI) * (18 + Math.hypot(to.x - from.x, to.y - from.y) * 0.08);
+    const ang = Math.atan2(to.y - from.y, to.x - from.x);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    ctx.strokeStyle = '#d8c7a0';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-7, 0);
+    ctx.lineTo(6, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#8a8170';
+    ctx.beginPath();
+    ctx.moveTo(8, 0);
+    ctx.lineTo(4, -2);
+    ctx.lineTo(4, 2);
+    ctx.fill();
+    ctx.restore();
+  }
   for (const fx of sim.fx) {
     const view = tileToWorld(fx.x, fx.y);
-    ctx.fillStyle = fx.kind === 'blood' ? 'rgba(122, 48, 40, 0.8)' : 'rgba(196, 176, 132, 0.8)';
-    ctx.beginPath();
-    ctx.ellipse(view.x, view.y - 8, 4, 3, 0, 0, Math.PI * 2);
-    ctx.fill();
+    if (fx.kind === 'flash') {
+      ctx.fillStyle = `rgba(255, 244, 214, ${Math.max(0, fx.life * 3.2)})`;
+      ctx.beginPath();
+      ctx.arc(view.x, view.y - 10, 9, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (fx.kind === 'spark') {
+      ctx.fillStyle = 'rgba(232, 214, 164, 0.85)';
+      ctx.beginPath();
+      ctx.ellipse(view.x, view.y - 8, 5, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = `rgba(196, 176, 132, ${Math.max(0.15, fx.life)})`;
+      ctx.beginPath();
+      ctx.ellipse(view.x, view.y - 4, 7, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
+  drawClouds(ctx, sim);
   ctx.restore();
 
   ctx.save();
@@ -129,8 +166,26 @@ function drawGround(ctx: CanvasRenderingContext2D, sim: BattleSim, zoom: number)
     for (const [px, py, size] of patches) {
       const aspect = wheat.width / wheat.height;
       const h = size / aspect;
-      ctx.drawImage(wheat.image, wheat.sx, wheat.sy, wheat.width, wheat.height, px * TILE, py * TILE, size, h);
+      const sway = Math.sin(sim.time * 1.35 + px * 0.7) * 3.2;
+      ctx.drawImage(wheat.image, wheat.sx, wheat.sy, wheat.width, wheat.height, px * TILE + sway, py * TILE, size, h);
     }
+  }
+}
+
+function drawClouds(ctx: CanvasRenderingContext2D, sim: BattleSim): void {
+  const mapW = sim.config.map.width * TILE;
+  const mapH = sim.config.map.height * TILE;
+  for (let i = 0; i < 4; i++) {
+    const x = ((sim.time * (14 + i * 3) + i * 280) % (mapW + 360)) - 180;
+    const y = 70 + i * (mapH / 5) + Math.sin(sim.time * 0.2 + i) * 12;
+    const glow = ctx.createRadialGradient(x, y, 20, x, y, 150 + i * 18);
+    glow.addColorStop(0, 'rgba(28, 32, 24, 0.16)');
+    glow.addColorStop(0.55, 'rgba(28, 32, 24, 0.07)');
+    glow.addColorStop(1, 'rgba(28, 32, 24, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 168 + i * 16, 62 + i * 6, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 
@@ -150,7 +205,7 @@ function drawCastleWall(ctx: CanvasRenderingContext2D, sim: BattleSim, zoom: num
   }
   const ladder = propImage('prop.ladder');
   if (ladder) {
-    for (const lx of [4, 8, 12, 19, 23, 27]) {
+    for (const lx of CASTLE_LADDER_X) {
       const view = tileToWorld(lx, CASTLE_WALL_Y);
       drawProp(ctx, ladder, view.x, view.y + 20, 46, zoom);
     }
@@ -164,14 +219,40 @@ function drawTower(ctx: CanvasRenderingContext2D, x: number, zoom: number): void
   if (tower) drawProp(ctx, tower, view.x, view.y + 22, 118, zoom);
 }
 
-function drawGatehouse(ctx: CanvasRenderingContext2D, time: number, zoom: number): void {
-  const gate = propImage('prop.gate');
+function drawGatehouse(ctx: CanvasRenderingContext2D, sim: BattleSim, zoom: number): void {
+  const broken = sim.gateOpen || sim.gateHp <= sim.gateMaxHp * 0.35;
+  const gate = propImage(broken ? 'prop.gateOpen' : 'prop.gate') ?? propImage('prop.gate');
   const view = tileToWorld(CASTLE_GATE_X[0] + 0.5, CASTLE_WALL_Y);
   contactShadow(ctx, view.x, view.y + 18, 70, 16);
-  if (gate) drawProp(ctx, gate, view.x, view.y + 28, 168, zoom);
+  if (gate) drawProp(ctx, gate, view.x, view.y + 28, broken ? 176 : 168, zoom);
   const banner = propImage('prop.bannerEnemy');
-  const wave = Math.sin(time * 3) * 2;
+  const wave = Math.sin(sim.time * 3) * 2;
   if (banner) drawProp(ctx, banner, view.x + 42, view.y - 92 + wave, 40, zoom);
+  const heat = 1 - sim.gateHp / Math.max(1, sim.gateMaxHp);
+  for (let i = 0; i < 7; i++) {
+    const rise = (sim.time * (18 + i * 3) + i * 17) % 46;
+    const px = view.x - 18 + i * 7 + Math.sin(sim.time * 2 + i) * 3;
+    const py = view.y - 36 - rise;
+    ctx.fillStyle = `rgba(78, 72, 66, ${0.28 + heat * 0.28})`;
+    ctx.beginPath();
+    ctx.ellipse(px, py, 10 + rise * 0.12, 7 + rise * 0.08, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(214, 104, 42, ${0.38 + heat * 0.4})`;
+    ctx.beginPath();
+    ctx.ellipse(px + 2, view.y - 22 - (rise % 26), 5, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(242, 196, 92, ${0.28 + heat * 0.3})`;
+    ctx.beginPath();
+    ctx.ellipse(px + 1, view.y - 18 - (rise % 18), 2.5, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (!sim.gateOpen) {
+    const bar = 54;
+    ctx.fillStyle = 'rgba(20, 14, 10, 0.75)';
+    ctx.fillRect(view.x - bar / 2, view.y - 118, bar, 4);
+    ctx.fillStyle = '#c4a46a';
+    ctx.fillRect(view.x - bar / 2, view.y - 118, bar * Math.max(0, sim.gateHp / sim.gateMaxHp), 4);
+  }
 }
 
 function drawTile(ctx: CanvasRenderingContext2D, prop: PropImage, x: number, y: number, w: number, h: number, zoom: number): void {
@@ -268,7 +349,8 @@ function frameOf(sheet: UnitSheet, unit: Fighter, time: number): { frame: FrameR
 }
 
 function drawUnit(ctx: CanvasRenderingContext2D, sim: BattleSim, unit: Fighter, zoom: number): void {
-  const view = tileToWorld(unit.x, unit.y);
+  const ground = tileToWorld(unit.x, unit.y);
+  const view = { x: ground.x, y: ground.y - (unit.climb > 0 ? unit.climb * 26 : 0) };
   const sheet = unitSheet(unit.side, unit.kind);
   const selected = unit.squadId === sim.selected && unit.side === 'player';
   const wantH = unit.kind === 'boss' || unit.kind === 'hero' ? 70 : unit.kind === 'lancer' ? 64 : 58;
@@ -299,7 +381,8 @@ function drawUnit(ctx: CanvasRenderingContext2D, sim: BattleSim, unit: Fighter, 
     const scale = mip.scale;
     const reach = fallback && unit.swing > 0 ? lunge : lunge * 0.35;
     ctx.save();
-    ctx.translate(view.x + Math.cos(angle) * (reach + recoil), view.y + bob + Math.sin(angle) * (reach + recoil));
+    const snap = (value: number) => Math.round(value * zoom) / zoom;
+    ctx.translate(snap(view.x + Math.cos(angle) * (reach + recoil)), snap(view.y + bob + Math.sin(angle) * (reach + recoil)));
     ctx.filter = unit.hurt > 0 ? 'brightness(1.45)' : 'brightness(1.12) saturate(0.92)';
     ctx.drawImage(
       mip.source,

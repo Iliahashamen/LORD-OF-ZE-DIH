@@ -53,6 +53,8 @@ export interface BattleResult {
   lostSoldiers: string[];
   lootGold: number;
   itemsLost: string[];
+  duration: number;
+  heroFallen: boolean;
 }
 
 export type BattleResultHandler = (result: BattleResult) => void;

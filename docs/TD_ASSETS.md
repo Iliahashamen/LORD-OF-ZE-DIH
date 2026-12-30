@@ -21,7 +21,46 @@ Paths in the manifest are relative to `public/assets/td/`.
 - `anchor` is the ground point, as a fraction of width and height. Default `[0.5, 0.85]`.
 - Sheets are horizontal strips, left to right, no padding.
 - PNG with alpha. First load of the whole game stays under about 15 MB.
-- Painted maps are full-bleed. Roads are painted into battle backgrounds. Logic reads JSON, not pixels.
+- Roads belong in the battle map art. Logic reads JSON, not pixels.
+- The renderer uses nearest-neighbour scaling and pixel-perfect zoom. Do not pre-scale pack art.
+
+## Pixel packs, atlases, and Tiled maps
+
+Incoming art is pixel art from licensed packs. Register files in the manifest. A missing key still falls back to a placeholder.
+
+Atlases use Aseprite or TexturePacker JSON (`frames` as a hash or an array):
+
+```json
+{
+  "atlases": {
+    "units": { "file": "atlases/units.png", "data": "atlases/units.json" }
+  },
+  "sprites": {
+    "tower.humans.ranged.1": { "atlas": "units", "frame": "tower_humans_ranged_1", "anchor": [0.5, 0.86] }
+  }
+}
+```
+
+Battle, town, and world maps may be a single image or a Tiled map. Put them in `maps`, or in `sprites` for a plain image:
+
+```json
+{
+  "maps": {
+    "map.battle.rizhon.gate.bg": { "file": "maps/rizhon-gate.tmx", "kind": "tiled" },
+    "map.town.rizhon.bg": { "file": "maps/rizhon-town.png", "kind": "image" }
+  }
+}
+```
+
+Tiled support:
+
+- `.tmx` and Tiled `.json` / `.tmj`
+- orthogonal maps
+- external `.tsx` / `.tsj` tilesets
+- CSV and base64 layer data, including zlib and gzip
+- tile animations and flip flags
+
+Life layers (water shimmer, swaying grass, cloud shadows, birds, smoke, motes) draw on top of the battle map. Attribution for every pack goes in `public/assets/td/CREDITS.md` and `public/assets/td/credits.json`, and shows on the in-game Credits screen.
 
 ## World, town, and battle maps
 

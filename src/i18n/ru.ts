@@ -20,6 +20,7 @@ export const ru: Record<MsgKey, string> = {
   'menu.continue': 'Продолжить',
   'menu.newGame': 'Новая игра',
   'menu.settings': 'Настройки',
+  'menu.credits': 'Авторы',
   'menu.startOver': 'Начать заново?',
   'menu.startOverBody': 'Текущий матч сгорит. Жалеть будет поздно.',
   'menu.confirm': 'Сжечь и начать',
@@ -277,4 +278,7 @@ export const ru: Record<MsgKey, string> = {
   'td.tower.orcs.barracks': 'Боевая яма',
   'td.tower.orcs.magic': 'Шаман',
   'td.tower.orcs.artillery': 'Камнемет',
+  'credits.title': 'Авторы',
+  'credits.lead': 'Пиксельные наборы появятся здесь с автором, лицензией и строкой атрибуции.',
+  'credits.empty': 'Наборы ассетов ещё не подключены.',
 };

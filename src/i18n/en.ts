@@ -18,6 +18,7 @@ export const en = {
   'menu.continue': 'Continue',
   'menu.newGame': 'New Game',
   'menu.settings': 'Settings',
+  'menu.credits': 'Credits',
   'menu.startOver': 'Start over?',
   'menu.startOverBody': 'Your current match will be lost.',
   'menu.confirm': 'Start over',
@@ -275,6 +276,9 @@ export const en = {
   'td.tower.orcs.barracks': 'War Pit',
   'td.tower.orcs.magic': 'Shaman',
   'td.tower.orcs.artillery': 'Boulder Chuck',
+  'credits.title': 'Credits',
+  'credits.lead': 'Pixel art packs will be listed here with author, license, and attribution.',
+  'credits.empty': 'No asset packs are registered yet.',
 } as const;
 
 export type MsgKey = keyof typeof en;

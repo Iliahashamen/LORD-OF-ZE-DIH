@@ -16,7 +16,7 @@
 
 * { box-sizing: border-box; }
 html, body, #app { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #1a120e; color: var(--ink); font-family: 'Lozd Text', 'Times New Roman', serif; font-variant-numeric: lining-nums tabular-nums; }
-#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; image-rendering: pixelated; image-rendering: crisp-edges; }
 #overlay, #ui { position: absolute; inset: 0; pointer-events: none; }
 #ui button, #ui input, #ui textarea, #ui .panel, #ui .hud-card, #ui .modal, #ui .menu-card, #ui .minimap-wrap, #ui .hint, #ui .tooltip, #ui .resbar, #ui .hud-menu, #ui .minimap-cluster, #ui .palantir, #ui .dock, #ui .hero-stack, #ui .hero-slot, #ui .plot-btn, #ui .powers-orb, #ui .powers-screen, #ui .power-book, #ui .power-node { pointer-events: auto; }
 

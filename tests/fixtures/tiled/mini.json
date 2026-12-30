@@ -1,0 +1,28 @@
+{
+  "width": 2,
+  "height": 2,
+  "tilewidth": 16,
+  "tileheight": 16,
+  "tilesets": [
+    {
+      "firstgid": 1,
+      "name": "terrain",
+      "tilewidth": 16,
+      "tileheight": 16,
+      "tilecount": 2,
+      "columns": 2,
+      "image": "terrain.png",
+      "imagewidth": 32,
+      "imageheight": 16
+    }
+  ],
+  "layers": [
+    {
+      "type": "tilelayer",
+      "name": "ground",
+      "width": 2,
+      "height": 2,
+      "data": [1, 2, 2, 1]
+    }
+  ]
+}

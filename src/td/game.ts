@@ -1,9 +1,13 @@
 import { loadSettings, storeSettings, type Settings } from '../save/storage';
 import { getLang, setLang, t, type MsgKey } from '../i18n';
 import { AudioEngine } from '../audio/engine';
-import { Battle, towerCost, type Faction, type TowerLine } from './battle';
+import { Battle, towerCost, type TowerLine } from './battle';
 import { clearCampaign, freshCampaign, homeTown, loadCampaign, storeCampaign, type ConquestSave } from './campaign';
+import { drawMap, drawSprite, loadArt } from './art';
+import { creditsHtml, loadCredits, type CreditsFile } from './credits';
+import { drawLife } from './life';
 import { placeCheck, pointOnPath, type BattleMap } from './path';
+import { applyPixelView, fitPixelView, preparePixelContext, screenToMap, snapZoom, stepZoom, type PixelView } from './pixel';
 import world from './world.json';
 import rizhonTown from './towns/rizhon.json';
 import telkaTown from './towns/telka.json';
@@ -32,7 +36,7 @@ const maps: Record<string, BattleMap> = {
 
 const towns = { rizhon: rizhonTown, telka: telkaTown, bomboklat: bomboklatTown };
 
-type Screen = 'menu' | 'faction' | 'world' | 'town' | 'battle' | 'result';
+type Screen = 'menu' | 'faction' | 'world' | 'town' | 'battle' | 'result' | 'credits';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const ui = document.querySelector<HTMLDivElement>('#ui')!;
@@ -48,7 +52,10 @@ let battleId = '';
 let placing: TowerLine | null = null;
 let selectedTower = 0;
 let ghost = { x: 0, y: 0 };
-let cam = { x: 1600, y: 1000, zoom: 0.42 };
+let cam = { x: 1600, y: 1000, zoom: 1 };
+let view: PixelView = fitPixelView(1600, 900, 1600, 900);
+let credits: CreditsFile = { entries: [] };
+let artTime = 0;
 let drag: { x: number; y: number; cx: number; cy: number } | null = null;
 let last = performance.now();
 let confirmNew = false;
@@ -60,6 +67,7 @@ function resize(): void {
   canvas.style.width = `${window.innerWidth}px`;
   canvas.style.height = `${window.innerHeight}px`;
   ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  preparePixelContext(ctx);
 }
 
 function save(): void {
@@ -85,7 +93,7 @@ function renderUi(): void {
   const gold = campaign?.gold ?? 0;
   const soldiers = campaign?.soldiers.filter((soldier) => soldier.alive).length ?? 0;
   if (screen === 'menu') {
-    ui.innerHTML = `<div class="screen menu-screen"><div class="menu-card panel"><h1 class="title">${t('game.title')}</h1><div class="stack">${campaign ? `<button data-act="continue">${t('menu.continue')}</button><button class="ghost" data-act="new">${t('menu.newGame')}</button>` : `<button data-act="play">${t('menu.play')}</button>`}<button class="ghost" data-act="settings">${t('menu.settings')}</button><button class="ghost" data-act="lang">${getLang() === 'en' ? 'RU' : 'EN'}</button></div></div></div>${settingsOpen ? settingsHtml() : ''}${confirmNew ? `<div class="screen dim"><div class="modal panel"><p>${t('menu.startOverBody')}</p><button data-act="confirm-new">${t('menu.confirm')}</button></div></div>` : ''}`;
+    ui.innerHTML = `<div class="screen menu-screen"><div class="menu-card panel"><h1 class="title">${t('game.title')}</h1><div class="stack">${campaign ? `<button data-act="continue">${t('menu.continue')}</button><button class="ghost" data-act="new">${t('menu.newGame')}</button>` : `<button data-act="play">${t('menu.play')}</button>`}<button class="ghost" data-act="settings">${t('menu.settings')}</button><button class="ghost" data-act="credits">${t('menu.credits')}</button><button class="ghost" data-act="lang">${getLang() === 'en' ? 'RU' : 'EN'}</button></div></div></div>${settingsOpen ? settingsHtml() : ''}${confirmNew ? `<div class="screen dim"><div class="modal panel"><p>${t('menu.startOverBody')}</p><button data-act="confirm-new">${t('menu.confirm')}</button></div></div>` : ''}`;
   } else if (screen === 'faction') {
     ui.innerHTML = `<div class="screen"><div class="menu-card panel"><h1 class="title">${t('setup.yourFaction')}</h1><div class="stack"><button data-act="humans">${t('faction.humans')}</button><button data-act="orcs">${t('faction.orcs')}</button><button class="ghost" disabled>${t('faction.aliens')}</button><button class="ghost" disabled>${t('faction.cyborgs')}</button></div></div></div>`;
   } else if (screen === 'world' || screen === 'town') {
@@ -97,6 +105,8 @@ function renderUi(): void {
       ${selectedTower ? `<div class="td-ring"><button data-act="upgrade">${t('td.upgrade')}</button><button data-act="sell">${t('td.sell')}</button><button data-act="priority">${t('td.priority')}</button></div>` : ''}`;
   } else if (screen === 'result' && battle) {
     ui.innerHTML = `<div class="screen"><div class="menu-card panel"><h1 class="title">${battle.result === 'win' ? t('end.victory') : t('end.defeat')}</h1><p>${battle.result === 'win' ? t('td.spotTaken') : t('td.raidFailed')}</p><button data-act="town">${t('menu.back')}</button></div></div>`;
+  } else if (screen === 'credits') {
+    ui.innerHTML = creditsHtml(credits, { title: t('credits.title'), lead: t('credits.lead'), empty: t('credits.empty'), back: t('menu.back') });
   }
   ui.querySelectorAll<HTMLElement>('[data-act]').forEach((el) => el.addEventListener('click', () => act(el.dataset.act!)));
   ui.querySelectorAll<HTMLInputElement>('[data-set]').forEach((el) => el.addEventListener('input', () => {
@@ -137,8 +147,9 @@ function act(name: string): void {
     campaign = freshCampaign(name);
     save();
     screen = 'world';
-    cam = { x: 1600, y: 1000, zoom: 0.42 };
+    cam = { x: 1600, y: 1000, zoom: snapZoom(fitPixelView(window.innerWidth, window.innerHeight, world.width, world.height).scale) };
   } else if (name === 'menu') screen = 'menu';
+  else if (name === 'credits') screen = 'credits';
   else if (name === 'world') screen = 'world';
   else if (name === 'town') {
     if (battle && campaign) {
@@ -187,15 +198,15 @@ function worldClick(x: number, y: number): void {
 function townClick(x: number, y: number): void {
   const town = towns[townId as keyof typeof towns];
   if (!town) return;
-  const sx = (x / window.innerWidth) * town.width;
-  const sy = (y / window.innerHeight) * town.height;
+  const point = screenToMap(view, x, y);
+  const sx = point.x;
+  const sy = point.y;
   const spot = town.spots.find((item) => Math.hypot(item.x - sx, item.y - sy) < 48);
   if (spot) startBattle(spot.battle);
 }
 
 function battlePoint(x: number, y: number): { x: number; y: number } {
-  const map = battle!.map;
-  return { x: (x / window.innerWidth) * map.width, y: (y / window.innerHeight) * map.height };
+  return screenToMap(view, x, y);
 }
 
 canvas.addEventListener('pointerdown', (event) => {
@@ -242,7 +253,7 @@ canvas.addEventListener('pointerup', (event) => {
 canvas.addEventListener('wheel', (event) => {
   if (screen !== 'world') return;
   event.preventDefault();
-  cam.zoom = Math.max(0.28, Math.min(1.1, cam.zoom * (event.deltaY > 0 ? 0.92 : 1.08)));
+  cam.zoom = stepZoom(cam.zoom, event.deltaY > 0 ? -1 : 1);
 }, { passive: false });
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 window.addEventListener('keydown', (event) => {
@@ -255,14 +266,18 @@ window.addEventListener('keydown', (event) => {
 window.addEventListener('resize', resize);
 
 function drawWorld(): void {
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  preparePixelContext(ctx);
   ctx.fillStyle = '#1d3a28';
   ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
   ctx.save();
-  ctx.translate(window.innerWidth / 2, window.innerHeight / 2);
+  ctx.translate(Math.round(window.innerWidth / 2), Math.round(window.innerHeight / 2));
   ctx.scale(cam.zoom, cam.zoom);
-  ctx.translate(-cam.x, -cam.y);
-  ctx.fillStyle = '#2f5a38';
-  ctx.fillRect(0, 0, world.width, world.height);
+  ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
+  if (!drawMap(ctx, world.background, world.width, world.height, artTime * 1000)) {
+    ctx.fillStyle = '#2f5a38';
+    ctx.fillRect(0, 0, world.width, world.height);
+  }
   ctx.strokeStyle = '#c4a15a';
   ctx.lineWidth = 8;
   ctx.beginPath();
@@ -291,69 +306,99 @@ function drawWorld(): void {
 
 function drawTown(): void {
   const town = towns[townId as keyof typeof towns];
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  preparePixelContext(ctx);
   ctx.fillStyle = '#243828';
   ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
   if (!town) return;
+  view = fitPixelView(window.innerWidth, window.innerHeight, town.width, town.height);
+  applyPixelView(ctx, view, devicePixelRatio);
+  if (!drawMap(ctx, town.background, town.width, town.height, artTime * 1000)) {
+    ctx.fillStyle = '#2c4630';
+    ctx.fillRect(0, 0, town.width, town.height);
+  }
   for (const spot of town.spots) {
-    const x = (spot.x / town.width) * window.innerWidth;
-    const y = (spot.y / town.height) * window.innerHeight;
     const owned = campaign?.owned.includes(spot.battle);
-    ctx.fillStyle = owned ? '#d4b06a' : '#6d4a32';
-    ctx.beginPath();
-    ctx.arc(x, y, 28, 0, Math.PI * 2);
-    ctx.fill();
+    if (!drawSprite(ctx, `ui.spot.${spot.id}`, spot.x, spot.y, 1, artTime * 1000)) {
+      ctx.fillStyle = owned ? '#d4b06a' : '#6d4a32';
+      ctx.beginPath();
+      ctx.arc(spot.x, spot.y, 28, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (!drawSprite(ctx, owned ? `banner.${campaign?.faction}` : 'banner.neutral', spot.x + 18, spot.y - 8, 1, artTime * 1000)) {
+      ctx.fillStyle = '#f3e6c8';
+      ctx.fillRect(spot.x + 16, spot.y - 28, 8, 18);
+    }
     ctx.fillStyle = '#f6ead0';
     ctx.font = '18px serif';
     ctx.textAlign = 'center';
-    ctx.fillText(spot.id, x, y + 48);
+    ctx.fillText(spot.id, spot.x, spot.y + 48);
   }
 }
 
 function drawBattle(): void {
   if (!battle) return;
   const map = battle.map;
-  const sx = window.innerWidth / map.width;
-  const sy = window.innerHeight / map.height;
-  ctx.fillStyle = '#3d5a34';
+  const timeMs = artTime * 1000;
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  preparePixelContext(ctx);
+  ctx.fillStyle = '#1a1612';
   ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
-  ctx.strokeStyle = '#c2a36a';
-  ctx.lineWidth = map.roadWidth * sx;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  map.path.forEach((point, index) => {
-    if (index === 0) ctx.moveTo(point[0] * sx, point[1] * sy);
-    else ctx.lineTo(point[0] * sx, point[1] * sy);
-  });
-  ctx.stroke();
+  view = fitPixelView(window.innerWidth, window.innerHeight, map.width, map.height);
+  applyPixelView(ctx, view, devicePixelRatio);
+  const painted = drawMap(ctx, map.background, map.width, map.height, timeMs);
+  if (!painted) {
+    ctx.fillStyle = '#3d5a34';
+    ctx.fillRect(0, 0, map.width, map.height);
+    ctx.strokeStyle = '#c2a36a';
+    ctx.lineWidth = map.roadWidth;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    map.path.forEach((point, index) => {
+      if (index === 0) ctx.moveTo(point[0], point[1]);
+      else ctx.lineTo(point[0], point[1]);
+    });
+    ctx.stroke();
+  }
+  drawLife(ctx, map, artTime);
   for (const tower of battle.towers) {
-    ctx.fillStyle = battle.faction === 'humans' ? '#3d6cb3' : '#a33b32';
-    ctx.fillRect(tower.x * sx - 16, tower.y * sy - 22, 32, 36);
+    const key = `tower.${battle.faction}.${tower.line}.${tower.level}`;
+    if (!drawSprite(ctx, key, tower.x, tower.y, 1, timeMs)) {
+      ctx.fillStyle = battle.faction === 'humans' ? '#3d6cb3' : '#a33b32';
+      ctx.fillRect(tower.x - 16, tower.y - 22, 32, 36);
+    }
     ctx.fillStyle = '#f3e6c8';
-    ctx.fillRect(tower.x * sx - 16, tower.y * sy - 28, 32 * (tower.hp / tower.maxHp), 4);
+    ctx.fillRect(tower.x - 16, tower.y - 28, 32 * (tower.hp / tower.maxHp), 4);
   }
   for (const creep of battle.creeps) {
     const pos = pointOnPath(map.path, creep.dist);
-    ctx.fillStyle = creep.kind === 'boss' ? '#3a1020' : '#5a4030';
+    const foe = battle.faction === 'humans' ? 'orcs' : 'humans';
+    if (!drawSprite(ctx, `unit.${foe}.${creep.kind}.walk`, pos.x, pos.y, 1, timeMs)) {
+      ctx.fillStyle = creep.kind === 'boss' ? '#3a1020' : '#5a4030';
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, creep.kind === 'boss' ? 16 : 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  const heroKey = battle.faction === 'humans' ? 'hero.humans.kingpupsik.idle' : 'hero.orcs.zazibazazi.idle';
+  if (!drawSprite(ctx, heroKey, battle.hero.x, battle.hero.y, 1, timeMs)) {
+    ctx.fillStyle = '#f0d27a';
     ctx.beginPath();
-    ctx.arc(pos.x * sx, pos.y * sy, creep.kind === 'boss' ? 16 : 9, 0, Math.PI * 2);
+    ctx.arc(battle.hero.x, battle.hero.y, 12, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.fillStyle = '#f0d27a';
-  ctx.beginPath();
-  ctx.arc(battle.hero.x * sx, battle.hero.y * sy, 12, 0, Math.PI * 2);
-  ctx.fill();
   for (const shot of battle.shots) {
     ctx.strokeStyle = '#ffe7a0';
     ctx.beginPath();
-    ctx.moveTo(shot.x * sx, shot.y * sy);
-    ctx.lineTo(shot.tx * sx, shot.ty * sy);
+    ctx.moveTo(shot.x, shot.y);
+    ctx.lineTo(shot.tx, shot.ty);
     ctx.stroke();
   }
   if (placing) {
     const check = placeCheck(map, ghost.x, ghost.y, battle.towers);
     ctx.fillStyle = check.ok ? 'rgba(80,180,80,0.55)' : 'rgba(190,60,50,0.55)';
     ctx.beginPath();
-    ctx.arc(ghost.x * sx, ghost.y * sy, 18, 0, Math.PI * 2);
+    ctx.arc(ghost.x, ghost.y, 18, 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -361,6 +406,7 @@ function drawBattle(): void {
 function frame(now: number): void {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  artTime = now / 1000;
   if (screen === 'battle' && battle) {
     battle.tick(dt);
     if (battle.result) {
@@ -373,6 +419,7 @@ function frame(now: number): void {
   else if (screen === 'town') drawTown();
   else if (screen === 'battle' || screen === 'result') drawBattle();
   else {
+    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
     ctx.fillStyle = '#1a120e';
     ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
   }
@@ -383,6 +430,11 @@ export function bootTd(): void {
   setLang(settings.lang);
   document.body.style.filter = `brightness(${settings.brightness})`;
   resize();
+  cam.zoom = snapZoom(fitPixelView(window.innerWidth, window.innerHeight, world.width, world.height).scale);
   renderUi();
+  void Promise.all([loadArt(), loadCredits()]).then(([, loaded]) => {
+    credits = loaded;
+    renderUi();
+  });
   requestAnimationFrame(frame);
 }

@@ -1,0 +1,1 @@
+{"width": 50, "height": 35, "tilewidth": 64, "tileheight": 64, "tilesets": [], "layers": [{"type": "imagelayer", "name": "ground", "image": "world-bg.png", "x": 0, "y": 0}]}

@@ -36,26 +36,25 @@ function paintTitle(el: HTMLElement): void {
     void document.fonts.ready.then(() => paintTitle(el));
     return;
   }
-  const size = Math.round(parseFloat(getComputedStyle(el).fontSize));
-  const scale = Math.max(1, Math.round(size / NATIVE));
+  const size = Math.max(NATIVE, Math.round(parseFloat(getComputedStyle(el).fontSize)));
   const dpr = pixelRatio();
   const probe = document.createElement('canvas').getContext('2d');
   if (!probe) return;
-  probe.font = `${NATIVE}px "Lozd Display"`;
-  const cssW = Math.ceil(probe.measureText(text).width) + 2;
-  const cssH = NATIVE + 2;
+  probe.font = `${size}px "Lozd Display"`;
+  const cssW = Math.ceil(probe.measureText(text).width) + 4;
+  const cssH = size + 4;
   const src = document.createElement('canvas');
   src.width = cssW * dpr;
   src.height = cssH * dpr;
   const sctx = src.getContext('2d');
   if (!sctx) return;
   sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  sctx.font = `${NATIVE}px "Lozd Display"`;
+  sctx.font = `${size}px "Lozd Display"`;
   sctx.textBaseline = 'top';
   sctx.fillStyle = '#1a3048';
-  sctx.fillText(text, 1, 1);
+  sctx.fillText(text, 2, 2);
   sctx.fillStyle = '#f7f1df';
-  sctx.fillText(text, 0, 0);
+  sctx.fillText(text, 1, 1);
   sctx.setTransform(1, 0, 0, 1, 0, 0);
   snap(sctx, src);
 
@@ -66,17 +65,17 @@ function paintTitle(el: HTMLElement): void {
     canvas.setAttribute('aria-hidden', 'true');
     el.appendChild(canvas);
   }
-  canvas.width = src.width * scale;
-  canvas.height = src.height * scale;
-  canvas.style.width = `${cssW * scale}px`;
-  canvas.style.height = `${cssH * scale}px`;
-  el.style.minWidth = `${cssW * scale}px`;
-  el.style.minHeight = `${cssH * scale}px`;
+  canvas.width = src.width;
+  canvas.height = src.height;
+  canvas.style.width = `${cssW}px`;
+  canvas.style.height = `${cssH}px`;
+  el.style.minWidth = `${cssW}px`;
+  el.style.minHeight = `${cssH}px`;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(src, 0, 0);
   el.classList.add('pixel-title');
 }
 

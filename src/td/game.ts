@@ -7,7 +7,7 @@ import { drawMap, drawSprite, loadArt } from './art';
 import { biomeForTown, drawBattleScene, drawOverview, finishFrame, paintGround, paintKeep, paintSpot, paintTree, paintWorldFallback } from './scene';
 import { Battle, towerCost, type Faction, type ItemId, type PowerId, type TowerLine } from './battle';
 import { applyIncome, battleTier, clearCampaign, comebackGold, equipItem, freshCampaign, grantDrop, incomeRate, loadCampaign, recruitInTown, spotUnlocked, storeCampaign, townUnlocked, type ConquestSave } from './campaign';
-import { placeCheck, type BattleMap } from './path';
+import { distanceToPath, placeCheck, type BattleMap } from './path';
 import { drawTilemap, drawTilemapWorld, rectsFromTilemap, roadFromTilemap, tilemapSize } from './tilemap';
 import world from './world.json';
 import rizhonTown from './towns/rizhon.json';
@@ -137,7 +137,30 @@ function currentHint(): MsgKey | null {
 function hintHtml(): string {
   const key = currentHint();
   if (!key) return '';
-  return `<div class="td-hint">${uiIcon('icon-info')}<b>${t('hint.title')}</b><span>${t(key)}</span><button data-act="hint-skip">${t('hint.skip')}</button></div>`;
+  const where = screen === 'battle' && battle
+    ? (battle.towers.length === 0 ? 'place' : battle.wave === 0 ? 'wave' : 'hold')
+    : screen;
+  return `<div class="td-hint td-hint-${where}">${uiIcon('icon-info')}<span>${t(key)}</span><button class="td-icon" data-act="hint-skip" data-tip="${t('hint.skip')}" aria-label="${t('hint.skip')}">X</button></div>`;
+}
+
+function roadsideSpot(map: BattleMap, towers: { x: number; y: number }[]): { x: number; y: number } | null {
+  let fallback: { x: number; y: number } | null = null;
+  let best: { x: number; y: number } | null = null;
+  let bestDist = -1;
+  for (let y = 48; y < map.height - 48; y += 16) {
+    for (let x = 48; x < map.width - 48; x += 16) {
+      if (!placeCheck(map, x, y, towers).ok) continue;
+      const spot = { x, y };
+      if (!fallback) fallback = spot;
+      if (y < 300 || y > 680 || x < 200 || x > 1400) continue;
+      const dist = distanceToPath(map.path, x, y);
+      if (dist > bestDist) {
+        bestDist = dist;
+        best = spot;
+      }
+    }
+  }
+  return best ?? fallback;
 }
 
 function bindTips(): void {
@@ -175,8 +198,8 @@ function renderUi(): void {
   } else if (screen === 'world' || screen === 'town') {
     const bag = campaign?.bag.map((item) => `<button data-equip="${item}">${t(`td.item.${item}` as MsgKey)}</button>`).join('') ?? '';
     const worn = campaign?.equipped.map((item) => t(`td.item.${item}` as MsgKey)).join(', ') || '—';
-    ui.innerHTML = `<div class="td-bar"><div class="td-stats"><b>${screen === 'town' ? townLabel(townId) : campaign?.faction === 'humans' ? t('town.rizhon') : t('town.bomboklat')}</b><span class="td-stat td-gold" data-tip="${t('hud.gold')}">${uiIcon('icon-gold')}<b>${gold}</b></span><span class="td-stat" data-tip="${t('td.soldiers')}">${soldierIcon(campaign?.faction)}<b>${soldiers}</b></span><span class="td-stat td-gems" data-tip="${t('hud.gems')}">${uiIcon('icon-gem')}<b>${campaign?.gems ?? 0}</b></span><span class="td-stat" data-tip="${t('td.income')}">${uiIcon('icon-wood')}<b>${campaign ? incomeRate(campaign).toFixed(1) : '0'}</b></span></div><button data-act="menu">${t('hud.menu')}</button></div>
-      ${screen === 'town' ? `<button class="td-back" data-act="world">${t('menu.back')}</button><div class="td-town"><button data-act="town-recruit">${t('td.recruit')}</button><span>${t('td.items')}: ${worn}</span>${bag}</div>` : ''}
+    ui.innerHTML = `<div class="td-bar"><div class="td-stats"><b>${screen === 'town' ? townLabel(townId) : campaign?.faction === 'humans' ? t('town.rizhon') : t('town.bomboklat')}</b><span class="td-stat td-gold" data-tip="${t('hud.gold')}">${uiIcon('icon-gold')}<b>${gold}</b></span><span class="td-stat" data-tip="${t('td.soldiers')}">${soldierIcon(campaign?.faction)}<b>${soldiers}</b></span><span class="td-stat td-gems" data-tip="${t('hud.gems')}">${uiIcon('icon-gem')}<b>${campaign?.gems ?? 0}</b></span><span class="td-stat" data-tip="${t('td.income')}">${uiIcon('icon-wood')}<b>${campaign ? incomeRate(campaign).toFixed(1) : '0'}</b></span></div><button class="td-icon" data-act="menu" data-tip="${t('hud.menu')}" aria-label="${t('hud.menu')}">${uiIcon('icon-gear')}</button></div>
+      ${screen === 'town' ? `<button class="td-back" data-act="world">${t('menu.back')}</button><div class="td-town"><button class="td-icon" data-act="town-recruit" data-tip="${t('td.recruit')}" aria-label="${t('td.recruit')}">${soldierIcon(campaign?.faction)}</button><span>${t('td.items')}: ${worn}</span>${bag}</div>` : ''}
       ${incomeNote >= 1 ? `<div class="toast">${t('td.income')} +${Math.floor(incomeNote)}</div>` : ''}
       ${hintHtml()}`;
   } else if (screen === 'loadout' && campaign) {
@@ -187,9 +210,9 @@ function renderUi(): void {
     const preview = waveSummary(battle.preview());
     const waveReady = battle.between > 0 && battle.wave < battle.map.waves;
     const faction = battle.faction;
-    ui.innerHTML = `<div class="td-bar"><div class="td-stats"><span class="td-stat td-gold" data-tip="${t('hud.gold')}">${uiIcon('icon-gold')}<b>${Math.floor(battle.gold)}</b></span><span class="td-stat" data-tip="${t('td.lives')}">${uiIcon('icon-shield')}<b>${battle.lives}</b></span><span class="td-stat" data-tip="${t('td.wave')}">${uiIcon('icon-sword')}<b>${battle.wave}/${battle.map.waves}</b></span><span class="td-stat" data-tip="${t('td.soldiers')}">${soldierIcon(battle.faction)}<b>${battle.freeSoldiers().length}</b></span><span class="td-stat td-gems" data-tip="${t('hud.gems')}">${uiIcon('icon-gem')}<b>${battle.gems}</b></span></div><button class="${waveReady ? 'td-call' : ''}" data-act="wave">${t('td.callWave')}</button><button data-act="recruit">${t('td.recruit')}</button></div>
+    ui.innerHTML = `<div class="td-bar"><div class="td-stats"><span class="td-stat td-gold" data-tip="${t('hud.gold')}">${uiIcon('icon-gold')}<b>${Math.floor(battle.gold)}</b></span><span class="td-stat" data-tip="${t('td.lives')}">${uiIcon('icon-shield')}<b>${battle.lives}</b></span><span class="td-stat" data-tip="${t('td.wave')}">${uiIcon('icon-sword')}<b>${battle.wave}/${battle.map.waves}</b></span><span class="td-stat" data-tip="${t('td.soldiers')}">${soldierIcon(battle.faction)}<b>${battle.freeSoldiers().length}</b></span><span class="td-stat td-gems" data-tip="${t('hud.gems')}">${uiIcon('icon-gem')}<b>${battle.gems}</b></span></div><button class="td-icon ${waveReady ? 'td-call' : ''}" data-act="wave" data-tip="${t('td.callWave')}" aria-label="${t('td.callWave')}">${uiIcon('icon-sword')}</button><button class="td-icon" data-act="recruit" data-tip="${t('td.recruit')}" aria-label="${t('td.recruit')}">${soldierIcon(battle.faction)}</button></div>
       <div class="td-preview">${t('td.nextWave')}: ${preview || '—'}</div>
-      <div class="td-dock">${lines.map((line) => `<button class="${battle!.towers.length === 0 && line === 'ranged' ? 'td-pick' : ''}" data-tower="${line}" data-tip="${t(`td.tip.${line}` as MsgKey)}"><span class="td-slot"><img src="./assets/ui/tower-${faction}-${line}.png" alt="" /></span><span>${t(`td.tower.${faction}.${line}` as MsgKey)} ${towerCost(line)}</span></button>`).join('')}<button data-act="ability" data-tip="${t('td.tip.ability')}"><span class="td-slot"><img src="./assets/ui/icon-sword.png" alt="" /></span><span>${t('td.ability')}</span></button><button data-act="rain" data-tip="${t('td.tip.rain')}"><span class="td-slot"><img src="./assets/ui/icon-gem.png" alt="" /></span><span>${t('td.rain')}</span></button><button data-act="reinforce" data-tip="${t('td.tip.reinforce')}"><span class="td-slot"><img src="./assets/ui/icon-soldier-${faction}.png" alt="" /></span><span>${t('td.reinforce')}</span></button></div>
+      <div class="td-dock">${lines.map((line) => `<button class="${battle!.towers.length === 0 && line === 'ranged' ? 'td-pick' : ''}" data-tower="${line}" data-tip="${t(`td.tip.${line}` as MsgKey)}"><span class="td-slot"><img src="./assets/ui/tower-${faction}-${line}-card.png" alt="" /></span><span class="td-cost">${towerCost(line)}</span></button>`).join('')}<button data-act="ability" data-tip="${t('td.tip.ability')}"><span class="td-slot"><img src="./assets/ui/icon-sword.png" alt="" /></span></button><button data-act="rain" data-tip="${t('td.tip.rain')}"><span class="td-slot"><img src="./assets/ui/icon-gem.png" alt="" /></span></button><button data-act="reinforce" data-tip="${t('td.tip.reinforce')}"><span class="td-slot"><img src="./assets/ui/icon-soldier-${faction}.png" alt="" /></span></button></div>
       ${selectedTower ? `<div class="td-ring"><button data-act="upgrade">${t('td.upgrade')}</button><button data-act="sell">${t('td.sell')}</button><button data-act="priority">${t('td.priority')}</button></div>` : ''}
       ${hintHtml()}`;
   } else if (screen === 'result' && battle) {
@@ -452,6 +475,7 @@ canvas.addEventListener('pointermove', (event) => {
     panVel.y = (nextY - cam.y) * 12;
     cam.x = nextX;
     cam.y = nextY;
+    clampWorldCam();
   }
   if (screen === 'battle') ghost = battlePoint(event.clientX, event.clientY);
 });
@@ -493,6 +517,16 @@ function viewZoom(): number {
   return cam.zoom >= 1 ? Math.max(1, Math.round(cam.zoom)) : cam.zoom;
 }
 
+function clampWorldCam(): void {
+  const zoom = viewZoom();
+  const viewW = window.innerWidth / zoom;
+  const viewH = window.innerHeight / zoom;
+  if (viewW >= world.width) cam.x = world.width / 2;
+  else cam.x = Math.max(viewW / 2, Math.min(world.width - viewW / 2, cam.x));
+  if (viewH >= world.height) cam.y = world.height / 2;
+  else cam.y = Math.max(viewH / 2, Math.min(world.height - viewH / 2, cam.y));
+}
+
 function onWorldScreen(x: number, y: number): boolean {
   const sx = (x - cam.x) * viewZoom() + window.innerWidth / 2;
   const sy = (y - cam.y) * viewZoom() + window.innerHeight / 2;
@@ -514,14 +548,14 @@ function townLabel(id: string): string {
 }
 
 function drawWorld(time: number): void {
-  ctx.fillStyle = '#1d3a28';
+  ctx.fillStyle = '#47aba9';
   ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
   ctx.save();
   ctx.translate(window.innerWidth / 2, window.innerHeight / 2);
   ctx.scale(viewZoom(), viewZoom());
   ctx.translate(-cam.x, -cam.y);
   const near = cam.zoom >= 0.7;
-  ctx.imageSmoothingEnabled = !near;
+  ctx.imageSmoothingEnabled = false;
   const zoom = viewZoom();
   const view = {
     x: cam.x - window.innerWidth / (2 * zoom),
@@ -536,15 +570,17 @@ function drawWorld(time: number): void {
     if (near) paintWorldFallback(ctx, world.width, world.height);
     else drawOverview(ctx, world.width, world.height);
   }
-  ctx.strokeStyle = '#c4a15a';
-  ctx.lineWidth = 10;
-  ctx.beginPath();
-  world.towns.forEach((town, index) => {
-    if (index === 0) ctx.moveTo(town.x, town.y);
-    else ctx.lineTo(town.x, town.y);
-  });
-  ctx.stroke();
-  if (near) {
+  if (!tiled) {
+    ctx.strokeStyle = '#c4a15a';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    world.towns.forEach((town, index) => {
+      if (index === 0) ctx.moveTo(town.x, town.y);
+      else ctx.lineTo(town.x, town.y);
+    });
+    ctx.stroke();
+  }
+  if (near && !tiled) {
     for (const spot of [[900, 420], [2100, 640], [1100, 980], [2200, 1300], [980, 1680], [2100, 1880]] as const) {
       if (!onWorldScreen(spot[0], spot[1])) continue;
       paintTree(ctx, spot[0], spot[1], 1.6, time, biomeForTown(spot[1] < 440 ? 'rizhon' : spot[1] < 880 ? 'telka' : spot[1] < 1320 ? 'batyah' : spot[1] < 1760 ? 'amsterdam' : 'bomboklat'));
@@ -556,10 +592,12 @@ function drawWorld(time: number): void {
     const open = townOpen(town.id);
     const owned = campaign ? townConqueredSafe(town.id) : false;
     const color = !open ? '#6a675f' : owned ? '#c4a15a' : town.id === 'bomboklat' ? '#8d3a32' : town.id === 'rizhon' ? '#2f5f9a' : '#6a5430';
-    ctx.save();
-    ctx.globalAlpha = open ? 1 : 0.55;
-    paintKeep(ctx, town.x, town.y, color);
-    ctx.restore();
+    if (!tiled) {
+      ctx.save();
+      ctx.globalAlpha = open ? 1 : 0.55;
+      paintKeep(ctx, town.x, town.y, color);
+      ctx.restore();
+    }
     if (open && campaign && !campaign.hintsDone && town.id === 'rizhon') {
       ctx.strokeStyle = '#f0d27a';
       ctx.lineWidth = 4;
@@ -569,11 +607,19 @@ function drawWorld(time: number): void {
     }
     if (detail > 0.05) {
       ctx.globalAlpha = detail;
-      ctx.fillStyle = '#f3e6c8';
       ctx.font = '16px "Lozd Pixel", monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(townLabel(town.id), town.x, town.y + 78);
-      if (!open) ctx.fillText(town.locked ? t('menu.comingSoon') : t('td.locked'), town.x, town.y + 108);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#1a3040';
+      ctx.fillStyle = '#f3e6c8';
+      const labelY = town.y + 188;
+      ctx.strokeText(townLabel(town.id), town.x, labelY);
+      ctx.fillText(townLabel(town.id), town.x, labelY);
+      if (!open) {
+        const lock = town.locked ? t('menu.comingSoon') : t('td.locked');
+        ctx.strokeText(lock, town.x, labelY + 28);
+        ctx.fillText(lock, town.x, labelY + 28);
+      }
       ctx.globalAlpha = 1;
     }
   }
@@ -617,6 +663,22 @@ function drawTown(time: number): void {
   finishFrame(ctx, window.innerWidth, window.innerHeight);
 }
 
+function drawMenuBackdrop(): void {
+  const map = maps['telka-farms'];
+  const view = battleView(map);
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#1b6f86';
+  ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+  ctx.save();
+  ctx.translate(view.x, view.y);
+  ctx.scale(view.scale, view.scale);
+  if (!drawTilemap(ctx, 'map.battle.telka.farms', map.width, map.height)) {
+    ctx.fillStyle = '#3f8f46';
+    ctx.fillRect(0, 0, map.width, map.height);
+  }
+  ctx.restore();
+}
+
 function drawBattle(time: number): void {
   if (!battle) return;
   const shake = battle.shake > 0 ? (Math.random() - 0.5) * 8 : 0;
@@ -642,6 +704,7 @@ function frame(now: number): void {
       panVel.x *= Math.max(0, 1 - dt * 4);
       panVel.y *= Math.max(0, 1 - dt * 4);
     }
+    clampWorldCam();
   }
   if (screen === 'battle' && battle) {
     const wave = battle.wave;
@@ -658,10 +721,7 @@ function frame(now: number): void {
   if (screen === 'world') drawWorld(time);
   else if (screen === 'town') drawTown(time);
   else if (screen === 'battle' || screen === 'result') drawBattle(time);
-  else {
-    ctx.fillStyle = '#1a120e';
-    ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
-  }
+  else drawMenuBackdrop();
   requestAnimationFrame(frame);
 }
 
@@ -704,8 +764,8 @@ export function bootTd(): void {
       placeTower() {
         if (!battle) showBattle();
         if (!battle) return;
-        const spot = battle.map.path[Math.floor(battle.map.path.length / 2)] ?? [battle.map.width / 2, battle.map.height / 2];
-        battle.place('ranged', spot[0] + 40, spot[1] + 40);
+        const spot = roadsideSpot(battle.map, battle.towers);
+        if (spot) battle.place('ranged', spot.x, spot.y);
         renderUi();
       },
       showHint() {
@@ -722,12 +782,8 @@ export function bootTd(): void {
       fightWave() {
         if (!battle) showBattle();
         if (!battle) return;
-        const map = battle.map;
-        outer: for (let y = 48; y < map.height - 48; y += 16) {
-          for (let x = 48; x < map.width - 48; x += 16) {
-            if (battle.place('ranged', x, y)) break outer;
-          }
-        }
+        const spot = roadsideSpot(battle.map, battle.towers);
+        if (spot) battle.place('ranged', spot.x, spot.y);
         battle.callWave();
         renderUi();
       },

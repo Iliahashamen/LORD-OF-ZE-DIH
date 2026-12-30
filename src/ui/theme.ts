@@ -6,7 +6,7 @@ const UI = [
   'slot-blue', 'slot-blue-hover', 'slot-blue-down', 'slot-blue-off',
   'btn-small', 'btn-small-hover', 'btn-small-down', 'btn-small-off',
   'ribbon-small', 'ribbon-small-gold',
-  'tiny-blue', 'tiny-red',
+  'tiny-blue', 'tiny-red', 'tiny-blue-hover', 'tiny-red-hover',
   'bar', 'bar-small', 'bar-fill', 'bar-fill-small',
   'cursor', 'cursor-hand',
 ] as const;

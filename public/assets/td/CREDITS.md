@@ -1,6 +1,6 @@
 # Art credits
 
-Telka Bib Farms, the battle sprites, and the pixel interface use Tiny Swords by Pixel Frog. Rizhon Farms still uses the earlier Larchrow maps until the snow pass.
+Telka Bib Farms, the world map, the battle sprites, and the pixel interface use Tiny Swords by Pixel Frog. Rizhon Farms still uses the earlier Larchrow maps until the snow pass.
 
 - Tiny Swords by Pixel Frog - https://pixelfrog-assets.itch.io/tiny-swords
 - Press Start 2P by CodeMan38, SIL Open Font License 1.1 - body text, Latin and Cyrillic

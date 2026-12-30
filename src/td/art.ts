@@ -71,7 +71,7 @@ export async function loadArt(): Promise<void> {
 }
 
 const DEFAULT_MAPS: Record<string, string> = {
-  'map.world.bg': 'maps/world.png',
+  'map.world.bg': 'maps/world-bg.png',
   'map.world.overview': 'maps/world-overview.png',
   'map.town.rizhon.bg': 'maps/town-rizhon.png',
   'map.town.telka.bg': 'maps/town-telka.png',

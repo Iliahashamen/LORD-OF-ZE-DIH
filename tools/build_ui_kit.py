@@ -143,6 +143,51 @@ def _mad(a: list[tuple[int, int, int, int]], b: list[tuple[int, int, int, int]])
     return sum(abs(p[i] - q[i]) for p, q in zip(a, b) for i in range(4)) / (len(a) * 4)
 
 
+PAPER_FILL = (238, 225, 198, 255)
+PAPER_STITCH = {(226, 208, 194, 255), (196, 178, 175, 255)}
+
+
+def clean_paper(im: Image.Image) -> Image.Image:
+    """Replace the stitched plus-grid with the plain paper fill."""
+    out = im.copy()
+    px = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            if px[x, y] in PAPER_STITCH:
+                px[x, y] = PAPER_FILL
+    return out
+
+
+def paper_fill_tile(paper: Image.Image) -> Image.Image:
+    px = paper.load()
+    for y in range(paper.height - 16):
+        for x in range(paper.width - 16):
+            if all(px[x + dx, y + dy] == PAPER_FILL for dy in range(16) for dx in range(16)):
+                return paper.crop((x, y, x + 16, y + 16))
+    tile = Image.new("RGBA", (16, 16), PAPER_FILL)
+    return tile
+
+
+def clean_wood(im: Image.Image) -> Image.Image:
+    """Remove the dashed stitch lines from the wood table face."""
+    out = im.copy()
+    px = out.load()
+
+    def woodish(pixel: tuple[int, int, int, int]) -> bool:
+        return pixel[3] > 200 and pixel[0] > 120 and pixel[1] > 70 and pixel[2] > 50
+
+    for y in range(30, out.height - 30):
+        for x in range(24, out.width - 24):
+            pixel = px[x, y]
+            if pixel[3] > 200 and sum(pixel[:3]) < 210 and pixel[0] < 100:
+                for dy in (-8, -6, -4, 4, 6, 8):
+                    yy = y + dy
+                    if 0 <= yy < out.height and woodish(px[x, yy]):
+                        px[x, y] = px[x, yy]
+                        break
+    return out
+
+
 def seamless_wood_fill(wood: Image.Image, slice_: tuple[int, int, int, int]) -> tuple[Image.Image, Image.Image, Image.Image]:
     """Crop rails and fill from the same rows so the grain continues across the join."""
     top, right, bottom, left = slice_
@@ -208,16 +253,19 @@ def main() -> None:
     os.makedirs(OUT, exist_ok=True)
     slices: dict[str, tuple[int, int, int, int]] = {}
 
-    wood, slices["wood"] = nine(load(os.path.join(SRC, "Wood Table/WoodTable.png")))
+    wood, slices["wood"] = nine(clean_wood(load(os.path.join(SRC, "Wood Table/WoodTable.png"))))
     wood_fill, wood_edge_left, wood_edge_right = seamless_wood_fill(wood, slices["wood"])
-    paper, slices["paper"] = nine(load(os.path.join(SRC, "Papers/RegularPaper.png")))
-    special, slices["special"] = nine(load(os.path.join(SRC, "Papers/SpecialPaper.png")))
+    paper, slices["paper"] = nine(clean_paper(load(os.path.join(SRC, "Papers/RegularPaper.png"))))
+    special, slices["special"] = nine(clean_paper(load(os.path.join(SRC, "Papers/SpecialPaper.png"))))
+    paper_fill = paper_fill_tile(paper)
     blue, slices["blue"] = nine(load(os.path.join(SRC, "Buttons/BigBlueButton_Regular.png")))
     blue_down = match_canvas(nine(load(os.path.join(SRC, "Buttons/BigBlueButton_Pressed.png")))[0], blue)
     red, slices["red"] = nine(load(os.path.join(SRC, "Buttons/BigRedButton_Regular.png")))
     red_down = match_canvas(nine(load(os.path.join(SRC, "Buttons/BigRedButton_Pressed.png")))[0], red)
     small, slices["small"] = nine_solid(load(os.path.join(SRC, "Buttons/SmallBlueSquareButton_Regular.png")), 18)
     small_down = match_canvas(nine_solid(load(os.path.join(SRC, "Buttons/SmallBlueSquareButton_Pressed.png")), 18)[0], small)
+    small_red, _ = nine_solid(load(os.path.join(SRC, "Buttons/SmallRedSquareButton_Regular.png")), 18)
+    small_red_down = match_canvas(nine_solid(load(os.path.join(SRC, "Buttons/SmallRedSquareButton_Pressed.png")), 18)[0], small_red)
     banner, slices["banner"] = nine(load(os.path.join(SRC, "Banners/Banner.png")))
 
     ribbons = load(os.path.join(SRC, "Ribbons/BigRibbons.png"))
@@ -234,6 +282,7 @@ def main() -> None:
         "wood-edge-left.png": wood_edge_left,
         "wood-edge-right.png": wood_edge_right,
         "paper.png": paper,
+        "paper-fill.png": paper_fill,
         "special.png": special,
         "btn.png": blue,
         "btn-hover.png": hover(blue),
@@ -250,6 +299,12 @@ def main() -> None:
         "btn-small-hover.png": hover(small),
         "btn-small-down.png": small_down,
         "btn-small-off.png": disabled(small),
+        "btn-small-red.png": small_red,
+        "btn-small-red-hover.png": hover(small_red),
+        "btn-small-red-down.png": small_red_down,
+        "btn-small-red-off.png": disabled(small_red),
+        "tiny-blue-hover.png": hover(crop_opaque(load(os.path.join(SRC, "Buttons/TinySquareBlueButton.png")))),
+        "tiny-red-hover.png": hover(crop_opaque(load(os.path.join(SRC, "Buttons/TinySquareRedButton.png")))),
         "ribbon-small.png": ribbon_small,
         "ribbon-small-gold.png": ribbon_small_gold,
         "tiny-blue.png": crop_opaque(load(os.path.join(SRC, "Buttons/TinySquareBlueButton.png"))),

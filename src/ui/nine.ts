@@ -111,16 +111,20 @@ function drawNine(
 }
 
 function buttonSkin(button: HTMLButtonElement): Skin | null {
-  if (button.closest('.td-dock')) return null;
-  const small = button.matches('.small, .td-hint button, .td-loadout [data-load], .td-town button, .faction-card button');
+  if (button.closest('.td-dock') || button.closest('.td-hint')) return null;
   const red = button.matches('.danger, .lose, .td-call');
   const pressed = button.matches(':active');
   const hover = button.matches(':hover');
-  let imageName = small ? 'btn-small' : red ? 'btn-red' : 'btn';
-  if (button.disabled) imageName = small ? 'btn-small-off' : 'btn-off';
-  else if (pressed) imageName = small ? 'btn-small-down' : red ? 'btn-red-down' : 'btn-down';
-  else if (hover) imageName = small ? 'btn-small-hover' : red ? 'btn-red-hover' : 'btn-hover';
-  return { image: imageName, slice: small ? SLICES.small : SLICES.btn };
+  if (button.classList.contains('td-icon')) {
+    let imageName = red ? 'tiny-red' : 'tiny-blue';
+    if (pressed || hover) imageName = red ? 'tiny-red-hover' : 'tiny-blue-hover';
+    return { image: imageName, slice: { top: 12, right: 12, bottom: 12, left: 12 } };
+  }
+  let imageName = red ? 'btn-small-red' : 'btn-small';
+  if (button.disabled) imageName = red ? 'btn-small-red-off' : 'btn-small-off';
+  else if (pressed) imageName = red ? 'btn-small-red-down' : 'btn-small-down';
+  else if (hover) imageName = red ? 'btn-small-red-hover' : 'btn-small-hover';
+  return { image: imageName, slice: SLICES.small };
 }
 
 function skinFor(el: HTMLElement): Skin | null {
@@ -130,11 +134,16 @@ function skinFor(el: HTMLElement): Skin | null {
     const imageName = el.classList.contains('gold') ? 'ribbon-gold' : el.classList.contains('red') ? 'ribbon-red' : 'ribbon';
     return { image: imageName, slice: SLICES.ribbon };
   }
-  if (el.matches('.ui-tip, .toast, .td-preview')) return { image: 'ribbon-small', slice: SLICES.ribbonSmall };
-  if (el.matches('.td-stats, .td-dock, .td-hint, .td-town')) return { image: 'paper', slice: SLICES.paper };
+  if (el.matches('.ui-tip, .toast')) return { image: 'ribbon-small', slice: SLICES.ribbonSmall };
+  if (el.matches('.td-stats, .td-hint, .td-preview, .td-cost')) {
+    const gold = el.classList.contains('td-cost') || el.classList.contains('gold');
+    return { image: gold ? 'ribbon-small-gold' : 'ribbon-small', slice: SLICES.ribbonSmall };
+  }
+  if (el.matches('.td-town')) return { image: 'paper', slice: SLICES.paper, fill: 'paper-fill' };
   if (el.matches('.panel, .modal, .menu-card')) {
     return { image: 'wood', slice: SLICES.wood, fill: 'wood-fill', edgeLeft: 'wood-edge-left', edgeRight: 'wood-edge-right' };
   }
+  if (el.matches('.paper, .td-hint-card')) return { image: 'paper', slice: SLICES.paper, fill: 'paper-fill' };
   return null;
 }
 
@@ -188,9 +197,10 @@ const SELECTOR = [
   '.toast',
   '.td-preview',
   '.td-stats',
-  '.td-dock',
   '.td-hint',
+  '.td-cost',
   '.td-town',
+  '.paper',
   'button',
   'input[type="range"]',
 ].join(',');

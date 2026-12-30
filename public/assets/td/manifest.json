@@ -773,6 +773,8 @@
   "maps": {},
   "tilemaps": {
     "map.battle.rizhon.farms": "maps/rizhon-farms.json",
-    "map.battle.telka.farms": "maps/telka-farms.json"
+    "map.battle.telka.farms": "maps/telka-farms.json",
+    "map.world": "maps/world.json",
+    "map.world.overview": "maps/world-overview.json"
   }
 }

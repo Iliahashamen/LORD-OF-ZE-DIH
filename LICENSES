@@ -26,5 +26,9 @@ All sound is generated in the browser with the Web Audio API. No audio files are
 The Battle for Wesnoth
 GPL-2.0-or-later unit, hero, and item art from the Wesnoth project.
 Source: https://github.com/wesnoth/wesnoth
-Used files live under public/assets/wesnoth/.
-Portraits use the Wesnoth top-down 3/4 view. Knights currently use the Heavy Infantry sprite because the loyalist set has no horse frame in that folder. Wolf riders use the Goblin Direwolf Rider. The Orc shaman uses the Troll Shaman.
+Kit: the RIZHON Wesnoth art kit.
+Used files live under public/assets/wesnoth/. License text: public/assets/wesnoth/COPYING
+Portraits use the Wesnoth top-down 3/4 view and are team-colored blue for Humans and red for Orcs.
+Human roster: spearman, swordsman, bowman, pikeman, knight, white mage.
+Orc roster: grunt, archer, warrior, direwolf rider, troll shaman.
+The kit has no white mage, wolf rider, or shaman, so those three portraits come from Wesnoth mainline under the same GPL.

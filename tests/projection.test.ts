@@ -87,4 +87,16 @@ describe('shared 3/4 projection', () => {
     expect(cam.x).toBeGreaterThan(-9999);
     expect(cam.y).toBeLessThan(9999);
   });
+
+  it('keeps the town map inside the play area beside the camp panel', () => {
+    const cam = createCamera();
+    const view = { w: 1440, h: 900 };
+    cam.zoom = 1.1;
+    cam.x = 14 * TOWN_TILE;
+    cam.y = 0;
+    clampCamera(cam, { minX: 0, minY: 0, maxX: 14, maxY: 12 }, view, { left: 10, top: 64, right: 328, bottom: 92 });
+    const hall = cameraToScreen(cam, view, 10.2, 3.3);
+    expect(hall.x).toBeLessThan(view.w - 328);
+    expect(hall.y).toBeGreaterThan(64);
+  });
 });

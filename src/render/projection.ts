@@ -51,6 +51,13 @@ export interface MapBounds {
   maxY: number;
 }
 
+export interface ViewInset {
+  left?: number;
+  top?: number;
+  right?: number;
+  bottom?: number;
+}
+
 export function tileToWorld(tx: number, ty: number): { x: number; y: number } {
   return { x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 };
 }
@@ -224,17 +231,25 @@ export function dragPan(cam: TownCamera, start: { x: number; y: number; cx: numb
   cam.y = snap(start.cy - (sy - start.y) / cam.zoom);
 }
 
-export function clampTownCamera(cam: TownCamera, bounds: MapBounds, view: View): void {
+export function clampTownCamera(cam: TownCamera, bounds: MapBounds, view: View, inset: ViewInset = {}): void {
+  const left = inset.left ?? 0;
+  const top = inset.top ?? 0;
+  const right = inset.right ?? 0;
+  const bottom = inset.bottom ?? 0;
+  const playW = Math.max(1, view.w - left - right);
+  const playH = Math.max(1, view.h - top - bottom);
   const min = townWorldToScreen(bounds.minX, bounds.minY);
   const max = townWorldToScreen(bounds.maxX, bounds.maxY);
-  const halfW = view.w / (2 * cam.zoom);
-  const halfH = view.h / (2 * cam.zoom);
+  const halfW = playW / (2 * cam.zoom);
+  const halfH = playH / (2 * cam.zoom);
+  const shiftX = (left + playW / 2 - view.w / 2) / cam.zoom;
+  const shiftY = (top + playH / 2 - view.h / 2) / cam.zoom;
   const loX = min.x + Math.min(halfW, (max.x - min.x) / 2);
   const hiX = max.x - Math.min(halfW, (max.x - min.x) / 2);
   const loY = min.y + Math.min(halfH, (max.y - min.y) / 2);
   const hiY = max.y - Math.min(halfH, (max.y - min.y) / 2);
-  cam.x = snap(Math.min(hiX, Math.max(loX, cam.x)));
-  cam.y = snap(Math.min(hiY, Math.max(loY, cam.y)));
+  cam.x = snap(Math.min(hiX, Math.max(loX, cam.x + shiftX)) - shiftX);
+  cam.y = snap(Math.min(hiY, Math.max(loY, cam.y + shiftY)) - shiftY);
 }
 
 export function createCamera(): TownCamera;
@@ -257,22 +272,23 @@ export function createCamera(mapW?: number, mapH?: number, viewW?: number, viewH
   return cam;
 }
 
-export function clampCamera(cam: TownCamera, bounds: MapBounds, view: View): void;
+export function clampCamera(cam: TownCamera, bounds: MapBounds, view: View, inset?: ViewInset): void;
 export function clampCamera(cam: Camera, mapW: number, mapH: number, viewW: number, viewH: number): void;
 export function clampCamera(
   cam: Camera | TownCamera,
   a: number | MapBounds,
   b: number | View,
-  c?: number,
+  c?: number | ViewInset,
   d?: number,
 ): void {
   if (typeof a !== 'number') {
-    clampTownCamera(cam, a, b as View);
+    clampTownCamera(cam as TownCamera, a, b as View, typeof c === 'object' && c ? c : {});
     return;
   }
   const battle = cam as Camera;
   const zoom = drawZoom(battle.zoomGoal || battle.zoom);
-  const halfW = (c ?? 0) / (2 * zoom);
+  const viewW = typeof c === 'number' ? c : 0;
+  const halfW = viewW / (2 * zoom);
   const halfH = (d ?? 0) / (2 * zoom);
   if (a <= halfW * 2) battle.goalX = a / 2;
   else battle.goalX = Math.max(halfW, Math.min(a - halfW, battle.goalX));

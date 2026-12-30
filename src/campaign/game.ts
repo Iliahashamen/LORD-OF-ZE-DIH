@@ -28,12 +28,14 @@ import {
   edgePan,
   keyPan,
   holdWorldUnderCursor,
-  lookAt,
   screenToWorldCam,
   snap,
   stepTownZoom,
+  TILT,
+  TOWN_TILE,
   tweenZoom,
   type TownCamera,
+  type ViewInset,
 } from '../render/projection';
 import { heal, healCost, livingCount, recruit, recruitCost } from './roster';
 import { clearCampaign, loadCampaign, storeCampaign } from './save';
@@ -52,7 +54,8 @@ let settings: Settings = loadSettings();
 let screen: Screen = 'menu';
 let state: CampaignState | null = loadCampaign();
 let placing: PlaceableKind | null = null;
-let ghost = { x: 0, y: 0, ok: false };
+let ghost = { x: 0, y: 0, ok: false, reason: 'ok' as 'ok' | 'radius' | 'overlap' | 'bounds' | 'cost' | 'kind' };
+const rising = new Map<number, number>();
 let pending: DistrictId | null = null;
 let lastResult: BattleResult | null = null;
 let lastIncome = { gold: 0, food: 0 };
@@ -68,6 +71,9 @@ let paused = false;
 const fromMenu = new URLSearchParams(location.search).get('town') === '1';
 const peasants: Peasant[] = spawnPeasants();
 let townTime = 0;
+let hoverHint = '';
+
+const TOWN_INSET: ViewInset = { left: 10, top: 64, right: 328, bottom: 92 };
 
 function resize(): void {
   canvas.width = Math.floor(window.innerWidth * devicePixelRatio);
@@ -78,15 +84,35 @@ function resize(): void {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   canvas.style.imageRendering = 'auto';
+  if (screen === 'town') lookAtCamp();
 }
 
 function view() {
   return { w: window.innerWidth, h: window.innerHeight };
 }
 
+function townBounds() {
+  return { minX: 0, minY: 0, maxX: MAP.w, maxY: MAP.h };
+}
+
+function clampTown(): void {
+  clampCamera(cam, townBounds(), view(), TOWN_INSET);
+}
+
 function lookAtCamp(): void {
-  lookAt(cam, 3.2, 7.4);
-  clampCamera(cam, { minX: 0, minY: 0, maxX: MAP.w, maxY: MAP.h }, view());
+  const area = view();
+  const playW = Math.max(1, area.w - (TOWN_INSET.left ?? 0) - (TOWN_INSET.right ?? 0));
+  const playH = Math.max(1, area.h - (TOWN_INSET.top ?? 0) - (TOWN_INSET.bottom ?? 0));
+  const mapW = MAP.w * TOWN_TILE;
+  const mapH = MAP.h * TOWN_TILE * TILT;
+  const zoom = Math.max(0.72, Math.min(playW / mapW, playH / mapH));
+  cam.zoom = zoom;
+  cam.zoomGoal = zoom;
+  const playCx = (TOWN_INSET.left ?? 0) + playW / 2;
+  const playCy = (TOWN_INSET.top ?? 0) + playH / 2;
+  cam.x = snap(mapW / 2 - (playCx - area.w / 2) / zoom);
+  cam.y = snap(mapH / 2 - (playCy - area.h / 2) / zoom);
+  clampTown();
 }
 
 function screenToWorld(sx: number, sy: number): { x: number; y: number } {
@@ -98,25 +124,25 @@ function project(x: number, y: number, z = 0): { x: number; y: number } {
 }
 
 const SCENERY = [
-  { key: 'scenery.tree', x: 4.5, y: 8.3 },
-  { key: 'scenery.treeB', x: 0.8, y: 4.2 },
-  { key: 'scenery.treeC', x: 6.2, y: 3.6 },
-  { key: 'scenery.tree', x: 9.6, y: 8.8 },
-  { key: 'scenery.treeB', x: 12.4, y: 6.8 },
-  { key: 'scenery.treeC', x: 0.9, y: 10.2 },
-  { key: 'scenery.tree', x: 12.8, y: 10.4 },
-  { key: 'scenery.house', x: 1.7, y: 8.5 },
-  { key: 'scenery.stone', x: 5.1, y: 6.2 },
-  { key: 'scenery.hut', x: 1.5, y: 6.3 },
-  { key: 'scenery.gable', x: 6.9, y: 5.4 },
-  { key: 'scenery.bush', x: 2.6, y: 4.6 },
-  { key: 'scenery.bush', x: 7.6, y: 9.4 },
-  { key: 'scenery.bush', x: 11.4, y: 8.1 },
+  { key: 'scenery.tree', x: 4.6, y: 9.1 },
+  { key: 'scenery.treeB', x: 0.7, y: 3.6 },
+  { key: 'scenery.treeC', x: 6.4, y: 3.2 },
+  { key: 'scenery.tree', x: 9.8, y: 9.2 },
+  { key: 'scenery.treeB', x: 12.6, y: 6.6 },
+  { key: 'scenery.treeC', x: 0.8, y: 10.6 },
+  { key: 'scenery.tree', x: 12.9, y: 10.5 },
+  { key: 'scenery.house', x: 0.95, y: 9.35 },
+  { key: 'scenery.stone', x: 5.7, y: 5.85 },
+  { key: 'scenery.hut', x: 0.85, y: 5.15 },
+  { key: 'scenery.gable', x: 6.35, y: 8.55 },
+  { key: 'scenery.bush', x: 2.4, y: 4.1 },
+  { key: 'scenery.bush', x: 7.8, y: 9.6 },
+  { key: 'scenery.bush', x: 11.6, y: 8.3 },
 ];
 
 function onRoad(x: number, y: number): boolean {
   const campRoad = y === 7 && x >= 3 && x <= 10;
-  const farmRoad = x === 8 && y >= 4 && y <= 7;
+  const farmRoad = x === 8 && y >= 5 && y <= 7;
   const hallRoad = x === 10 && y >= 3 && y <= 7;
   const yard = y === 8 && x >= 2 && x <= 5;
   return campRoad || farmRoad || hallRoad || yard;
@@ -129,12 +155,13 @@ function onDirt(x: number, y: number): boolean {
 function drawCell(x: number, y: number, fill: string, tile: string): void {
   const a = project(x, y);
   const b = project(x + 1, y + 1);
-  const w = b.x - a.x;
-  const h = b.y - a.y;
-  if (!drawTile(ctx, tile, a.x, a.y, w + 1, h + 1)) {
-    ctx.fillStyle = fill;
-    ctx.fillRect(a.x, a.y, w + 1, h + 1);
-  }
+  const left = Math.floor(a.x);
+  const top = Math.floor(a.y);
+  const width = Math.ceil(b.x) - left + 2;
+  const height = Math.ceil(b.y) - top + 2;
+  ctx.fillStyle = fill;
+  ctx.fillRect(left, top, width, height);
+  drawTile(ctx, tile, left, top, width, height);
 }
 
 function drawWorldEllipse(x: number, y: number, radius: number, stroke: string, fill?: string): void {
@@ -166,7 +193,7 @@ function save(): void {
 }
 
 function outlined(text: string, x: number, y: number, fill = '#f4fbff'): void {
-  ctx.font = '12px "Lozd Pixel", monospace';
+  ctx.font = '15px "Lozd Text", serif';
   ctx.textAlign = 'center';
   ctx.lineWidth = 3;
   ctx.strokeStyle = '#1b1b24';
@@ -184,21 +211,38 @@ function buildingName(kind: string): string {
 }
 
 function drawTown(): void {
-  ctx.fillStyle = '#1c2830';
+  ctx.fillStyle = '#3d4a32';
   ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
   if (!state) return;
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  for (let y = 0; y < MAP.h; y++) {
-    for (let x = 0; x < MAP.w; x++) {
-      const field = FIELDS.some((spot) => Math.hypot(spot.x - x, spot.y - y) < spot.r);
-      const tile = onRoad(x, y) ? 'tile.road' : field ? 'tile.field' : onDirt(x, y) ? 'tile.dirt' : (x + y) % 2 === 0 ? 'tile.grass' : 'tile.grassB';
-      drawCell(x, y, field ? '#8a7a3a' : '#4a5a38', tile);
+  for (let y = -8; y < MAP.h + 8; y++) {
+    for (let x = -8; x < MAP.w + 8; x++) {
+      const inside = x >= 0 && y >= 0 && x < MAP.w && y < MAP.h;
+      const tile = inside && onRoad(x, y)
+        ? 'tile.road'
+        : inside && onDirt(x, y)
+          ? 'tile.dirt'
+          : 'tile.grass';
+      drawCell(x, y, '#4a5a38', tile);
     }
+  }
+  for (const spot of FIELDS) {
+    const a = project(spot.x - spot.r, spot.y - spot.r);
+    const b = project(spot.x + spot.r, spot.y + spot.r);
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse((a.x + b.x) / 2, (a.y + b.y) / 2, Math.abs(b.x - a.x) / 2, Math.abs(b.y - a.y) / 2, 0, 0, Math.PI * 2);
+    ctx.clip();
+    if (!drawTile(ctx, 'tile.fieldPatch', a.x, a.y, b.x - a.x, b.y - a.y)) {
+      ctx.fillStyle = '#8a7a3a';
+      ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    }
+    ctx.restore();
   }
 
   const keep = state.buildings.find((building) => building.kind === 'keep');
-  if (keep) drawWorldEllipse(keep.x, keep.y, 5.2, 'rgba(220, 200, 120, 0.45)');
+  if (placing && keep) drawWorldEllipse(keep.x, keep.y, 5.2, 'rgba(220, 200, 120, 0.28)');
 
   const drawables = depthByFootY([
     ...state.buildings.map((building) => ({ y: building.y, kind: 'b' as const, building })),
@@ -210,12 +254,18 @@ function drawTown(): void {
   for (const item of drawables) {
     if (item.kind === 'b') {
       const p = project(item.building.x, item.building.y);
-      if (!drawSprite(ctx, `building.${item.building.kind}`, p.x, p.y, cam.zoom)) {
+      const born = rising.get(item.building.id);
+      const age = born == null ? 1 : Math.min(1, (townTime - born) / 0.55);
+      ctx.save();
+      ctx.globalAlpha = 0.35 + 0.65 * age;
+      const scale = cam.zoom * (0.55 + 0.45 * age);
+      if (!drawSprite(ctx, `building.${item.building.kind}`, p.x, p.y, scale)) {
         ctx.fillStyle = '#6a5a48';
         ctx.fillRect(p.x - 16, p.y - 36, 32, 24);
         ctx.fillStyle = '#8a4030';
         ctx.fillRect(p.x - 18, p.y - 48, 36, 14);
       }
+      ctx.restore();
       outlined(buildingName(item.building.kind), p.x, p.y + 14);
     } else if (item.kind === 's') {
       const p = project(item.item.x, item.item.y);
@@ -251,21 +301,21 @@ function drawTown(): void {
 
   if (placing) {
     const def = BUILDINGS[placing];
-    const tone = ghost.ok ? 'rgba(80, 220, 90, 0.9)' : 'rgba(220, 70, 70, 0.9)';
-    drawWorldEllipse(ghost.x, ghost.y, def.radius, tone);
+    const tone = ghost.ok ? 'rgba(80, 220, 90, 0.95)' : 'rgba(220, 70, 70, 0.95)';
+    const fill = ghost.ok ? 'rgba(80, 220, 90, 0.18)' : 'rgba(220, 70, 70, 0.22)';
+    drawWorldEllipse(ghost.x, ghost.y, def.radius, tone, fill);
+    drawWorldEllipse(ghost.x, ghost.y, def.footprint, tone, ghost.ok ? 'rgba(80, 220, 90, 0.38)' : 'rgba(220, 70, 70, 0.42)');
     const a = project(ghost.x - def.footprint, ghost.y - def.footprint);
     const b = project(ghost.x + def.footprint, ghost.y + def.footprint);
-    ctx.fillStyle = ghost.ok ? 'rgba(80, 220, 90, 0.35)' : 'rgba(220, 70, 70, 0.35)';
-    ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
     ctx.strokeStyle = tone;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 3;
     ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
-    drawWorldEllipse(ghost.x, ghost.y, def.footprint, tone);
     const p = project(ghost.x, ghost.y);
     ctx.save();
-    ctx.globalAlpha = 0.8;
+    ctx.globalAlpha = 0.82;
     drawSprite(ctx, `building.${placing}`, p.x, p.y, cam.zoom);
     ctx.restore();
+    if (!ghost.ok) outlined(t(`camp.why.${ghost.reason}` as MsgKey), pointer.x, pointer.y - 18, '#ff8a80');
   }
 
   drawSmoke();
@@ -340,9 +390,9 @@ function renderUi(): void {
         <div class="row">${camp.bag.map((item) => `<button data-equip="${item}">${t('td.equip')} ${itemName(item)}</button>`).join('')}</div>
         ${camp.won ? `<p>${t('camp.won')}</p>` : `<p>${t('camp.next')}: ${next ? districtName(next) : '—'}</p>`}
       </div>
-      <div class="camp-build">${PLACEABLE.map((kind) => `<button data-build="${kind}">${buildingName(kind)} ${BUILDINGS[kind].gold} ${t('camp.goldShort')} ${BUILDINGS[kind].food} ${t('camp.foodShort')}</button>`).join('')}<button data-act="cancel">${t('camp.cancel')}</button></div>
+      <div class="camp-build">${PLACEABLE.map((kind) => `<button data-build="${kind}" title="${t(`camp.fx.${kind}` as MsgKey)}">${buildingName(kind)} ${BUILDINGS[kind].gold}${t('camp.goldShort')} ${BUILDINGS[kind].food}${t('camp.foodShort')}</button>`).join('')}<button data-act="cancel">${t('camp.cancel')}</button></div>
       ${toast ? `<div class="camp-toast">${toast}</div>` : ''}
-      <div class="camp-hint">${placing ? t('camp.placeHint') : t('camp.townHint')}</div>`;
+      <div class="camp-hint">${placing ? t('camp.placeHint') : hoverHint || t('camp.townHint')}</div>`;
   } else if (screen === 'prep' && state && pending) {
     ui.innerHTML = `<div class="camp-modal"><div class="card"><h1 class="title">${districtName(pending)}</h1><p>${state.fed ? t('camp.fed') : t('camp.hungry')}</p><p>${t('camp.squad')} ${livingCount(state)}</p><button data-act="fight">${t('td.fight')}</button><button class="ghost" data-act="town">${t('menu.back')}</button></div></div>`;
   } else if (screen === 'result' && lastResult) {
@@ -502,7 +552,25 @@ function onPointer(event: PointerEvent): void {
   const world = screenToWorld(event.clientX, event.clientY);
   ghost.x = world.x;
   ghost.y = world.y;
-  if (placing) ghost.ok = canPlace(state, placing, world.x, world.y).ok;
+  if (placing) {
+    const check = canPlace(state, placing, world.x, world.y);
+    ghost.ok = check.ok;
+    ghost.reason = check.reason;
+  } else {
+    const hovered = state.buildings.find((building) => Math.hypot(building.x - world.x, building.y - world.y) < BUILDINGS[building.kind].footprint + 0.35);
+    const nextHint = hovered
+      ? t('camp.hoverIncome', {
+        name: buildingName(hovered.kind),
+        gold: incomeTick(state).byBuilding.find((row) => row.id === hovered.id)?.gold ?? 0,
+        food: incomeTick(state).byBuilding.find((row) => row.id === hovered.id)?.food ?? 0,
+      })
+      : '';
+    if (nextHint !== hoverHint) {
+      hoverHint = nextHint;
+      const hint = ui.querySelector('.camp-hint');
+      if (hint) hint.textContent = hoverHint || t('camp.townHint');
+    }
+  }
   if (event.type === 'pointerdown') {
     drag = { x: event.clientX, y: event.clientY, cx: cam.x, cy: cam.y, pan: false, button: event.button };
     return;
@@ -513,7 +581,7 @@ function onPointer(event: PointerEvent): void {
     if (drag.pan || Math.hypot(dx, dy) > DRAG_THRESHOLD) {
       drag.pan = true;
       dragPan(cam, drag, event.clientX, event.clientY);
-      clampCamera(cam, { minX: 0, minY: 0, maxX: MAP.w, maxY: MAP.h }, view());
+      clampTown();
     }
   }
 }
@@ -538,10 +606,12 @@ function onPointerUp(event: PointerEvent): void {
   const world = screenToWorld(event.clientX, event.clientY);
   if (placing) {
     if (placeBuilding(state, placing, world.x, world.y)) {
+      const built = state.buildings[state.buildings.length - 1];
+      if (built) rising.set(built.id, townTime);
       toast = t('camp.built');
       placing = null;
       save();
-    } else toast = t('camp.badPlace');
+    } else toast = t(`camp.why.${canPlace(state, placing, world.x, world.y).reason}` as MsgKey);
     renderUi();
     return;
   }
@@ -559,7 +629,7 @@ function panCamera(dt: number): void {
   const keysMove = keyPan(keys);
   const edge = edgePan(pointer.x, pointer.y, view(), pointer.inside);
   applyPan(cam, keysMove.dx + edge.dx, keysMove.dy + edge.dy, dt);
-  clampCamera(cam, { minX: 0, minY: 0, maxX: MAP.w, maxY: MAP.h }, view());
+  clampTown();
 }
 
 function cancelPlace(event?: Event): void {
@@ -638,7 +708,7 @@ export function bootCampaign(): void {
       holdWorldUnderCursor(cam, view(), zoomAnchor.sx, zoomAnchor.sy, zoomAnchor.x, zoomAnchor.y);
       if (cam.zoom === cam.zoomGoal) zoomAnchor = null;
     }
-    clampCamera(cam, { minX: 0, minY: 0, maxX: MAP.w, maxY: MAP.h }, view());
+    clampTown();
     if (screen === 'town' || screen === 'prep' || screen === 'result') drawTown();
     else if (screen !== 'battle') {
       ctx.fillStyle = '#1a120e';

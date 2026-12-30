@@ -2,10 +2,15 @@
   image-rendering: auto;
   filter: saturate(0.9) contrast(0.97);
 }
-.camp-bar, .camp-panel, .camp-build, .camp-toast, .camp-hint {
+.camp-bar, .camp-panel, .camp-build, .camp-toast, .camp-hint, .camp-modal .card {
   position: absolute;
   z-index: 6;
   pointer-events: auto;
+  color: #efe4c8;
+  font-family: 'Lozd Text', 'Palatino Linotype', serif;
+  text-shadow: 0 1px 0 #1a1612;
+}
+.camp-bar, .camp-panel, .camp-build, .camp-toast, .camp-hint {
   white-space: nowrap;
 }
 .camp-bar {
@@ -13,73 +18,117 @@
   left: 8px;
   right: 8px;
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: center;
-  color: #f4fbff;
-  text-shadow: 1px 1px 0 #1b1b24, 2px 2px 0 #1b1b24;
+  justify-content: flex-start;
+  min-height: 44px;
+  padding: 6px 12px;
   font-size: 16px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 32%),
+    linear-gradient(180deg, #3e3830, #26211c);
+  border: 2px solid #6e675c;
+  box-shadow: inset 0 0 0 2px #1a1612, inset 0 1px 0 #cfc3a8, 0 8px 18px rgba(0, 0, 0, 0.45);
 }
 .camp-bar b, .camp-panel b, .camp-build b, .camp-hint, .camp-toast {
   font-weight: 400;
   white-space: nowrap;
 }
+.camp-bar b {
+  font-family: 'Lozd Display', 'Lozd Text', serif;
+  font-size: 18px;
+  letter-spacing: 0.04em;
+}
 .camp-panel {
-  top: 56px;
+  top: 60px;
   right: 8px;
-  width: 340px;
-  max-height: calc(100vh - 150px);
+  width: 312px;
+  max-height: calc(100vh - 168px);
   overflow: auto;
-  padding: 10px;
-  color: #f4fbff;
-  background: rgba(18, 22, 28, 0.82);
-  border: 2px solid #1b1b24;
-  text-shadow: 1px 1px 0 #1b1b24;
+  padding: 12px 12px 14px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 32%),
+    linear-gradient(180deg, #3e3830, #26211c);
+  border: 2px solid #6e675c;
+  box-shadow: inset 0 0 0 2px #1a1612, inset 0 1px 0 #cfc3a8, 0 8px 18px rgba(0, 0, 0, 0.45);
+  white-space: normal;
+}
+.camp-panel b {
+  display: block;
+  text-align: center;
+  font-family: 'Lozd Display', 'Lozd Text', serif;
+  font-size: 20px;
+  margin-bottom: 8px;
 }
 .camp-panel .row, .camp-build {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
+  justify-content: center;
 }
-.camp-panel button, .camp-build button, .camp-bar button {
-  min-height: 48px;
-  height: 48px;
-  min-width: 72px;
-  padding: 8px 10px;
-  font-size: 12px;
+.camp-panel button, .camp-build button, .camp-bar button, .camp-modal button {
+  appearance: none;
+  min-height: 40px;
+  height: 40px;
+  min-width: 88px;
+  padding: 0 12px;
+  border: 0;
+  box-shadow: inset 0 0 0 2px #c4b48a;
+  background: linear-gradient(180deg, #6a5a3a, #3a3020);
+  color: #f6e7b8;
+  font-family: 'Lozd Text', serif;
+  font-size: 15px;
+  text-align: center;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.camp-bar button {
+  margin-left: auto;
+}
+.camp-bar button + button {
+  margin-left: 0;
 }
 .camp-build {
   left: 8px;
+  right: 328px;
   bottom: 8px;
   padding: 8px;
-  background: rgba(18, 22, 28, 0.82);
-  border: 2px solid #1b1b24;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 32%),
+    linear-gradient(180deg, #3e3830, #26211c);
+  border: 2px solid #6e675c;
+  box-shadow: inset 0 0 0 2px #1a1612, inset 0 1px 0 #cfc3a8;
+}
+.camp-build button {
+  min-width: 0;
+  max-width: 100%;
 }
 .camp-toast, .camp-hint {
   left: 50%;
   transform: translateX(-50%);
-  padding: 8px 12px;
-  color: #f4fbff;
-  background: rgba(18, 22, 28, 0.88);
-  border: 2px solid #1b1b24;
-  text-shadow: 1px 1px 0 #1b1b24;
-  font-size: 14px;
-}
-.camp-toast { top: 56px; }
-.camp-hint {
-  bottom: 72px;
-  max-width: min(560px, calc(100vw - 32px));
-  white-space: normal;
+  padding: 8px 14px;
+  background: linear-gradient(180deg, #3e3830, #26211c);
+  border: 2px solid #6e675c;
+  box-shadow: inset 0 0 0 2px #1a1612;
+  font-size: 16px;
   text-align: center;
-  line-height: 1.3;
+}
+.camp-toast { top: 60px; }
+.camp-hint {
+  bottom: 64px;
+  max-width: min(620px, calc(100vw - 360px));
+  white-space: normal;
+  line-height: 1.35;
 }
 .camp-panel p, .camp-panel span, .camp-income {
   display: block;
-  margin: 4px 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: clip;
-  font-size: 12px;
+  margin: 6px 0;
+  white-space: normal;
+  overflow: visible;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.35;
 }
 .camp-modal {
   position: absolute;
@@ -92,17 +141,22 @@
   z-index: 8;
 }
 .camp-modal .card {
-  min-width: 320px;
-  padding: 16px;
-  background: rgba(18, 22, 28, 0.94);
-  border: 2px solid #1b1b24;
-  color: #f4fbff;
+  position: relative;
+  min-width: 340px;
+  padding: 18px;
+  background: linear-gradient(180deg, #3e3830, #26211c);
+  border: 2px solid #6e675c;
+  box-shadow: inset 0 0 0 2px #1a1612, inset 0 1px 0 #cfc3a8;
   text-align: center;
-  text-shadow: 1px 1px 0 #1b1b24, 2px 2px 0 #1b1b24;
 }
 .camp-modal p, .camp-modal h1, .camp-modal button {
   white-space: nowrap;
-  color: #f4fbff !important;
-  text-shadow: 1px 1px 0 #1b1b24, 2px 2px 0 #1b1b24;
+  color: #f6e7b8 !important;
   opacity: 1;
+  font-size: 16px;
+}
+.camp-modal h1 {
+  font-family: 'Lozd Display', 'Lozd Text', serif;
+  font-size: 26px;
+  margin: 0 0 10px;
 }

@@ -67,6 +67,21 @@ def noise(width: int, height: int, scale: int, seed: int) -> np.ndarray:
     return np.array(image).astype(np.float32) / 255
 
 
+def make_seamless(image: Image.Image, band: int = 12) -> Image.Image:
+    arr = np.array(image).astype(np.float32)
+    out = arr.copy()
+    height, width = arr.shape[:2]
+    for i in range(band):
+        t = i / band
+        mix_x = (arr[:, i] + arr[:, width - 1 - i]) * 0.5
+        out[:, i] = mix_x * (1 - t) + arr[:, i] * t
+        out[:, width - 1 - i] = mix_x * (1 - t) + arr[:, width - 1 - i] * t
+        mix_y = (arr[i, :] + arr[height - 1 - i, :]) * 0.5
+        out[i, :] = mix_y * (1 - t) + arr[i, :] * t
+        out[height - 1 - i, :] = mix_y * (1 - t) + arr[height - 1 - i, :] * t
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), image.mode)
+
+
 def ground_tile(kind: str, seed: int, size: int = 64) -> Image.Image:
     n1 = noise(size, size, 16, seed)
     n2 = noise(size, size, 5, seed + 11)
@@ -83,7 +98,7 @@ def ground_tile(kind: str, seed: int, size: int = 64) -> Image.Image:
         c1 = np.array([132, 110, 78], dtype=np.float32)
     rgb = c0 + (c1 - c0) * mix[..., None]
     tile = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
-    return grade(tile, sat=0.9, warm=0.8, contrast=0.98)
+    return make_seamless(grade(tile, sat=0.9, warm=0.8, contrast=0.98), band=10)
 
 
 def prepared(path: Path, height: int) -> Image.Image:
@@ -144,7 +159,9 @@ def main() -> None:
     ground_tile("dirt", 7).save(out / "tile-road.png")
     ground_tile("dirt", 29).save(out / "tile-dirt.png")
     wheat = grade(open_png(kit / "ground/wheat_field_tile.png"), sat=0.7, warm=0.85, contrast=0.94)
-    wheat.resize((64, 64), Image.Resampling.LANCZOS).save(out / "tile-field.png")
+    wheat_tile = make_seamless(wheat.resize((128, 128), Image.Resampling.LANCZOS), band=22)
+    wheat_tile.resize((64, 64), Image.Resampling.LANCZOS).save(out / "tile-field.png")
+    make_seamless(wheat.resize((256, 256), Image.Resampling.LANCZOS), band=28).save(out / "field-patch.png")
 
     house_front = prepared(kit / "buildings/house_halftimber_front_b.png", 112)
     house_slate = prepared(kit / "buildings/house_halftimber_front_c.png", 108)
@@ -182,16 +199,17 @@ def main() -> None:
 
     trim(tower).save(out / "tower.png")
 
-    keep = canvas(180, 150)
-    paste(keep, tower, 0, 8)
-    paste(keep, tower, 108, 8)
-    paste(keep, house_front, 42, 28)
+    keep_house = house_front.resize((max(1, round(house_front.width * 0.78)), max(1, round(house_front.height * 0.78))), Image.Resampling.LANCZOS)
+    keep = canvas(214, 156)
+    paste(keep, tower, 0, 4)
+    paste(keep, tower, 142, 4)
+    paste(keep, keep_house, 62, 58)
     trim(keep).save(out / "keep.png")
 
-    farms = canvas(190, 134)
-    paste(farms, wheat_patch, 100, 48)
-    paste(farms, farmhouse, 4, 24)
-    paste(farms, house_front, 72, 6)
+    farms = canvas(248, 140)
+    paste(farms, wheat_patch, 86, 52)
+    paste(farms, farmhouse, 2, 36)
+    paste(farms, house_front, 128, 8)
     trim(farms).save(out / "district-farms.png")
 
     hall = canvas(200, 150)

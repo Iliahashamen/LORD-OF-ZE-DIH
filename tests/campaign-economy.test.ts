@@ -22,6 +22,7 @@ describe('campaign economy', () => {
     expect(keepOnly.gold).toBe(6);
     expect(keepOnly.food).toBe(3);
     expect(placeBuilding(state, 'farm', 1.4, 4.4)).toBe(true);
+    expect(START.gold).toBeGreaterThanOrEqual(160);
     const farm = state.buildings.find((building) => building.kind === 'farm')!;
     expect(farmFood(farm)).toBe(10);
     const after = incomeTick(state);
@@ -41,6 +42,7 @@ describe('campaign economy', () => {
     const state = freshCampaign();
     expect(canPlace(state, 'farm', 3.2, 7.4).reason).toBe('overlap');
     expect(canPlace(state, 'tower', 12.5, 10.5).reason).toBe('radius');
+    expect(canPlace(state, 'farm', 0.2, 0.2).reason).toBe('bounds');
     expect(placeBuilding(state, 'farm', 5.7, 6.3)).toBe(true);
     expect(canPlace(state, 'market', 5.8, 6.4).ok).toBe(false);
     expect(canPlace(state, 'tower', 5.7, 7.9).reason).toBe('overlap');

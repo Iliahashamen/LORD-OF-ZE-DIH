@@ -110,7 +110,7 @@ export function battleHeroKey(heroId: HeroId): BattleHeroKey {
 function squadConfig(card: SquadCard, index: number, side: 'p' | 'e', heroId: HeroId | null, items: readonly RelicId[]): BattleSquadConfig {
   const unit = unitById(card.unitId);
   const aura = heroId ? applyAura(unit, heroId) : unit;
-  const sword = items.includes('megaBihSword') && side === 'p' ? 1 : 1;
+  const sword = 1;
   const kipa = items.includes('jacobsKipa') && side === 'p' ? 3 : 0;
   const perHp = Math.max(1, Math.round(card.maxHp / Math.max(1, card.count)));
   const live = Math.max(1, Math.round((card.hp / Math.max(1, card.maxHp)) * card.count));

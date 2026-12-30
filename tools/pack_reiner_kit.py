@@ -242,6 +242,19 @@ def mute_portrait(im: Image.Image) -> Image.Image:
     return out
 
 
+def mute_unit_sheet(im: Image.Image) -> Image.Image:
+    """Pull saturated Reiner unit colors toward the muted battle palette."""
+    from PIL import ImageEnhance, ImageOps
+
+    im = im.convert("RGBA")
+    rgb = ImageEnhance.Color(im.convert("RGB")).enhance(0.58)
+    rgb = ImageEnhance.Brightness(rgb).enhance(0.92)
+    muted = ImageOps.colorize(ImageOps.grayscale(rgb), black="#2a241c", white="#d8cbb0")
+    out = Image.blend(rgb, muted, 0.22).convert("RGBA")
+    out.putalpha(im.getchannel("A"))
+    return out
+
+
 def crop_portrait(stem: str, clip_name: str) -> Image.Image:
     packed = ROOT / "public/assets/battle/reiner/units"
     packed_json = packed / f"{Path(stem).name}.json"
@@ -307,7 +320,7 @@ def main() -> None:
             image = Image.open(src_png).convert("RGBA")
             animations = used_animations(meta["animations"])
             sheet, packed_anims = compact_sheet(image, animations, meta["frame_w"], meta["frame_h"])
-            save_webp(sheet, OUT / "units" / f"{dest_name}.webp", 80)
+            save_webp(mute_unit_sheet(sheet), OUT / "units" / f"{dest_name}.webp", 80)
             packed = {
                 "image": f"{dest_name}.webp",
                 "frameW": meta["frame_w"],

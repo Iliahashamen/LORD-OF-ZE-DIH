@@ -43,6 +43,8 @@ export interface Fighter {
   climb: number;
   ladderX: number;
   breached: boolean;
+  knockX: number;
+  knockY: number;
 }
 
 export interface ArrowShot {
@@ -271,6 +273,8 @@ export class BattleSim {
           climb: 0,
           ladderX: 0,
           breached: false,
+          knockX: 0,
+          knockY: 0,
         });
       });
       reserve.soldiers = [];
@@ -368,13 +372,15 @@ export class BattleSim {
     for (const squadId of [...this.orders.keys()]) this.steer(squadId, dt);
     for (const unit of this.fighters) {
       if (!unit.alive) {
-        unit.fade = Math.max(0, unit.fade - dt * 0.55);
+        unit.fade = Math.max(0, unit.fade - dt * 0.38);
+        this.slideKnock(unit, dt);
         continue;
       }
       this.tickClimb(unit, dt);
       unit.cooldown = Math.max(0, unit.cooldown - dt);
       unit.hurt = Math.max(0, unit.hurt - dt);
       unit.swing = Math.max(0, unit.swing - dt);
+      this.slideKnock(unit, dt);
       this.act(unit);
     }
     if (this.gateCollapse > 0) this.gateCollapse = Math.max(0, this.gateCollapse - dt);
@@ -425,6 +431,8 @@ export class BattleSim {
           climb: 0,
           ladderX: 0,
           breached: false,
+          knockX: 0,
+          knockY: 0,
         });
       });
       if (side === 'enemy') this.orders.delete(squad.id);
@@ -702,7 +710,7 @@ export class BattleSim {
     unit.facing = facing8(target.x - unit.x, target.y - unit.y, unit.facing);
     const charge = unit.kind === 'lancer' && best > 0.9 ? 1.35 : 1;
     unit.cooldown = this.attackCooldown(unit);
-    unit.swing = 0.22;
+    unit.swing = unit.kind === 'lancer' ? 0.3 : 0.26;
     if (unit.kind === 'archer') {
       this.shots.push({
         x: unit.x,
@@ -718,8 +726,12 @@ export class BattleSim {
       });
       return;
     }
-    this.hurt(target, this.outgoing(unit) * charge);
+    this.hurt(target, this.outgoing(unit) * charge, unit);
     this.fx.push({ x: target.x, y: target.y, life: 0.18, kind: 'spark' });
+    if (unit.kind === 'lancer' && charge > 1) {
+      this.fx.push({ x: target.x, y: target.y + 0.15, life: 0.38, kind: 'dust' });
+      this.fx.push({ x: (unit.x + target.x) / 2, y: (unit.y + target.y) / 2, life: 0.22, kind: 'flash' });
+    }
   }
 
   private hitHall(unit: Fighter): void {
@@ -1005,20 +1017,46 @@ export class BattleSim {
     return damage;
   }
 
-  private hurt(target: Fighter, raw: number): void {
+  private hurt(target: Fighter, raw: number, source?: Fighter): void {
     const armor = target.side === 'player'
       ? playerArmor(target.kind, this.heroId, this.relics, this.heroAlive())
       : KIND_ARMOR[target.kind];
     let damage = strikeDamage(raw, armor);
     if (target.kind === 'hero') damage = heroIncoming(damage, this.relics);
     target.hp -= damage;
-    target.hurt = 0.22;
+    const heavy = !!source && (source.kind === 'lancer' || source.kind === 'hero' || source.kind === 'boss');
+    target.hurt = heavy ? 0.34 : 0.24;
+    if (source) {
+      const dx = target.x - source.x;
+      const dy = target.y - source.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const force = heavy ? 0.72 : 0.22;
+      target.knockX = (dx / len) * force;
+      target.knockY = (dy / len) * force;
+    }
     this.fx.push({ x: target.x, y: target.y, life: 0.32, kind: 'flash' });
     if (target.hp <= 0) {
       target.hp = 0;
       target.alive = false;
       target.fade = 1;
+      if (source) {
+        target.knockX *= 1.35;
+        target.knockY *= 1.35;
+      }
     }
+  }
+
+  private slideKnock(unit: Fighter, dt: number): void {
+    if (Math.abs(unit.knockX) < 0.01 && Math.abs(unit.knockY) < 0.01) {
+      unit.knockX = 0;
+      unit.knockY = 0;
+      return;
+    }
+    unit.x = Math.max(0.4, Math.min(this.config.map.width - 0.4, unit.x + unit.knockX * dt * 5.2));
+    unit.y = Math.max(0.4, Math.min(this.config.map.height - 0.4, unit.y + unit.knockY * dt * 5.2));
+    const damp = Math.max(0, 1 - dt * 7.5);
+    unit.knockX *= damp;
+    unit.knockY *= damp;
   }
 
   private moveSpeed(unit: Fighter): number {

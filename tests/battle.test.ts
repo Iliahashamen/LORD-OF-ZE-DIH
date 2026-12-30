@@ -275,6 +275,34 @@ describe('top-down battle', () => {
     expect(sim.result?.lostSoldiers.length).toBeGreaterThanOrEqual(0);
   }, 20000);
 
+  it('knocks a struck soldier back and drops a fallen body', () => {
+    const sim = new BattleSim(demoBattle('farms'));
+    sim.deployAll();
+    const lancer = sim.fighters.find((unit) => unit.side === 'player' && unit.kind === 'lancer')!;
+    const foe = sim.fighters.find((unit) => unit.side === 'enemy' && unit.alive)!;
+    lancer.x = 12;
+    lancer.y = 12;
+    foe.x = 13.1;
+    foe.y = 12;
+    foe.hp = 1;
+    lancer.cooldown = 0;
+    for (const other of sim.fighters) {
+      if (other.side === 'enemy' && other.id !== foe.id) {
+        other.x = 2;
+        other.y = 2;
+      }
+    }
+    sim.orders.clear();
+    const before = foe.x;
+    sim.tick(0.05);
+    expect(foe.alive).toBe(false);
+    expect(foe.knockX).toBeGreaterThan(0);
+    for (let i = 0; i < 8; i++) sim.tick(0.05);
+    expect(foe.x).toBeGreaterThan(before);
+    expect(foe.fade).toBeLessThan(1);
+    expect(foe.fade).toBeGreaterThan(0.5);
+  });
+
   it('does not advance the fight while paused', () => {
     const sim = new BattleSim(demoBattle('farms'));
     sim.paused = true;

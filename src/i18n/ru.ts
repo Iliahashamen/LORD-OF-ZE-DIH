@@ -31,6 +31,8 @@ export const ru: Record<MsgKey, string> = {
   'setup.yourFaction': 'Ваша сторона',
   'setup.enemyFaction': 'Враг',
   'setup.difficulty': 'Сложность',
+  'setup.easy': 'Легко',
+  'setup.normal': 'Обычно',
   'setup.begin': 'В бой',
   'setup.towns': '{player} против {enemy}',
   'faction.humans': 'Люди',

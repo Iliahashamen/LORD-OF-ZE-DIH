@@ -4,7 +4,7 @@ import { AudioEngine } from '../audio/engine';
 import { drawMap, drawSprite, loadArt } from './art';
 import { drawBattleScene, finishFrame, paintGround, paintKeep, paintSpot, paintTree } from './scene';
 import { Battle, towerCost, type Faction, type ItemId, type PowerId, type TowerLine } from './battle';
-import { applyIncome, clearCampaign, equipItem, freshCampaign, grantDrop, incomeRate, loadCampaign, recruitInTown, spotUnlocked, storeCampaign, townUnlocked, type ConquestSave } from './campaign';
+import { applyIncome, battleTier, clearCampaign, comebackGold, equipItem, freshCampaign, grantDrop, incomeRate, loadCampaign, recruitInTown, spotUnlocked, storeCampaign, townUnlocked, type ConquestSave } from './campaign';
 import { placeCheck, type BattleMap } from './path';
 import world from './world.json';
 import rizhonTown from './towns/rizhon.json';
@@ -51,6 +51,7 @@ let townId = 'rizhon';
 let battle: Battle | null = null;
 let battleId = '';
 let loadout: ItemId[] = [];
+let difficulty: 'easy' | 'normal' = 'normal';
 let placing: TowerLine | null = null;
 let targeting: PowerId | null = null;
 let selectedTower = 0;
@@ -114,7 +115,7 @@ function renderUi(): void {
   if (screen === 'menu') {
     ui.innerHTML = `<div class="screen menu-screen"><div class="menu-card panel"><h1 class="title">${t('game.title')}</h1><div class="stack">${campaign ? `<button data-act="continue">${t('menu.continue')}</button><button class="ghost" data-act="new">${t('menu.newGame')}</button>` : `<button data-act="play">${t('menu.play')}</button>`}<button class="ghost" data-act="settings">${t('menu.settings')}</button><button class="ghost" data-act="lang">${getLang() === 'en' ? 'RU' : 'EN'}</button></div></div></div>${settingsOpen ? settingsHtml() : ''}${confirmNew ? `<div class="screen dim"><div class="modal panel"><p>${t('menu.startOverBody')}</p><button data-act="confirm-new">${t('menu.confirm')}</button></div></div>` : ''}`;
   } else if (screen === 'faction') {
-    ui.innerHTML = `<div class="screen"><div class="menu-card panel"><h1 class="title">${t('setup.yourFaction')}</h1><div class="stack"><button data-act="humans">${t('faction.humans')}</button><button data-act="orcs">${t('faction.orcs')}</button><button class="ghost" disabled>${t('faction.aliens')}</button><button class="ghost" disabled>${t('faction.cyborgs')}</button></div></div></div>`;
+    ui.innerHTML = `<div class="screen"><div class="menu-card panel"><h1 class="title">${t('setup.yourFaction')}</h1><div class="stack"><button data-act="humans">${t('faction.humans')}</button><button data-act="orcs">${t('faction.orcs')}</button><button data-act="easy">${t('setup.easy')}</button><button data-act="normal">${t('setup.normal')}</button><button class="ghost" disabled>${t('faction.aliens')}</button><button class="ghost" disabled>${t('faction.cyborgs')}</button></div></div></div>`;
   } else if (screen === 'world' || screen === 'town') {
     const bag = campaign?.bag.map((item) => `<button data-equip="${item}">${t(`td.item.${item}` as MsgKey)}</button>`).join('') ?? '';
     const worn = campaign?.equipped.map((item) => t(`td.item.${item}` as MsgKey)).join(', ') || '—';
@@ -185,8 +186,10 @@ function act(name: string): void {
     settings = { ...settings, lang: getLang() === 'en' ? 'ru' : 'en' };
     setLang(settings.lang);
     storeSettings(settings);
-  } else if (name === 'humans' || name === 'orcs') {
+  } else if (name === 'easy' || name === 'normal') difficulty = name;
+  else if (name === 'humans' || name === 'orcs') {
     campaign = freshCampaign(name);
+    campaign.difficulty = difficulty;
     hintStep = 0;
     save();
     screen = 'world';
@@ -245,6 +248,7 @@ function settleBattle(): void {
     const lost = campaign.equipped.pop()!;
     dropNote = t(`td.item.${lost}` as MsgKey);
   }
+  if (battle.result === 'lose') comebackGold(campaign);
   save();
 }
 
@@ -261,7 +265,7 @@ function startBattle(id: string): void {
   const map = maps[id];
   campaign.equipped = loadout.slice(0, 2);
   campaign.bag = [...campaign.equipped, ...campaign.bag].filter((item, index, all) => all.indexOf(item) === index && !campaign!.equipped.includes(item));
-  battle = new Battle(map, campaign.faction, campaign.gold, campaign.gems, campaign.soldiers, campaign.equipped);
+  battle = new Battle(map, campaign.faction, campaign.gold, campaign.gems, campaign.soldiers, campaign.equipped, battleTier(id), campaign.difficulty);
   battleId = id;
   placing = null;
   targeting = null;

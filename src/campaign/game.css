@@ -43,9 +43,11 @@
   top: 72px;
   right: 8px;
   width: 312px;
-  max-height: calc(100vh - 188px);
-  overflow: auto;
-  padding: 12px 12px 14px;
+  max-height: calc(100vh - 148px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 8px 10px 10px;
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 32%),
     linear-gradient(180deg, #3e3830, #26211c);
@@ -53,12 +55,17 @@
   box-shadow: inset 0 0 0 2px #1a1612, inset 0 1px 0 #cfc3a8, 0 8px 18px rgba(0, 0, 0, 0.45);
   white-space: normal;
 }
+.camp-panel-scroll {
+  overflow: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+}
 .camp-panel b {
   display: block;
   text-align: center;
   font-family: 'Lozd Display', 'Lozd Text', serif;
-  font-size: 20px;
-  margin-bottom: 8px;
+  font-size: 18px;
+  margin-bottom: 4px;
 }
 .camp-panel .row, .camp-build {
   display: flex;
@@ -67,7 +74,7 @@
   align-items: center;
   justify-content: center;
 }
-.camp-panel button, .camp-build button, .camp-bar button, .camp-modal button {
+.camp-panel button, .camp-build button, .camp-bar button, .camp-modal button, .camp-coach button {
   appearance: none;
   min-height: 40px;
   height: 40px;
@@ -82,6 +89,13 @@
   text-align: center;
   cursor: pointer;
   white-space: nowrap;
+}
+.camp-panel button {
+  min-height: 32px;
+  height: 32px;
+  min-width: 72px;
+  padding: 0 8px;
+  font-size: 13px;
 }
 .camp-bar button {
   margin-left: auto;
@@ -123,21 +137,27 @@
   font-size: 16px;
   text-align: center;
 }
-.camp-toast { top: 60px; }
+.camp-toast { top: 76px; }
 .camp-hint {
   bottom: 80px;
   max-width: min(620px, calc(100vw - 360px));
   white-space: normal;
   line-height: 1.35;
 }
+.camp-hint.camp-hint-coach {
+  left: auto;
+  right: 328px;
+  transform: none;
+  max-width: min(420px, calc(100vw - 700px));
+}
 .camp-panel p, .camp-panel span, .camp-income {
   display: block;
-  margin: 6px 0;
+  margin: 3px 0;
   white-space: normal;
   overflow: visible;
   text-align: center;
-  font-size: 15px;
-  line-height: 1.35;
+  font-size: 13px;
+  line-height: 1.3;
 }
 .camp-modal {
   position: absolute;
@@ -185,47 +205,57 @@
   white-space: nowrap;
 }
 .camp-place-tip { color: #f0b0a4; }
-.camp-panel button:disabled, .camp-build button:disabled {
+.camp-panel button:disabled, .camp-build button:disabled, .camp-coach button:disabled {
   opacity: 0.7;
   cursor: not-allowed;
   color: #c8b48a;
-  white-space: normal;
+  white-space: nowrap;
   line-height: 1.15;
   height: auto;
-  min-height: 40px;
+  min-height: 32px;
   padding: 4px 8px;
 }
 .camp-panel button.camp-attack {
   display: block;
   width: 100%;
-  min-height: 48px;
-  height: 48px;
-  margin: 10px 0 4px;
-  font-size: 18px;
+  min-height: 44px;
+  height: 44px;
+  margin: 8px 0 0;
+  font-size: 16px;
   letter-spacing: 0.03em;
+  flex: none;
 }
 .camp-coach {
   position: absolute;
-  left: 50%;
-  top: 72px;
-  transform: translateX(-50%);
+  left: 8px;
+  bottom: 78px;
+  top: auto;
+  transform: none;
   z-index: 10;
-  width: min(520px, calc(100vw - 360px));
-  padding: 12px 14px;
+  width: min(320px, calc(100vw - 360px));
+  padding: 10px 12px;
   color: #efe4c8;
   background: linear-gradient(180deg, #3e3830, #26211c);
   border: 2px solid #6e675c;
   box-shadow: inset 0 0 0 2px #1a1612, 0 8px 18px rgba(0, 0, 0, 0.45);
   font-family: 'Lozd Text', 'Palatino Linotype', serif;
-  text-align: center;
+  text-align: left;
+  pointer-events: auto;
 }
 .camp-coach p {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   white-space: normal;
   line-height: 1.35;
+  font-size: 14px;
 }
 .camp-coach .row {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 8px;
+}
+.camp-coach button {
+  min-height: 36px;
+  height: 36px;
+  min-width: 88px;
+  font-size: 15px;
 }

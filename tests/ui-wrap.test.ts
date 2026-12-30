@@ -98,9 +98,10 @@ describe('button labels stay on one line', () => {
         if (await page.locator('button[data-act="humans"]').count()) {
           await check('faction');
           await clickSel(page, 'button[data-act="humans"]');
-          await page.waitForTimeout(250);
+          await page.waitForURL(/campaign=1/, { timeout: 8000 });
+        } else if (!(await page.locator('.camp-bar').count())) {
+          await page.goto(`${BASE}/?campaign=1&town=1&faction=humans`, { waitUntil: 'domcontentloaded' });
         }
-        await page.goto(`${BASE}/?campaign=1&town=1&faction=humans`, { waitUntil: 'domcontentloaded' });
         await page.waitForSelector('.camp-bar', { timeout: 8000 });
         await check('town');
         await page.evaluate(() => (window as unknown as { __campaign: { openArmyPrep: (id: string) => void } }).__campaign.openArmyPrep('farms'));

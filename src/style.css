@@ -213,7 +213,7 @@ button.td-icon img { width: auto; height: auto; max-width: 36px; max-height: 36p
   appearance: none;
   width: 55px;
   height: 52px;
-  background: url('/assets/ui/icon-gold.png') center / 55px 52px no-repeat;
+  background: url('./assets/ui/icon-gold.png') center / 55px 52px no-repeat;
   image-rendering: pixelated;
   border: 0;
 }
@@ -221,7 +221,7 @@ button.td-icon img { width: auto; height: auto; max-width: 36px; max-height: 36p
   width: 55px;
   height: 52px;
   border: 0;
-  background: url('/assets/ui/icon-gold.png') center / 55px 52px no-repeat;
+  background: url('./assets/ui/icon-gold.png') center / 55px 52px no-repeat;
   image-rendering: pixelated;
 }
 .modal input[type='checkbox'] {

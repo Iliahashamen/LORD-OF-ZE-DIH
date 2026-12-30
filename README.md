@@ -4,7 +4,17 @@ Browser skirmish demo. Play: https://iliahashamen.github.io/LORD-OF-ZE-DIH/
 
 `npm install` then `npm run dev`. Tests: `npm test`.
 
-Play, pick a faction, then click RIZHON to open the campaign town. Farms and the Castle use `?armyPrep=farms` and `?armyPrep=hall`.
+## How to play
+
+1. Open the live link, press **Play**, and pick **Humans** or **Orcs**. The campaign opens in the town of **RIZHON**.
+2. Click **Farm**, then click open grass to build. A ghost follows the cursor. Stay off wheat fields and other buildings.
+3. Use the Camp panel to feed the squad, recruit soldiers, and buy items. Disabled buttons say why they cannot be used.
+4. Press **Attack Farms**, pick your army, and fight. After a win, return to town, then press **Attack Castle**.
+5. Drag to pan the town. Zoom with the mouse wheel or `+` / `-`. `Esc` cancels building placement.
+
+The first visit shows a three-step hint. Use **Next** or **Skip**. Switch language with **EN** / **RU** on the main menu.
+
+Farms and the Castle can also be opened with `?armyPrep=farms` and `?armyPrep=hall`.
 
 ## Art and credits
 

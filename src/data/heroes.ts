@@ -89,7 +89,7 @@ export const HEROES: Record<HeroId, Hero> = {
     },
     aura: {
       id: 'royalPresence',
-      name: { en: 'Royal Presence', ru: 'Королевская стать' },
+      name: { en: 'Royal Presence', ru: 'Стать короля' },
       desc: { en: 'Squads near the king take hits on thicker pride. +2 armor.', ru: 'Отряды у короля держат удар крепче. +2 брони.' },
       armorAdd: 2,
     },

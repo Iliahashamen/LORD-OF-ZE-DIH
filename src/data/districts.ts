@@ -16,14 +16,14 @@ export const DISTRICTS: Record<DistrictId, DistrictDef> = {
     name: { en: 'Farms', ru: 'Фермы' },
     armyCap: 3,
     garrisonHumans: [
-      { unitId: 'militia', count: 12 },
-      { unitId: 'archers', count: 10 },
-      { unitId: 'spearmen', count: 10 },
+      { unitId: 'militia', count: 8 },
+      { unitId: 'archers', count: 4 },
+      { unitId: 'spearmen', count: 3 },
     ],
     garrisonOrcs: [
-      { unitId: 'grunts', count: 10 },
-      { unitId: 'axeThrowers', count: 8 },
-      { unitId: 'wolfRiders', count: 6 },
+      { unitId: 'grunts', count: 6 },
+      { unitId: 'axeThrowers', count: 4 },
+      { unitId: 'wolfRiders', count: 3 },
     ],
   },
   'castle-gate': {

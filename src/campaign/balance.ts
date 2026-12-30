@@ -16,9 +16,9 @@ export const START = {
 };
 
 export const START_SQUADS = [
-  { type: 'infantry' as const, count: 4, hp: 100, xp: 0 },
-  { type: 'archers' as const, count: 3, hp: 100, xp: 0 },
-  { type: 'infantry' as const, count: 3, hp: 100, xp: 0 },
+  { type: 'infantry' as const, count: 8, hp: 100, xp: 0 },
+  { type: 'archers' as const, count: 6, hp: 100, xp: 0 },
+  { type: 'lancers' as const, count: 4, hp: 100, xp: 0 },
 ];
 
 export const DISTRICTS: { id: DistrictId; reward: { gold: number; food: number; gems: number } }[] = [

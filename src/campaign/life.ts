@@ -60,10 +60,10 @@ export function peasantFrame(peasant: Peasant, frames = 8): number {
 }
 
 export const CHIMNEYS: { x: number; y: number; lift: number }[] = [
-  { x: 1.7, y: 8.5, lift: 0.85 },
-  { x: 5.1, y: 6.2, lift: 0.82 },
-  { x: 1.5, y: 6.3, lift: 0.8 },
-  { x: 6.9, y: 5.4, lift: 0.84 },
+  { x: 0.95, y: 9.35, lift: 0.85 },
+  { x: 5.7, y: 5.85, lift: 0.82 },
+  { x: 0.85, y: 5.15, lift: 0.8 },
+  { x: 6.35, y: 8.55, lift: 0.84 },
   { x: 3.05, y: 7.15, lift: 1.15 },
   { x: 3.45, y: 7.15, lift: 1.15 },
 ];

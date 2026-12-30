@@ -112,6 +112,7 @@ function probeFor(family: string): CanvasRenderingContext2D | null {
 }
 
 function paintLabel(el: HTMLElement): void {
+  if (el.closest('.camp-bar, .camp-panel, .camp-build, .camp-modal, .camp-hint, .camp-toast')) return;
   const text = labelOf(el);
   if (!text) return;
   if (el instanceof HTMLButtonElement && el.classList.contains('td-icon') && !text.trim()) return;

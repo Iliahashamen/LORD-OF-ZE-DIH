@@ -185,3 +185,47 @@
   white-space: nowrap;
 }
 .camp-place-tip { color: #f0b0a4; }
+.camp-panel button:disabled, .camp-build button:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  color: #c8b48a;
+  white-space: normal;
+  line-height: 1.15;
+  height: auto;
+  min-height: 40px;
+  padding: 4px 8px;
+}
+.camp-panel button.camp-attack {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  height: 48px;
+  margin: 10px 0 4px;
+  font-size: 18px;
+  letter-spacing: 0.03em;
+}
+.camp-coach {
+  position: absolute;
+  left: 50%;
+  top: 72px;
+  transform: translateX(-50%);
+  z-index: 10;
+  width: min(520px, calc(100vw - 360px));
+  padding: 12px 14px;
+  color: #efe4c8;
+  background: linear-gradient(180deg, #3e3830, #26211c);
+  border: 2px solid #6e675c;
+  box-shadow: inset 0 0 0 2px #1a1612, 0 8px 18px rgba(0, 0, 0, 0.45);
+  font-family: 'Lozd Text', 'Palatino Linotype', serif;
+  text-align: center;
+}
+.camp-coach p {
+  margin: 0 0 10px;
+  white-space: normal;
+  line-height: 1.35;
+}
+.camp-coach .row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}

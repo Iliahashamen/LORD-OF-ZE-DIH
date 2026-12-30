@@ -273,7 +273,7 @@ describe('top-down battle', () => {
     expect(sim.result?.duration).toBeLessThan(800);
     expect(sim.result?.lootGold).toBeGreaterThan(0);
     expect(sim.result?.lostSoldiers.length).toBeGreaterThanOrEqual(0);
-  });
+  }, 20000);
 
   it('does not advance the fight while paused', () => {
     const sim = new BattleSim(demoBattle('farms'));

@@ -2,9 +2,10 @@ import { loadSettings, storeSettings, type Settings } from '../save/storage';
 import { getLang, setLang, t, type MsgKey } from '../i18n';
 import { AudioEngine } from '../audio/engine';
 import { drawMap, drawSprite, loadArt } from './art';
+import { drawBattleScene, finishFrame, paintGround, paintKeep, paintSpot, paintTree } from './scene';
 import { Battle, towerCost, type Faction, type ItemId, type PowerId, type TowerLine } from './battle';
 import { applyIncome, clearCampaign, equipItem, freshCampaign, grantDrop, homeTown, incomeRate, loadCampaign, recruitInTown, storeCampaign, type ConquestSave } from './campaign';
-import { placeCheck, pointOnPath, type BattleMap } from './path';
+import { placeCheck, type BattleMap } from './path';
 import world from './world.json';
 import rizhonTown from './towns/rizhon.json';
 import telkaTown from './towns/telka.json';
@@ -336,35 +337,30 @@ function townLabel(id: string): string {
   return t(townKey);
 }
 
-function drawWorld(): void {
+function drawWorld(time: number): void {
   ctx.fillStyle = '#1d3a28';
   ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
   ctx.save();
   ctx.translate(window.innerWidth / 2, window.innerHeight / 2);
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(-cam.x, -cam.y);
-  if (!drawMap(ctx, 'map.world.bg', world.width, world.height)) {
-    ctx.fillStyle = '#2f5a38';
-    ctx.fillRect(0, 0, world.width, world.height);
-  }
+  if (!drawMap(ctx, 'map.world.bg', world.width, world.height)) paintGround(ctx, world.width, world.height, 3);
   ctx.strokeStyle = '#c4a15a';
-  ctx.lineWidth = 8;
+  ctx.lineWidth = 10;
   ctx.beginPath();
   ctx.moveTo(620, 1180);
   ctx.lineTo(1500, 980);
   ctx.lineTo(2480, 760);
   ctx.stroke();
+  for (const spot of [[400, 900], [1100, 700], [1800, 1200], [2300, 500], [800, 1500], [2700, 1100]] as const) {
+    paintTree(ctx, spot[0], spot[1], 1.6, time);
+  }
   for (const town of world.towns) {
     const open = townOpen(town.id);
     const owned = campaign?.owned.some((id) => id.startsWith(town.id === 'telka' ? 'telka-' : `${town.id}-`));
-    ctx.fillStyle = owned ? '#d4b06a' : town.id === 'bomboklat' ? '#8d3a32' : town.id === 'rizhon' ? '#2f5f9a' : '#6a5430';
-    ctx.beginPath();
-    ctx.arc(town.x, town.y, 46, 0, Math.PI * 2);
-    ctx.fill();
-    if (!drawSprite(ctx, owned ? `banner.${campaign?.faction}` : 'banner.neutral', town.x, town.y - 20, 0.8)) {
-      ctx.fillStyle = '#f3e6c8';
-      ctx.fillRect(town.x + 18, town.y - 36, 10, 22);
-    }
+    const color = owned ? '#c4a15a' : town.id === 'bomboklat' ? '#8d3a32' : town.id === 'rizhon' ? '#2f5f9a' : '#6a5430';
+    if (!drawSprite(ctx, `banner.${owned ? campaign?.faction : 'neutral'}`, town.x, town.y - 28, 1, time)) paintKeep(ctx, town.x, town.y, color);
+    else paintKeep(ctx, town.x, town.y, color);
     ctx.fillStyle = '#f3e6c8';
     ctx.font = '28px serif';
     ctx.textAlign = 'center';
@@ -375,114 +371,36 @@ function drawWorld(): void {
     }
   }
   ctx.restore();
+  finishFrame(ctx, window.innerWidth, window.innerHeight);
 }
 
-function drawTown(): void {
+function drawTown(time: number): void {
   const town = towns[townId as keyof typeof towns];
   ctx.fillStyle = '#243828';
   ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
   if (!town) return;
-  drawMap(ctx, town.background, window.innerWidth, window.innerHeight);
+  if (!drawMap(ctx, town.background, window.innerWidth, window.innerHeight)) paintGround(ctx, window.innerWidth, window.innerHeight, town.id.length);
+  paintTree(ctx, window.innerWidth * 0.08, window.innerHeight * 0.8, 1.5, time);
+  paintTree(ctx, window.innerWidth * 0.92, window.innerHeight * 0.7, 1.7, time);
   for (const spot of town.spots) {
     const x = (spot.x / town.width) * window.innerWidth;
     const y = (spot.y / town.height) * window.innerHeight;
-    const owned = campaign?.owned.includes(spot.battle);
-    if (!drawSprite(ctx, `ui.spot.${spot.id}`, x, y, 1)) {
-      ctx.fillStyle = owned ? '#d4b06a' : '#6d4a32';
-      ctx.beginPath();
-      ctx.arc(x, y, 28, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    const owned = !!campaign?.owned.includes(spot.battle);
+    if (!drawSprite(ctx, `ui.spot.${spot.id}`, x, y, 1, time)) paintSpot(ctx, x, y, spot.id, owned);
     ctx.fillStyle = '#f6ead0';
     ctx.font = '18px serif';
     ctx.textAlign = 'center';
     ctx.fillText(spot.id, x, y + 48);
   }
+  finishFrame(ctx, window.innerWidth, window.innerHeight);
 }
 
-function creepColor(kind: string): string {
-  if (kind === 'boss') return '#3a1020';
-  if (kind === 'siege') return '#6a4030';
-  if (kind === 'brute') return '#7a3030';
-  if (kind === 'flyer') return '#d8c48a';
-  if (kind === 'runner') return '#c4a15a';
-  return '#5a4030';
-}
-
-function drawBattle(): void {
+function drawBattle(time: number): void {
   if (!battle) return;
-  const map = battle.map;
-  const sx = window.innerWidth / map.width;
-  const sy = window.innerHeight / map.height;
   const shake = battle.shake > 0 ? (Math.random() - 0.5) * 8 : 0;
   ctx.save();
   ctx.translate(shake, shake);
-  ctx.fillStyle = '#3d5a34';
-  ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
-  drawMap(ctx, map.background, window.innerWidth, window.innerHeight);
-  ctx.strokeStyle = '#c2a36a';
-  ctx.lineWidth = map.roadWidth * sx;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  map.path.forEach((point, index) => {
-    if (index === 0) ctx.moveTo(point[0] * sx, point[1] * sy);
-    else ctx.lineTo(point[0] * sx, point[1] * sy);
-  });
-  ctx.stroke();
-  for (const tower of battle.towers) {
-    const key = `tower.${battle.faction}.${tower.line}.${tower.level}`;
-    if (!drawSprite(ctx, key, tower.x * sx, tower.y * sy, 0.7)) {
-      ctx.fillStyle = battle.faction === 'humans' ? '#3d6cb3' : '#a33b32';
-      ctx.fillRect(tower.x * sx - 16, tower.y * sy - 22, 32, 36);
-    }
-    ctx.fillStyle = '#f3e6c8';
-    ctx.fillRect(tower.x * sx - 16, tower.y * sy - 28, 32 * Math.max(0, tower.hp / tower.maxHp), 4);
-  }
-  for (const blocker of battle.blockers) {
-    ctx.fillStyle = battle.faction === 'humans' ? '#d8e4f4' : '#f0c2b4';
-    ctx.beginPath();
-    ctx.arc(blocker.x * sx, blocker.y * sy, 7, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  for (const creep of battle.creeps) {
-    const pos = pointOnPath(map.path, creep.dist);
-    if (!drawSprite(ctx, `unit.${battle.faction === 'humans' ? 'orcs' : 'humans'}.${creep.kind}.walk`, pos.x * sx, pos.y * sy, 0.7)) {
-      ctx.fillStyle = creepColor(creep.kind);
-      ctx.beginPath();
-      ctx.arc(pos.x * sx, pos.y * sy, creep.kind === 'boss' ? 16 : creep.kind === 'flyer' ? 8 : 9, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#3a1814';
-    ctx.fillRect(pos.x * sx - 10, pos.y * sy - 16, 20, 3);
-    ctx.fillStyle = '#d4543c';
-    ctx.fillRect(pos.x * sx - 10, pos.y * sy - 16, 20 * Math.max(0, creep.hp / creep.maxHp), 3);
-  }
-  if (battle.hero.respawn <= 0) {
-    const heroKey = battle.faction === 'humans' ? 'hero.humans.kingpupsik.idle' : 'hero.orcs.zazibazazi.idle';
-    if (!drawSprite(ctx, heroKey, battle.hero.x * sx, battle.hero.y * sy, 0.7)) {
-      ctx.fillStyle = '#f0d27a';
-      ctx.beginPath();
-      ctx.arc(battle.hero.x * sx, battle.hero.y * sy, 12, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  for (const shot of battle.shots) {
-    ctx.strokeStyle = '#ffe7a0';
-    ctx.beginPath();
-    ctx.moveTo(shot.x * sx, shot.y * sy);
-    ctx.lineTo(shot.tx * sx, shot.ty * sy);
-    ctx.stroke();
-  }
-  ctx.fillStyle = '#f6e2a8';
-  ctx.font = '14px serif';
-  for (const item of battle.floats) ctx.fillText(item.text, item.x * sx, item.y * sy - 18);
-  if (placing || targeting) {
-    const check = placing ? placeCheck(map, ghost.x, ghost.y, battle.towers) : { ok: true };
-    ctx.fillStyle = check.ok ? 'rgba(80,180,80,0.55)' : 'rgba(190,60,50,0.55)';
-    ctx.beginPath();
-    ctx.arc(ghost.x * sx, ghost.y * sy, targeting ? 28 : 18, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  drawBattleScene(ctx, battle, window.innerWidth, window.innerHeight, time, ghost, placing, !!targeting);
   ctx.restore();
 }
 
@@ -499,9 +417,10 @@ function frame(now: number): void {
       renderUi();
     }
   }
-  if (screen === 'world') drawWorld();
-  else if (screen === 'town') drawTown();
-  else if (screen === 'battle' || screen === 'result') drawBattle();
+  const time = now / 1000;
+  if (screen === 'world') drawWorld(time);
+  else if (screen === 'town') drawTown(time);
+  else if (screen === 'battle' || screen === 'result') drawBattle(time);
   else {
     ctx.fillStyle = '#1a120e';
     ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);

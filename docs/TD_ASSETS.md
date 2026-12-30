@@ -22,6 +22,21 @@ Paths in the manifest are relative to `public/assets/td/`.
 - Sheets are horizontal strips, left to right, no padding.
 - PNG with alpha. First load of the whole game stays under about 15 MB.
 - Painted maps are full-bleed. Roads are painted into battle backgrounds. Logic reads JSON, not pixels.
+- A map may also ship layers. The renderer draws them in this order: `bg`, `water`, `grass`, units and towers, `clouds`, `birds`, `smoke`, then `fg` over the units. Missing layers are skipped.
+
+```json
+"maps": {
+  "map.battle.rizhon.gate": {
+    "bg": "maps/rizhon-gate-bg.png",
+    "water": "maps/rizhon-gate-water.png",
+    "grass": "maps/rizhon-gate-grass.png",
+    "clouds": "maps/rizhon-gate-clouds.png",
+    "birds": "maps/rizhon-gate-birds.png",
+    "smoke": "maps/rizhon-gate-smoke.png",
+    "fg": "maps/rizhon-gate-fg.png"
+  }
+}
+```
 
 ## World, town, and battle maps
 
@@ -151,4 +166,4 @@ Demo battles: Rizhon Gate/Market/Castle, Telka Gate/Mine/Temple, Bomboklat Gate/
 
 ## Placeholder rule
 
-If a key or file is missing, draw a readable vector shape: tower by line, creep by type, hero by faction color, town by banner. Do not draw a blank box.
+If a key or file is missing, draw a shaded placeholder with terrain, trees, and silhouettes. Do not draw bare dots, circles, or a blank box.

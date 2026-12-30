@@ -42,6 +42,7 @@ export interface Fighter {
   fade: number;
   climb: number;
   ladderX: number;
+  breached: boolean;
 }
 
 export interface ArrowShot {
@@ -165,6 +166,7 @@ export class BattleSim {
       fade: 1,
       climb: 0,
       ladderX: 0,
+      breached: false,
     });
     this.spawn(config.enemySquads, 'enemy', config.map.id === 'hall' ? 6.2 : 11);
     const stretch = config.map.id === 'hall' ? 6.15 : 7.55;
@@ -275,6 +277,7 @@ export class BattleSim {
           fade: 1,
           climb: 0,
           ladderX: 0,
+          breached: false,
         });
       });
       if (side === 'enemy') this.orders.set(squad.id, { x: lane, y: originY + 2, target: null });
@@ -310,11 +313,17 @@ export class BattleSim {
           continue;
         }
         if (kind === 'pawn') {
-          const ladder = this.nearestLadder(cx);
-          this.orders.set(squadId, { x: ladder, y: 9.1, target: null });
+          const waiting = members.filter((unit) => !unit.breached && unit.y > CASTLE_WALL_Y - 0.15);
+          if (!waiting.length) {
+            const foe = this.nearestFoe(cx, cy);
+            if (foe) this.orders.set(squadId, { x: foe.x, y: foe.y, target: foe.id });
+            continue;
+          }
+          this.orders.set(squadId, { x: cx, y: 9.2, target: null });
           continue;
         }
-        this.orders.set(squadId, { x: 15.5, y: 9.15, target: null });
+        const station = kind === 'lancer' ? { x: 17.1, y: 9.7 } : kind === 'hero' ? { x: 14.2, y: 9.65 } : { x: 15.5, y: 9.55 };
+        this.orders.set(squadId, { x: station.x, y: station.y, target: null });
         continue;
       }
       let best: Fighter | null = null;
@@ -365,16 +374,18 @@ export class BattleSim {
       tx = foe.x;
       ty = foe.y;
     }
-    if (this.config.map.id === 'hall' && this.gateOpen) {
-      const south = cy > CASTLE_WALL_Y + 0.4;
-      const goalSouth = ty > CASTLE_WALL_Y + 0.4;
-      if (south !== goalSouth) {
-        tx = 15.5;
-        ty = south ? CASTLE_WALL_Y - 0.9 : CASTLE_WALL_Y + 1.1;
-      }
+    const crossingGate = this.config.map.id === 'hall' && this.gateOpen
+      && ((cy > CASTLE_WALL_Y + 0.35) !== (ty > CASTLE_WALL_Y + 0.35));
+    if (crossingGate) {
+      tx = 15.5;
+      ty = cy > CASTLE_WALL_Y ? CASTLE_WALL_Y - 1.15 : CASTLE_WALL_Y + 1.25;
     } else if (this.siegeClosed() && members[0].side === 'enemy' && ty > CASTLE_WALL_Y) {
       tx = 15.5;
       ty = CASTLE_WALL_Y - 0.7;
+    }
+    if (this.siegeClosed() && members[0].side === 'player' && members[0].kind === 'pawn') {
+      this.steerLadders(members, dt);
+      return;
     }
     const dx = tx - cx;
     const dy = ty - cy;
@@ -405,8 +416,61 @@ export class BattleSim {
       if (unit.moving && (unit.kind === 'lancer' || unit.kind === 'hero') && Math.floor(this.time * 7 + unit.x) !== Math.floor((this.time - dt) * 7 + unit.x)) {
         this.fx.push({ x: unit.x, y: unit.y + 0.2, life: 0.45, kind: 'dust' });
       }
+      if (crossingGate && Math.abs(unit.y - CASTLE_WALL_Y) < 1.2) {
+        unit.x = Math.max(14.95, Math.min(16.05, unit.x));
+      }
       this.bump(unit);
     });
+  }
+
+  private steerLadders(members: Fighter[], dt: number): void {
+    members.forEach((unit, index) => {
+      if (unit.breached || unit.y < CASTLE_WALL_Y - 0.1) {
+        const foe = this.nearestFoe(unit.x, unit.y);
+        if (!foe) return;
+        const dx = foe.x - unit.x;
+        const dy = foe.y - unit.y;
+        const dist = Math.hypot(dx, dy);
+        const hold = STATS[unit.kind].range * 0.72;
+        if (dist > hold) {
+          const step = Math.min(dist - hold, this.moveSpeed(unit) * dt);
+          unit.x += (dx / dist) * step;
+          unit.y += (dy / dist) * step;
+          unit.facing = facing8(dx, dy, unit.facing);
+          unit.moving = true;
+        } else unit.moving = false;
+        this.bump(unit);
+        return;
+      }
+      const ladder = CASTLE_LADDER_X[index % CASTLE_LADDER_X.length];
+      const busy = this.fighters.some((other) => other.alive && other.climb > 0 && Math.abs(other.ladderX - ladder) < 0.2);
+      const goalY = busy ? 9.55 : 9.15;
+      const dx = ladder - unit.x;
+      const dy = goalY - unit.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0.12) {
+        const step = Math.min(dist, this.moveSpeed(unit) * dt);
+        unit.x += (dx / dist) * step;
+        unit.y += (dy / dist) * step;
+        unit.facing = facing8(dx, dy, unit.facing);
+        unit.moving = true;
+      } else unit.moving = false;
+      this.bump(unit);
+    });
+  }
+
+  private nearestFoe(x: number, y: number): Fighter | null {
+    let best: Fighter | null = null;
+    let bestDist = Infinity;
+    for (const unit of this.fighters) {
+      if (unit.side !== 'enemy' || !unit.alive) continue;
+      const dist = Math.hypot(unit.x - x, unit.y - y);
+      if (dist < bestDist) {
+        best = unit;
+        bestDist = dist;
+      }
+    }
+    return best;
   }
 
   private tickClimb(unit: Fighter, dt: number): void {
@@ -422,12 +486,16 @@ export class BattleSim {
       unit.moving = true;
       if (unit.climb >= 1) {
         unit.climb = 0;
-        unit.y = 7.05;
+        unit.breached = true;
+        unit.y = 6.55;
+        unit.x = unit.ladderX;
       }
       return;
     }
+    if (unit.breached || unit.kind !== 'pawn') return;
     const ladder = this.nearestLadder(unit.x);
-    if (Math.abs(unit.x - ladder) < 0.62 && unit.y > CASTLE_WALL_Y + 0.15 && unit.y < CASTLE_WALL_Y + 1.45) {
+    const taken = this.fighters.some((other) => other.id !== unit.id && other.alive && other.climb > 0 && Math.abs(other.ladderX - ladder) < 0.2);
+    if (!taken && Math.abs(unit.x - ladder) < 0.55 && unit.y > CASTLE_WALL_Y + 0.2 && unit.y < CASTLE_WALL_Y + 1.55) {
       unit.climb = 0.02;
       unit.ladderX = ladder;
     }
@@ -458,8 +526,13 @@ export class BattleSim {
       }
     }
     if (this.siegeClosed()) {
-      if (unit.side === 'player' && unit.y < CASTLE_WALL_Y + 0.55) unit.y = CASTLE_WALL_Y + 0.55;
+      if (unit.side === 'player' && !unit.breached && unit.y < CASTLE_WALL_Y + 0.55) unit.y = CASTLE_WALL_Y + 0.55;
+      if (unit.side === 'player' && unit.breached && unit.y > CASTLE_WALL_Y - 0.35) unit.y = CASTLE_WALL_Y - 0.35;
       if (unit.side === 'enemy' && unit.y > CASTLE_WALL_Y - 0.45) unit.y = CASTLE_WALL_Y - 0.45;
+    }
+    if (this.config.map.id === 'hall' && this.gateOpen && Math.abs(unit.y - CASTLE_WALL_Y) < 0.85) {
+      const besideGate = unit.x < 14.7 || unit.x > 16.3;
+      if (besideGate) unit.x += unit.x < 15.5 ? 0.08 : -0.08;
     }
     unit.x = Math.max(0.6, Math.min(this.config.map.width - 0.6, unit.x));
     unit.y = Math.max(0.6, Math.min(this.config.map.height - 0.6, unit.y));
@@ -480,7 +553,7 @@ export class BattleSim {
     }
     if (this.siegeClosed() && unit.side === 'player' && unit.kind !== 'archer' && unit.kind !== 'monk') {
       const gateDist = Math.hypot(unit.x - 15.5, unit.y - CASTLE_WALL_Y);
-      if (gateDist < 1.7 && unit.cooldown <= 0) {
+      if (gateDist < 2.55 && unit.cooldown <= 0) {
         this.hitGate(unit);
         return;
       }

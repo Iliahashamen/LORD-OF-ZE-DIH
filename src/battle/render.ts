@@ -7,6 +7,7 @@ import {
   viewRect,
   worldToScreen,
   type Camera,
+  type ViewInset,
 } from '../render/projection';
 import { CASTLE_GATE_X, CASTLE_LADDER_X, CASTLE_TOWER_X, CASTLE_WALL_Y, onBattleRoad } from './maps';
 import type { BattleSim, Fighter } from './sim';
@@ -159,17 +160,88 @@ function drawGround(ctx: CanvasRenderingContext2D, sim: BattleSim, zoom: number)
       }
     }
   }
-  if (wheat) {
-    const patches = map.id === 'farms'
-      ? [[0.6, 7.6, 250], [24.2, 7.8, 260], [1.4, 13.6, 230], [24.8, 14.0, 240]]
-      : [[0.8, 12.2, 200], [25.6, 12.6, 210], [2.4, 18.0, 170]];
-    for (const [px, py, size] of patches) {
-      const aspect = wheat.width / wheat.height;
-      const h = size / aspect;
-      const sway = Math.sin(sim.time * 1.35 + px * 0.7) * 3.2;
-      ctx.drawImage(wheat.image, wheat.sx, wheat.sy, wheat.width, wheat.height, px * TILE + sway, py * TILE, size, h);
-    }
+  const fieldTile = propImage('terrain.wheat') ?? wheat;
+  if (fieldTile) {
+    const fields = map.id === 'farms'
+      ? [
+        [0.35, 6.55, 7.4, 4.7],
+        [24.15, 6.45, 7.5, 4.9],
+        [0.45, 13.15, 7.1, 4.5],
+        [24.35, 13.35, 7.2, 4.6],
+      ]
+      : [
+        [0.4, 11.6, 6.6, 4.4],
+        [25.0, 11.8, 6.5, 4.5],
+        [0.7, 17.4, 6.2, 4.2],
+      ];
+    for (const [fx, fy, fw, fh] of fields) drawWheatField(ctx, fieldTile, fx, fy, fw, fh, sim.time);
   }
+}
+
+function drawWheatField(
+  ctx: CanvasRenderingContext2D,
+  wheat: PropImage,
+  tx: number,
+  ty: number,
+  tw: number,
+  th: number,
+  time: number,
+): void {
+  const x = tx * TILE;
+  const y = ty * TILE;
+  const w = tw * TILE;
+  const h = th * TILE;
+  const sway = Math.sin(time * 1.15 + tx * 0.4) * 1.4;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x + 10, y + 6);
+  ctx.lineTo(x + w - 16, y + 2);
+  ctx.lineTo(x + w - 4, y + 14);
+  ctx.lineTo(x + w - 8, y + h - 10);
+  ctx.lineTo(x + w * 0.55, y + h - 2);
+  ctx.lineTo(x + 8, y + h - 8);
+  ctx.lineTo(x + 2, y + h * 0.42);
+  ctx.closePath();
+  ctx.clip();
+  ctx.fillStyle = '#c6a24a';
+  ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
+  const tile = TILE * 2.6;
+  const step = tile * 0.62;
+  let row = 0;
+  for (let py = y - tile; py < y + h + tile; py += step) {
+    const ox = (row % 2) * step * 0.5;
+    for (let px = x - tile; px < x + w + tile; px += step) {
+      const insetX = wheat.width * 0.14;
+      const insetY = wheat.height * 0.14;
+      ctx.drawImage(
+        wheat.image,
+        wheat.sx + insetX,
+        wheat.sy + insetY,
+        wheat.width - insetX * 2,
+        wheat.height - insetY * 2,
+        px + ox + sway,
+        py,
+        tile,
+        tile,
+      );
+    }
+    row += 1;
+  }
+  ctx.restore();
+  ctx.save();
+  ctx.strokeStyle = 'rgba(92, 74, 32, 0.72)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x + 10, y + 6);
+  ctx.lineTo(x + w - 16, y + 2);
+  ctx.lineTo(x + w - 4, y + 14);
+  ctx.lineTo(x + w - 8, y + h - 10);
+  ctx.lineTo(x + w * 0.55, y + h - 2);
+  ctx.lineTo(x + 8, y + h - 8);
+  ctx.lineTo(x + 2, y + h * 0.42);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawClouds(ctx: CanvasRenderingContext2D, sim: BattleSim): void {
@@ -354,6 +426,10 @@ function drawUnit(ctx: CanvasRenderingContext2D, sim: BattleSim, unit: Fighter, 
   const sheet = unitSheet(unit.side, unit.kind);
   const selected = unit.squadId === sim.selected && unit.side === 'player';
   const wantH = unit.kind === 'boss' || unit.kind === 'hero' ? 70 : unit.kind === 'lancer' ? 64 : 58;
+  let drawX = view.x;
+  let drawY = view.y;
+  let spriteH = wantH;
+  let barShift = 0;
   ctx.save();
   ctx.globalAlpha = unit.alive ? 1 : Math.max(0, unit.fade);
   contactShadow(ctx, view.x, view.y + 6, unit.kind === 'boss' || unit.kind === 'lancer' ? 18 : 13, 5);
@@ -380,9 +456,13 @@ function drawUnit(ctx: CanvasRenderingContext2D, sim: BattleSim, unit: Fighter, 
     const mip = pickMip(sheet.image, screenH);
     const scale = mip.scale;
     const reach = fallback && unit.swing > 0 ? lunge : lunge * 0.35;
-    ctx.save();
     const snap = (value: number) => Math.round(value * zoom) / zoom;
-    ctx.translate(snap(view.x + Math.cos(angle) * (reach + recoil)), snap(view.y + bob + Math.sin(angle) * (reach + recoil)));
+    drawX = snap(view.x + Math.cos(angle) * (reach + recoil));
+    drawY = snap(view.y + bob + Math.sin(angle) * (reach + recoil));
+    spriteH = height;
+    barShift = frameCenterShift(sheet, frame) * (width / frame.w);
+    ctx.save();
+    ctx.translate(drawX, drawY);
     ctx.filter = unit.hurt > 0 ? 'brightness(1.45)' : 'brightness(1.12) saturate(0.92)';
     ctx.drawImage(
       mip.source,
@@ -400,18 +480,60 @@ function drawUnit(ctx: CanvasRenderingContext2D, sim: BattleSim, unit: Fighter, 
 
   if (unit.kind === 'hero' || unit.kind === 'boss' || unit.kind === 'lancer') {
     const banner = propImage(unit.side === 'player' ? 'prop.banner' : 'prop.bannerEnemy');
-    if (banner) drawProp(ctx, banner, view.x + 12, view.y - wantH + 18, unit.kind === 'lancer' ? 22 : 28, zoom);
+    if (banner) drawProp(ctx, banner, drawX + 12, drawY - wantH + 18, unit.kind === 'lancer' ? 22 : 28, zoom);
   }
 
   const bar = unit.kind === 'boss' ? 28 : 18;
+  const barX = drawX + barShift;
+  const barY = drawY - spriteH + 2;
   ctx.fillStyle = 'rgba(20, 14, 10, 0.75)';
-  ctx.fillRect(view.x - bar / 2, view.y - wantH - 4, bar, 3);
+  ctx.fillRect(barX - bar / 2, barY, bar, 3);
   ctx.fillStyle = unit.side === 'player' ? '#8aa56a' : '#a45a48';
-  ctx.fillRect(view.x - bar / 2, view.y - wantH - 4, bar * Math.max(0, unit.hp / unit.maxHp), 3);
+  ctx.fillRect(barX - bar / 2, barY, bar * Math.max(0, unit.hp / unit.maxHp), 3);
   ctx.restore();
 }
 
-export function drawMinimap(ctx: CanvasRenderingContext2D, sim: BattleSim, w: number, h: number, cam?: Camera, viewW = 0, viewH = 0): void {
+const frameShifts = new WeakMap<UnitSheet, Map<string, number>>();
+
+/** Horizontal offset from the frame midpoint to the opaque sprite center, in source pixels. */
+function frameCenterShift(sheet: UnitSheet, frame: FrameRect): number {
+  let cache = frameShifts.get(sheet);
+  if (!cache) {
+    cache = new Map();
+    frameShifts.set(sheet, cache);
+  }
+  const key = `${frame.x},${frame.y},${frame.w},${frame.h}`;
+  const hit = cache.get(key);
+  if (hit !== undefined) return hit;
+  let shift = 0;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = frame.w;
+    canvas.height = frame.h;
+    const probe = canvas.getContext('2d', { willReadFrequently: true });
+    if (probe) {
+      probe.drawImage(sheet.image, frame.x, frame.y, frame.w, frame.h, 0, 0, frame.w, frame.h);
+      const pixels = probe.getImageData(0, 0, frame.w, frame.h).data;
+      let minX = frame.w;
+      let maxX = -1;
+      for (let y = 0; y < frame.h; y++) {
+        for (let x = 0; x < frame.w; x++) {
+          if (pixels[(y * frame.w + x) * 4 + 3] > 40) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+          }
+        }
+      }
+      if (maxX >= minX) shift = (minX + maxX) / 2 - frame.w / 2;
+    }
+  } catch {
+    shift = 0;
+  }
+  cache.set(key, shift);
+  return shift;
+}
+
+export function drawMinimap(ctx: CanvasRenderingContext2D, sim: BattleSim, w: number, h: number, cam?: Camera, viewW = 0, viewH = 0, inset: ViewInset = {}): void {
   ctx.imageSmoothingEnabled = true;
   ctx.fillStyle = '#1c1812';
   ctx.fillRect(0, 0, w, h);
@@ -429,8 +551,16 @@ export function drawMinimap(ctx: CanvasRenderingContext2D, sim: BattleSim, w: nu
     ctx.fillRect(unit.x * sx, unit.y * sy, 3, 3);
   }
   if (cam && viewW && viewH) {
-    const rect = viewRect(cam, viewW, viewH);
-    ctx.strokeStyle = '#f3ead4';
-    ctx.strokeRect((rect.x / TILE) * sx, (rect.y / TILE) * sy, (rect.w / TILE) * sx, (rect.h / TILE) * sy);
+    const rect = viewRect(cam, viewW, viewH, inset);
+    const mapW = sim.config.map.width * TILE;
+    const mapH = sim.config.map.height * TILE;
+    const x0 = Math.max(0, rect.x);
+    const y0 = Math.max(0, rect.y);
+    const x1 = Math.min(mapW, rect.x + rect.w);
+    const y1 = Math.min(mapH, rect.y + rect.h);
+    if (x1 > x0 && y1 > y0) {
+      ctx.strokeStyle = '#f3ead4';
+      ctx.strokeRect((x0 / TILE) * sx, (y0 / TILE) * sy, ((x1 - x0) / TILE) * sx, ((y1 - y0) / TILE) * sy);
+    }
   }
 }

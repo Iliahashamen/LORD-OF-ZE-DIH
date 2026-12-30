@@ -3,6 +3,60 @@ import { drawTilemap } from './tilemap';
 import type { Battle, Faction } from './battle';
 import { distanceToPath, placeCheck, pointOnPath, type BattleMap } from './path';
 
+const uiArt = new Map<string, HTMLImageElement>();
+
+function uiImage(name: string): HTMLImageElement | null {
+  const cached = uiArt.get(name);
+  if (cached) return cached.complete && cached.naturalWidth ? cached : null;
+  const image = new Image();
+  image.src = `./assets/ui/${name}.png`;
+  uiArt.set(name, image);
+  return null;
+}
+
+function tileX(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  dx: number,
+  dy: number,
+  dw: number,
+): void {
+  for (let x = 0; x < dw; x += sw) {
+    const w = Math.min(sw, dw - x);
+    ctx.drawImage(image, sx, sy, w, sh, dx + x, dy, w, sh);
+  }
+}
+
+function drawHealthBar(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, ratio: number): void {
+  const base = uiImage('bar');
+  const fill = uiImage('bar-fill');
+  const cap = 24;
+  const w = Math.max(cap * 2 + 16, Math.round(width));
+  const h = 51;
+  const left = Math.round(x - w / 2);
+  const top = Math.round(y);
+  ctx.imageSmoothingEnabled = false;
+  if (base) {
+    const mid = Math.max(1, base.width - cap * 2);
+    ctx.drawImage(base, 0, 0, cap, base.height, left, top, cap, h);
+    tileX(ctx, base, cap, 0, mid, base.height, left + cap, top, w - cap * 2);
+    ctx.drawImage(base, base.width - cap, 0, cap, base.height, left + w - cap, top, cap, h);
+  } else {
+    ctx.fillStyle = '#2a1c12';
+    ctx.fillRect(left, top, w, 8);
+  }
+  const fillW = Math.max(0, Math.round((w - 16) * Math.max(0, Math.min(1, ratio))));
+  if (fill && fillW > 0) tileX(ctx, fill, 0, 0, fill.width, fill.height, left + 8, top + 11, fillW);
+  else if (fillW > 0) {
+    ctx.fillStyle = '#d4543c';
+    ctx.fillRect(left + 8, top + 14, fillW, 24);
+  }
+}
+
 function hash(x: number, y: number): number {
   const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
   return n - Math.floor(n);
@@ -448,10 +502,7 @@ export function drawBattleScene(
         if (!drawSprite(ctx, art, tower.x * sx, tower.y * sy, 1, time)) paintTower(ctx, tower.x * sx, tower.y * sy, battle.faction, tower.line);
         ctx.restore();
         if (rise < 1) drawSprite(ctx, 'fx.dust', tower.x * sx, tower.y * sy, 1, battle.time - tower.born);
-        ctx.fillStyle = '#2a1c12';
-        ctx.fillRect(tower.x * sx - 28, tower.y * sy - 250, 56, 6);
-        ctx.fillStyle = '#d4543c';
-        ctx.fillRect(tower.x * sx - 28, tower.y * sy - 250, 56 * Math.max(0, tower.hp / tower.maxHp), 6);
+        drawHealthBar(ctx, tower.x * sx, tower.y * sy - 292, 80, tower.hp / tower.maxHp);
       },
     });
   }
@@ -499,12 +550,9 @@ export function drawBattleScene(
           ctx.fillStyle = `rgba(255, 236, 190, ${creep.flash * 4})`;
           ctx.fillRect(pos.x * sx - 16, pos.y * sy - 70, 32, 48);
         }
-        const bar = creep.kind === 'tyrant' ? 56 : 32;
-        const barY = boss ? 150 : 78;
-        ctx.fillStyle = '#2a1c12';
-        ctx.fillRect(pos.x * sx - bar / 2, pos.y * sy - barY, bar, 4);
-        ctx.fillStyle = '#d4543c';
-        ctx.fillRect(pos.x * sx - bar / 2, pos.y * sy - barY, bar * Math.max(0, creep.hp / creep.maxHp), 4);
+        const bar = creep.kind === 'tyrant' ? 96 : 72;
+        const barY = boss ? 188 : 118;
+        drawHealthBar(ctx, pos.x * sx, pos.y * sy - barY, bar, creep.hp / creep.maxHp);
       },
     });
   }
@@ -530,7 +578,7 @@ export function drawBattleScene(
     ctx.stroke();
   }
   ctx.fillStyle = '#ffe08a';
-  ctx.font = '22px serif';
+  ctx.font = '16px "Lozd Pixel", monospace';
   ctx.textAlign = 'center';
   for (const item of battle.floats) ctx.fillText(item.text, item.x * sx, item.y * sy - 22 - (0.7 - item.life) * 16);
 

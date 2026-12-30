@@ -15,8 +15,8 @@ export const RELICS: Record<RelicId, Item> = {
     name: 'RING OF JU',
     nameRu: 'РИНГ ОФ ДЖУ',
     flavor: {
-      en: 'Slipped off a saint who owed the tavern. Gold sticks to it like flies on a wedding ham.',
-      ru: 'Соскользнуло со святого, что задолжал кабаку. Золото липнет, как мухи к свадебной ветчине.',
+      en: 'A saint pawned it. Gold sticks like flies to ham.',
+      ru: 'Святой заложил его. Золото липнет как мухи к ветчине.',
     },
     effectText: {
       en: '+25% gold loot after the fight.',
@@ -32,8 +32,8 @@ export const RELICS: Record<RelicId, Item> = {
     name: 'JACOBS KIPA',
     nameRu: 'ДЖЕЙКОБС КИПА',
     flavor: {
-      en: 'Sits on the hero like a dare. Blows glance off. Dignity does not. Jacob still wants it back.',
-      ru: 'Сидит на герое как вызов. Удары скользят. Достоинство — нет. Джейкоб всё ещё хочет её назад.',
+      en: 'Blows glance off. Dignity does not. Jacob wants it back.',
+      ru: 'Удары скользят. Достоинство нет. Джейкоб хочет кипу назад.',
     },
     effectText: {
       en: '+3 armor on the hero squad.',
@@ -49,8 +49,8 @@ export const RELICS: Record<RelicId, Item> = {
     name: 'MEGA BIH SWORD',
     nameRu: 'МЕГА БИХ СВОРД',
     flavor: {
-      en: 'Too big for a sheath, too proud for a closet. Compensating? Yes. Working? Also yes.',
-      ru: 'Для ножен велик, для шкафа горд. Компенсирует? Да. Работает? Тоже да.',
+      en: 'Too big for a sheath. Compensating and working.',
+      ru: 'Для ножен велик. Компенсирует и работает.',
     },
     effectText: {
       en: '+35% hero damage.',
@@ -66,12 +66,12 @@ export const RELICS: Record<RelicId, Item> = {
     name: 'KOKAYINA',
     nameRu: 'КОКАЙИНА',
     flavor: {
-      en: 'Snort the squad awake. They swing like maniacs, then crash like a cheap wedding.',
-      ru: 'Внюхайте дружину в ярость. Машут как психи, потом падают как дешёвая свадьба.',
+      en: 'Snort awake, swing like maniacs, crash like a cheap wedding.',
+      ru: 'Внюхали — машут как психи, потом падают как свадьба.',
     },
     effectText: {
-      en: 'Squad attack speed +40% for 8s, then -30% for 6s.',
-      ru: 'Скорость атаки дружины +40% на 8с, потом -30% на 6с.',
+      en: 'Attack speed +40% 8s, then crash 6s.',
+      ru: 'Атака +40% на 8с, потом спад 6с.',
     },
     gems: 7,
     consumable: true,
@@ -88,12 +88,12 @@ export const RELICS: Record<RelicId, Item> = {
     name: 'YABLAKA',
     nameRu: 'ЯБЛАКА',
     flavor: {
-      en: 'A cursed orchard apple. Bite it and the wounds close. Ask nothing about the worms.',
-      ru: 'Яблоко с проклятого сада. Укусите — раны закроются. Про червей не спрашивайте.',
+      en: 'Bite the cursed apple. Wounds close. Ignore the worms.',
+      ru: 'Укусите яблоко. Раны закроются. Червей не трогайте.',
     },
     effectText: {
-      en: 'Heal the hero squad for 40% of missing nerve and meat.',
-      ru: 'Лечит дружину героя на 40% недостающих нервов и мяса.',
+      en: 'Heal the hero squad 40%.',
+      ru: 'Лечит дружину героя на 40%.',
     },
     gems: 3,
     consumable: true,
@@ -105,8 +105,8 @@ export const RELICS: Record<RelicId, Item> = {
     name: 'BRACELET OF SOFTEN',
     nameRu: 'БРАСЛЕТ ОФ СОФТЕН',
     flavor: {
-      en: 'Turns a killing blow into a rude slap. The enemy still hates you, just more gently.',
-      ru: 'Смертельный удар становится хамской пощёчиной. Враг всё ещё вас ненавидит, только нежнее.',
+      en: 'A killing blow becomes a rude, gentle slap.',
+      ru: 'Смертельный удар стал хамской нежной пощёчиной.',
     },
     effectText: {
       en: 'Hero takes 25% less damage.',

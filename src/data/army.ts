@@ -23,9 +23,22 @@ export function makeSquadCard(unitId: UnitId, count?: number, hp?: number): Squa
 
 export function startingRoster(faction: PlayableFactionId): SquadCard[] {
   if (faction === 'humans') {
-    return [makeSquadCard('militia'), makeSquadCard('swordsmen'), makeSquadCard('archers'), makeSquadCard('spearmen')];
+    return [
+      makeSquadCard('militia'),
+      makeSquadCard('swordsmen'),
+      makeSquadCard('archers'),
+      makeSquadCard('spearmen'),
+      makeSquadCard('knights'),
+      makeSquadCard('monk'),
+    ];
   }
-  return [makeSquadCard('grunts'), makeSquadCard('axeThrowers'), makeSquadCard('wolfRiders'), makeSquadCard('shaman')];
+  return [
+    makeSquadCard('grunts'),
+    makeSquadCard('axeThrowers'),
+    makeSquadCard('brutes'),
+    makeSquadCard('wolfRiders'),
+    makeSquadCard('shaman'),
+  ];
 }
 
 export interface LoadoutCheck {

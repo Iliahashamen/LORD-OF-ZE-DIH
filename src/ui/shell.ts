@@ -11,6 +11,7 @@ import { drawStatGraph } from './graph';
 import { drawMinimap } from './minimap';
 import { drawPalantir } from './palantir';
 import { placePlotButtons } from './plots';
+import { powersHtml, unlockPower } from './powers';
 import { settingsHtml } from './settings';
 import { applyUiTheme } from './theme';
 import { timelineSamples } from './timeline';
@@ -51,6 +52,7 @@ export class GameUi {
   dialog: 'export' | 'import' | null = null;
   dialogText = '';
   settingsReturn: Screen = 'menu';
+  powersOpen = false;
   private loadTip = 0;
   private loadTimer = 0;
   private palantirRaf = 0;
@@ -114,6 +116,7 @@ export class GameUi {
       drawMinimap(this.host.root, match);
       drawPalantir(this.host.root);
       placePlotButtons(this.host.root);
+      if (this.powersOpen) this.host.root.insertAdjacentHTML('beforeend', powersHtml(match));
       this.startPalantir();
       this.bindTips();
     } else {
@@ -256,6 +259,15 @@ export class GameUi {
         this.render();
       });
     });
+    root.querySelectorAll<HTMLElement>('[data-power]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const match = this.host.getMatch();
+        if (!match) return;
+        if (unlockPower(match, el.dataset.power!)) this.host.onToast(t('power.bought'));
+        else this.host.onToast(t('power.locked'));
+        this.render();
+      });
+    });
     root.querySelectorAll<HTMLElement>('[data-lang]').forEach((el) => {
       el.addEventListener('click', () => {
         const lang = el.dataset.lang as Lang;
@@ -284,6 +296,16 @@ export class GameUi {
   }
 
   private handleAct(name: string): void {
+    if (name === 'powers') {
+      this.powersOpen = true;
+      this.render();
+      return;
+    }
+    if (name === 'close-powers') {
+      this.powersOpen = false;
+      this.render();
+      return;
+    }
     if (name === 'settings') {
       this.openSettings();
       return;

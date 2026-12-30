@@ -11,6 +11,7 @@ import { clearMatch, exportSave, importSave, loadMatch, loadSettings, storeMatch
 import { Match } from './sim/match';
 import type { Command } from './sim/types';
 import { buildingName } from './ui/labels';
+import { resetPowerStub } from './ui/powers';
 import { GameUi, type Screen } from './ui/shell';
 import { resetTimeline, sampleTimeline } from './ui/timeline';
 
@@ -176,6 +177,7 @@ function saveNow(): void {
 
 function startMatch(fromSave?: MatchSave): void {
   match = fromSave ? Match.deserialize(fromSave.raw) : new Match({ ...setup, seed: Date.now() % 100000 });
+  resetPowerStub();
   resetTimeline();
   sampleTimeline(match, true);
   view.loadMap(match.map);
@@ -324,6 +326,11 @@ function onKey(key: string, ctrl: boolean): void {
   if (key === 'escape') {
     if (ui.dialog) {
       ui.closeDialog();
+      return;
+    }
+    if (ui.powersOpen) {
+      ui.powersOpen = false;
+      render();
       return;
     }
     if (ui.confirmNew) {

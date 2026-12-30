@@ -85,6 +85,7 @@ export function hudHtml(match: Match, view: HudView): string {
     <div class="toast ${view.alert ? 'alert' : ''} ${view.toastOn ? '' : 'hidden'}">${escapeHtml(view.toast)}</div>
     <div class="minimap-cluster">
       <div class="minimap-wrap"><canvas class="minimap" id="minimap" width="256" height="256" data-tip="${escapeAttr(`${t('hud.minimap')}|${t('hud.minimapLore')}|`)}"></canvas></div>
+      <button class="powers-orb" data-act="powers" data-tip="${escapeAttr(`${t('power.title')}|${t('power.lead')}|`)}"><img src="${commandIcon('powers')}" alt="" /></button>
       <div class="palantir" data-tip="${escapeAttr(palantirTip)}">
         <canvas id="palantir" width="128" height="128" data-art="${palantirArt}" data-kind="${palantirKind}"></canvas>
         ${hpId ? `<i class="palantir-hp" data-hp-bar style="width:${clampPct(hp, maxHp)}%"></i><span class="sr-only" data-hp-id="${hpId}">${t('hud.hp')}: ${Math.ceil(hp)} / ${maxHp}</span>` : ''}

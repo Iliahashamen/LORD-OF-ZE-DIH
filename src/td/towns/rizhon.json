@@ -1,0 +1,11 @@
+{
+  "id": "rizhon",
+  "background": "map.town.rizhon.bg",
+  "width": 1600,
+  "height": 900,
+  "spots": [
+    { "id": "gate", "x": 280, "y": 560, "battle": "rizhon-gate" },
+    { "id": "market", "x": 760, "y": 430, "battle": "rizhon-market" },
+    { "id": "castle", "x": 1200, "y": 280, "battle": "rizhon-castle" }
+  ]
+}

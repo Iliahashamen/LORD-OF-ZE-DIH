@@ -1,0 +1,17 @@
+{
+  "id": "bomboklat-market",
+  "town": "bomboklat",
+  "spot": "market",
+  "background": "map.battle.bomboklat.market.bg",
+  "width": 1600,
+  "height": 900,
+  "path": [[40, 180], [300, 180], [300, 520], [700, 520], [700, 180], [1100, 180], [1100, 700], [1540, 700]],
+  "roadWidth": 54,
+  "buildMargin": 76,
+  "noBuild": [{ "x": 820, "y": 360, "w": 140, "h": 100 }],
+  "water": [{ "x": 40, "y": 680, "w": 360, "h": 200 }],
+  "mine": { "x": 1320, "y": 200 },
+  "entrance": { "x": 40, "y": 180 },
+  "exit": { "x": 1540, "y": 700 },
+  "waves": 10
+}

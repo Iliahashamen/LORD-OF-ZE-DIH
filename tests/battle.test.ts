@@ -38,7 +38,7 @@ describe('top-down battle', () => {
     for (let i = 0; i < 1600 && !sim.result; i++) sim.tick(0.05);
     expect(sim.result?.won).toBe(true);
     expect(sim.result?.districtId).toBe('farms');
-    expect(sim.result?.lootGold).toBe(24);
+    expect(sim.result?.lootGold).toBe(30);
     expect(sim.result?.survivors.length).toBeGreaterThan(0);
     expect(Array.isArray(sim.result?.lostSoldiers)).toBe(true);
     expect(sim.result?.itemsLost).toEqual([]);

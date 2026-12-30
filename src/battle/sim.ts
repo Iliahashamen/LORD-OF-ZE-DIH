@@ -1,6 +1,27 @@
 import { facing8 } from '../render/projection';
+import type { Ability } from '../data/types';
+import {
+  auraAttackSpeedMul,
+  auraDamageMul,
+  auraHealMul,
+  auraRangeMul,
+  auraSpeedMul,
+  battleLoot,
+  heroAbilities,
+  heroIncoming,
+  heroOutgoing,
+  itemsLostOnDeath,
+  kokayinaSpeed,
+  playerArmor,
+  resolveHeroId,
+  resolveRelics,
+  strikeDamage,
+  yablakaHeal,
+  KIND_ARMOR,
+} from './effects';
 import { lootFor } from './maps';
 import type { BattleConfig, BattleResult, BattleSquad, Formation, Side, UnitKind } from './types';
+import type { HeroId, RelicId } from '../data/types';
 
 export interface Fighter {
   id: string;
@@ -65,10 +86,26 @@ export class BattleSim {
   paused = false;
   time = 0;
   result: BattleResult | null = null;
+  /** Seconds until the first hero ability is ready. Kept for the battle HUD. */
   abilityReady = 0;
+  readonly abilityCooldowns: number[] = [];
+  readonly heroId: HeroId | null;
+  readonly relics: RelicId[];
+  private rallyLeft = 0;
+  private rallyMul = 1;
+  private cryLeft = 0;
+  private cryMul = 1;
+  private rainLeft = 0;
+  private rainTick = 0;
+  private rainPower = 0;
+  private rainX = 0;
+  private rainY = 0;
 
   constructor(config: BattleConfig) {
     this.config = config;
+    this.heroId = resolveHeroId(config.hero.id);
+    this.relics = resolveRelics(config.items);
+    this.abilityCooldowns = heroAbilities(this.heroId).map(() => 0);
     this.spawn(config.playerSquads, 'player', 4);
     this.fighters.push({
       id: 'hero',
@@ -91,6 +128,7 @@ export class BattleSim {
     this.orders.set('hero', { x: 8, y: 12, target: null });
     this.spawn(config.enemySquads, 'enemy', 26);
     this.selected = config.playerSquads[0]?.id ?? 'hero';
+    this.applyYablaka();
   }
 
   playerSquadIds(): string[] {
@@ -116,28 +154,30 @@ export class BattleSim {
     this.orders.set(this.selected, { x: foe.x, y: foe.y, target: squadId });
   }
 
-  castAbility(): void {
+  castAbility(slot = 0): boolean {
     const hero = this.fighters.find((unit) => unit.squadId === 'hero' && unit.alive);
-    if (!hero || this.abilityReady > 0 || this.result) return;
-    this.abilityReady = 8;
-    for (const foe of this.fighters) {
-      if (foe.side !== 'enemy' || !foe.alive) continue;
-      if (Math.hypot(foe.x - hero.x, foe.y - hero.y) > 3.2) continue;
-      foe.hp -= 18;
-      foe.hurt = 0.25;
-      this.fx.push({ x: foe.x, y: foe.y, life: 0.3, kind: 'blood' });
-      if (foe.hp <= 0) {
-        foe.hp = 0;
-        foe.alive = false;
-        foe.fade = 1;
-      }
-    }
+    const abilities = heroAbilities(this.heroId);
+    if (!hero || this.result) return false;
+    if (!abilities.length) return this.castFallback(hero);
+    const ability = abilities[slot];
+    if (!ability || (this.abilityCooldowns[slot] ?? 0) > 0) return false;
+    this.abilityCooldowns[slot] = ability.cooldown;
+    this.syncAbilityReady();
+    this.applyAbility(hero, ability);
+    return true;
   }
 
   tick(dt: number): void {
     if (this.paused || this.result) return;
     this.time += dt;
+    for (let i = 0; i < this.abilityCooldowns.length; i++) {
+      this.abilityCooldowns[i] = Math.max(0, (this.abilityCooldowns[i] ?? 0) - dt);
+    }
     this.abilityReady = Math.max(0, this.abilityReady - dt);
+    this.syncAbilityReady();
+    this.rallyLeft = Math.max(0, this.rallyLeft - dt);
+    this.cryLeft = Math.max(0, this.cryLeft - dt);
+    this.tickRain(dt);
     this.thinkEnemy();
     for (const squadId of this.orders.keys()) this.steer(squadId, dt);
     for (const unit of this.fighters) {
@@ -230,7 +270,7 @@ export class BattleSim {
     const dist = Math.hypot(dx, dy);
     const facing = facing8(dx, dy, members[0].facing);
     const slots = formationSlots(members.length, formationOf(members[0].kind), facing);
-    const speed = Math.min(...members.map((unit) => STATS[unit.kind].speed));
+    const speed = Math.min(...members.map((unit) => this.moveSpeed(unit)));
     const hold = order.target ? Math.min(...members.map((unit) => STATS[unit.kind].range)) * 0.72 : 0.3;
     const step = dist > hold ? Math.min(dist - hold, speed * dt) : 0;
     const nx = dist > 0 ? cx + (dx / dist) * step : cx;
@@ -242,7 +282,7 @@ export class BattleSim {
       const md = Math.hypot(mx, my);
       unit.moving = md > 0.04;
       if (md > 0.02) {
-        const walk = Math.min(md, STATS[unit.kind].speed * dt * 1.2);
+        const walk = Math.min(md, this.moveSpeed(unit) * dt * 1.2);
         unit.x += (mx / md) * walk;
         unit.y += (my / md) * walk;
         unit.facing = facing8(mx, my, unit.facing);
@@ -284,8 +324,9 @@ export class BattleSim {
         .filter((other) => other.side === unit.side && other.alive && other.hp < other.maxHp && Math.hypot(other.x - unit.x, other.y - unit.y) <= STATS.monk.range)
         .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
       if (ally) {
-        ally.hp = Math.min(ally.maxHp, ally.hp + 8);
-        unit.cooldown = STATS.monk.cooldown;
+        const heal = 8 * (unit.side === 'player' ? auraHealMul(this.heroId, this.heroAlive()) : 1);
+        ally.hp = Math.min(ally.maxHp, ally.hp + heal);
+        unit.cooldown = this.attackCooldown(unit);
         this.fx.push({ x: ally.x, y: ally.y, life: 0.3, kind: 'dust' });
       }
     }
@@ -299,21 +340,14 @@ export class BattleSim {
         target = foe;
       }
     }
-    if (!target || unit.cooldown > 0 || best > STATS[unit.kind].range) return;
+    if (!target || unit.cooldown > 0 || best > this.attackRange(unit)) return;
     if (unit.kind === 'archer' && best < 1.5) return;
     unit.facing = facing8(target.x - unit.x, target.y - unit.y, unit.facing);
     const charge = unit.kind === 'lancer' && best > 0.9 ? 1.35 : 1;
-    target.hp -= STATS[unit.kind].damage * charge;
-    target.hurt = 0.2;
-    unit.cooldown = STATS[unit.kind].cooldown;
+    this.hurt(target, this.outgoing(unit) * charge);
+    unit.cooldown = this.attackCooldown(unit);
     unit.swing = 0.22;
-    this.fx.push({ x: target.x, y: target.y, life: 0.28, kind: 'blood' });
     this.fx.push({ x: target.x, y: target.y, life: 0.2, kind: 'dust' });
-    if (target.hp <= 0) {
-      target.hp = 0;
-      target.alive = false;
-      target.fade = 1;
-    }
   }
 
   private buildResult(won: boolean): BattleResult {
@@ -337,8 +371,142 @@ export class BattleSim {
       won,
       survivors,
       lostSoldiers,
-      lootGold: won ? lootFor(this.config.districtId) : 0,
-      itemsLost: heroDown ? [...this.config.items] : [],
+      lootGold: battleLoot(lootFor(this.config.districtId), this.relics, won),
+      itemsLost: itemsLostOnDeath(this.config.items, !heroDown),
     };
+  }
+
+  private heroAlive(): boolean {
+    return this.fighters.some((unit) => unit.squadId === 'hero' && unit.alive);
+  }
+
+  private applyYablaka(): void {
+    if (!this.relics.includes('yablaka')) return;
+    for (const unit of this.fighters) {
+      if (unit.side !== 'player' || !unit.alive) continue;
+      unit.hp = yablakaHeal(unit.hp, unit.maxHp, this.relics);
+    }
+  }
+
+  private syncAbilityReady(): void {
+    if (this.abilityCooldowns.length) this.abilityReady = this.abilityCooldowns[0] ?? 0;
+  }
+
+  private castFallback(hero: Fighter): boolean {
+    if (this.abilityReady > 0) return false;
+    this.abilityReady = 8;
+    for (const foe of this.fighters) {
+      if (foe.side !== 'enemy' || !foe.alive) continue;
+      if (Math.hypot(foe.x - hero.x, foe.y - hero.y) > 3.2) continue;
+      this.hurt(foe, 18);
+    }
+    return true;
+  }
+
+  private applyAbility(hero: Fighter, ability: Ability): void {
+    if (ability.kind === 'rally') {
+      this.rallyMul = ability.power;
+      this.rallyLeft = ability.duration;
+      return;
+    }
+    if (ability.kind === 'heal') {
+      const wounded = this.fighters
+        .filter((unit) => unit.side === 'player' && unit.alive && unit.hp < unit.maxHp)
+        .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+      if (!wounded) return;
+      const squad = this.fighters.filter((unit) => unit.squadId === wounded.squadId && unit.alive);
+      for (const unit of squad) {
+        unit.hp = Math.min(unit.maxHp, unit.hp + unit.maxHp * ability.power);
+        this.fx.push({ x: unit.x, y: unit.y, life: 0.3, kind: 'dust' });
+      }
+      return;
+    }
+    if (ability.kind === 'warCry') {
+      this.cryMul = ability.power;
+      this.cryLeft = ability.duration;
+      return;
+    }
+    if (ability.kind === 'charge') {
+      for (const foe of this.fighters) {
+        if (foe.side !== 'enemy' || !foe.alive) continue;
+        if (Math.hypot(foe.x - hero.x, foe.y - hero.y) > 3.4) continue;
+        this.hurt(foe, this.outgoing(hero) * ability.power);
+        const dx = foe.x - hero.x;
+        const dy = foe.y - hero.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        foe.x += (dx / dist) * 1.1;
+        foe.y += (dy / dist) * 1.1;
+      }
+      return;
+    }
+    const focus = this.fighters
+      .filter((unit) => unit.side === 'enemy' && unit.alive)
+      .sort((a, b) => Math.hypot(a.x - hero.x, a.y - hero.y) - Math.hypot(b.x - hero.x, b.y - hero.y))[0];
+    this.rainX = focus?.x ?? hero.x;
+    this.rainY = focus?.y ?? hero.y;
+    this.rainPower = ability.power;
+    this.rainLeft = ability.duration;
+    this.rainTick = 0;
+  }
+
+  private tickRain(dt: number): void {
+    if (this.rainLeft <= 0) return;
+    this.rainLeft = Math.max(0, this.rainLeft - dt);
+    this.rainTick -= dt;
+    if (this.rainTick > 0) return;
+    this.rainTick = 0.4;
+    for (const foe of this.fighters) {
+      if (foe.side !== 'enemy' || !foe.alive) continue;
+      if (Math.hypot(foe.x - this.rainX, foe.y - this.rainY) > 2.6) continue;
+      this.hurt(foe, this.rainPower / 4);
+    }
+  }
+
+  private outgoing(unit: Fighter): number {
+    let damage = STATS[unit.kind].damage;
+    if (unit.side === 'player') {
+      damage *= auraDamageMul(this.heroId, this.heroAlive());
+      if (this.rallyLeft > 0) damage *= this.rallyMul;
+      if (unit.kind === 'hero') damage = heroOutgoing(damage, this.relics);
+    }
+    return damage;
+  }
+
+  private hurt(target: Fighter, raw: number): void {
+    const armor = target.side === 'player'
+      ? playerArmor(target.kind, this.heroId, this.relics, this.heroAlive())
+      : KIND_ARMOR[target.kind];
+    let damage = strikeDamage(raw, armor);
+    if (target.kind === 'hero') damage = heroIncoming(damage, this.relics);
+    target.hp -= damage;
+    target.hurt = 0.2;
+    this.fx.push({ x: target.x, y: target.y, life: 0.28, kind: 'blood' });
+    if (target.hp <= 0) {
+      target.hp = 0;
+      target.alive = false;
+      target.fade = 1;
+    }
+  }
+
+  private moveSpeed(unit: Fighter): number {
+    let speed = STATS[unit.kind].speed;
+    if (unit.side === 'player') speed *= auraSpeedMul(this.heroId, this.heroAlive());
+    if (unit.side === 'enemy' && this.cryLeft > 0) speed *= this.cryMul;
+    return speed;
+  }
+
+  private attackRange(unit: Fighter): number {
+    const range = STATS[unit.kind].range;
+    if (unit.side === 'player') return range * auraRangeMul(this.heroId, this.heroAlive());
+    return range;
+  }
+
+  private attackCooldown(unit: Fighter): number {
+    let speed = 1;
+    if (unit.side === 'player') {
+      speed *= auraAttackSpeedMul(this.heroId, this.heroAlive());
+      speed *= kokayinaSpeed(this.time, this.relics);
+    }
+    return STATS[unit.kind].cooldown / Math.max(0.2, speed);
   }
 }

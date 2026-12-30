@@ -25,6 +25,7 @@ export interface Tower {
   priority: Priority;
   soldiers: number[];
   rally: Point;
+  born: number;
 }
 
 export interface Creep {
@@ -38,6 +39,7 @@ export interface Creep {
   flying: boolean;
   siege: boolean;
   blocked: number;
+  flash: number;
 }
 
 export interface Blocker {
@@ -118,6 +120,7 @@ export class Battle {
   shake = 0;
   private nextId = 1;
   private pathLen: number;
+  readonly pace: number;
 
   constructor(map: BattleMap, faction: Faction, gold: number, gems: number, soldiers: Soldier[], items: ItemId[]) {
     this.map = map;
@@ -127,6 +130,7 @@ export class Battle {
     this.soldiers = soldiers.map((soldier) => ({ ...soldier }));
     this.items = items.slice(0, 2);
     this.pathLen = pathLength(map.path);
+    this.pace = Math.max(0.82, Math.min(1.22, 2300 / this.pathLen));
     this.hero.x = map.entrance.x + 40;
     this.hero.y = map.entrance.y;
     this.hero.tx = this.hero.x;
@@ -166,6 +170,7 @@ export class Battle {
       priority: 'first',
       soldiers: free.slice(0, need).map((soldier) => soldier.id),
       rally: { x, y: y + 36 },
+      born: this.time,
     };
     this.towers.push(tower);
     if (line === 'barracks') this.spawnBlockers(tower, false);
@@ -291,6 +296,7 @@ export class Battle {
     }
     this.moveBlockers(dt);
     for (const creep of this.creeps) {
+      creep.flash = Math.max(0, creep.flash - dt);
       if (creep.blocked > 0) {
         creep.blocked -= dt;
         continue;
@@ -357,7 +363,9 @@ export class Battle {
       flying: kind === 'flyer',
       siege: kind === 'siege' || kind === 'brute' || kind === 'boss',
       blocked: 0,
+      flash: 0,
     });
+    this.creeps[this.creeps.length - 1].speed *= this.pace;
   }
 
   private spawnBlockers(tower: Tower, temp: boolean): void {
@@ -423,6 +431,7 @@ export class Battle {
           if (Math.hypot(pos.x - at.x, pos.y - at.y) < 52) this.hurt(creep, damage * 0.75);
         }
       } else this.hurt(target, damage);
+      if (tower.line === 'artillery') this.shake = Math.max(this.shake, 0.16);
       const pos = pointOnPath(this.map.path, target.dist);
       this.shots.push({ x: tower.x, y: tower.y, tx: pos.x, ty: pos.y, life: 0.12 });
       tower.cooldown = tower.line === 'artillery' ? 1.25 : 0.65;
@@ -451,6 +460,7 @@ export class Battle {
 
   private hurt(creep: Creep, damage: number): void {
     creep.hp -= damage;
+    creep.flash = 0.12;
     if (creep.hp <= 0) {
       const bonus = this.items.includes('kipa') ? 2 : 0;
       this.gold += creep.reward + bonus;

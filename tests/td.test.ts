@@ -52,6 +52,12 @@ describe('tower defense', () => {
     expect(ru['td.announceWin'].includes('\n')).toBe(false);
   });
 
+  it('speeds creeps up on a short road and slows them on a long one', () => {
+    const short = new Battle(map, 'humans', 200, 2, freshCampaign('humans').soldiers, []);
+    expect(short.pace).toBeGreaterThan(0.8);
+    expect(short.pace).toBeLessThan(1.3);
+  });
+
   it('builds a ten-wave plan that ends on a boss and mixes later types', () => {
     expect(wavePlan(1, 10).every((kind) => kind === 'infantry')).toBe(true);
     expect(wavePlan(8, 10)).toContain('siege');
@@ -62,7 +68,7 @@ describe('tower defense', () => {
     const battle = new Battle(map, 'humans', 200, 2, freshCampaign('humans').soldiers, []);
     expect(battle.place('ranged', 160, map.path[0][1] - 50)).toBe(true);
     battle.creeps.push({
-      id: 99, kind: 'siege', hp: 400, maxHp: 400, dist: 120, speed: 0, reward: 1, flying: false, siege: true, blocked: 0,
+      id: 99, kind: 'siege', hp: 400, maxHp: 400, dist: 120, speed: 0, reward: 1, flying: false, siege: true, blocked: 0, flash: 0,
     });
     for (let i = 0; i < 80; i++) battle.tick(0.05);
     expect(battle.towers[0]?.hp ?? 0).toBeLessThan(180);

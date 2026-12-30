@@ -1,6 +1,7 @@
 import './battle.css';
 import { applyUiTheme } from '../ui/theme';
-import { getLang, t } from '../i18n';
+import { getLang, setLang, t } from '../i18n';
+import { loadSettings } from '../save/storage';
 import {
   createCamera,
   drawZoom,
@@ -12,6 +13,8 @@ import {
   tileToWorld,
   worldToTile,
   zoomCameraAt,
+  zoomCameraBy,
+  holdBattlePoint,
   type Camera,
 } from '../render/projection';
 import { demoBattle } from './demo';
@@ -30,6 +33,8 @@ let active: { stop: () => void } | null = null;
 export function startBattle(config: BattleConfig, onBattleResult: BattleResultHandler): void {
   active?.stop();
   applyUiTheme();
+  const previewLang = new URLSearchParams(location.search).get('lang');
+  setLang(previewLang === 'ru' || previewLang === 'en' ? previewLang : loadSettings().lang);
   const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
   const ui = document.querySelector<HTMLDivElement>('#ui')!;
   const ctx = canvas.getContext('2d')!;
@@ -51,6 +56,7 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
   let last = performance.now();
   let reported = false;
   let raf = 0;
+  let zoomHold: { sx: number; sy: number; wx: number; wy: number } | null = null;
 
   const resize = () => {
     canvas.width = Math.floor(window.innerWidth * devicePixelRatio);
@@ -77,9 +83,27 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
     }).join('');
     const heroPortrait = config.hero.id === 'zazi-bazazi' ? 'boss' : 'hero';
     const district = getLang() === 'ru' ? 'РИЖОН' : 'RIZHON';
+    const result = sim.result;
+    const lost = result?.lostSoldiers ?? [];
+    const survivors = result?.survivors.reduce((sum, squad) => sum + squad.soldiers.length, 0) ?? 0;
+    const minutes = result ? Math.floor(result.duration / 60) : 0;
+    const seconds = result ? Math.floor(result.duration % 60).toString().padStart(2, '0') : '00';
+    const end = result ? `<div class="bt-end">
+        <p>${result.won ? t('end.victory') : t('end.defeat')}</p>
+        <ul>
+          <li>${t('battle.time')}: ${minutes}:${seconds}</li>
+          <li>${t('battle.loot')}: ${result.lootGold}</li>
+          <li>${t('battle.survivors')}: ${survivors}</li>
+          <li>${t('battle.losses')}: ${lost.length}</li>
+          <li>${result.heroFallen ? t('battle.heroFallen') : t('battle.heroStood')}</li>
+          <li>${t('battle.itemsLost')}: ${result.itemsLost.length ? result.itemsLost.join(', ') : t('battle.none')}</li>
+          <li>${t('battle.permadeath')}: ${lost.length ? lost.join(', ') : t('battle.none')}</li>
+        </ul>
+        <button data-done="1">${t('menu.continue')}</button>
+      </div>` : '';
     ui.innerHTML = `<div class="bt-top"><div class="bt-shield"><em>${getLang() === 'ru' ? 'Атака' : 'Attacker'}</em><strong data-count="player">${player}</strong></div><b>${district}</b><div class="bt-shield enemy"><em>${getLang() === 'ru' ? 'Защита' : 'Defender'}</em><strong data-count="enemy">${enemy}</strong></div></div>
       <div class="bt-bottom"><div class="bt-hero"><img src="./assets/battle/portraits/${heroPortrait}.png" alt="" /><span>${config.hero.name}</span></div><div class="bt-cards">${cards}</div><button data-ability="1">${t('hud.ability')}</button><canvas class="bt-minimap" width="160" height="96"></canvas></div>
-      ${sim.result ? `<div class="bt-end"><p>${sim.result.won ? t('end.victory') : t('end.defeat')}</p><button data-done="1">${t('menu.continue')}</button></div>` : ''}`;
+      ${end}`;
     ui.querySelectorAll<HTMLElement>('[data-squad]').forEach((el) => el.addEventListener('click', () => {
       sim.select(el.dataset.squad!);
       paintHud();
@@ -135,7 +159,11 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
   };
   const onWheel = (event: WheelEvent) => {
     event.preventDefault();
-    zoomCameraAt(cam, window.innerWidth, window.innerHeight, event.clientX, event.clientY, event.deltaY > 0 ? -1 : 1);
+    const world = screenToWorld(cam, window.innerWidth, window.innerHeight, event.clientX, event.clientY);
+    const factor = Math.exp(-event.deltaY * 0.0016);
+    zoomCameraBy(cam, window.innerWidth, window.innerHeight, event.clientX, event.clientY, factor);
+    keepCovered();
+    zoomHold = { sx: event.clientX, sy: event.clientY, wx: world.x, wy: world.y };
   };
   const onKey = (event: KeyboardEvent) => {
     if (event.code === 'Space') {
@@ -149,8 +177,20 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
       paintHud();
     }
     if (event.key.toLowerCase() === 'q') sim.castAbility();
-    if (event.key === '+' || event.key === '=') zoomCameraAt(cam, window.innerWidth, window.innerHeight, window.innerWidth / 2, window.innerHeight / 2, 1);
-    if (event.key === '-' || event.key === '_') zoomCameraAt(cam, window.innerWidth, window.innerHeight, window.innerWidth / 2, window.innerHeight / 2, -1);
+    if (event.key === '+' || event.key === '=') {
+      const sx = window.innerWidth / 2;
+      const sy = window.innerHeight / 2;
+      const world = screenToWorld(cam, window.innerWidth, window.innerHeight, sx, sy);
+      zoomCameraAt(cam, window.innerWidth, window.innerHeight, sx, sy, 1);
+      zoomHold = { sx, sy, wx: world.x, wy: world.y };
+    }
+    if (event.key === '-' || event.key === '_') {
+      const sx = window.innerWidth / 2;
+      const sy = window.innerHeight / 2;
+      const world = screenToWorld(cam, window.innerWidth, window.innerHeight, sx, sy);
+      zoomCameraAt(cam, window.innerWidth, window.innerHeight, sx, sy, -1);
+      zoomHold = { sx, sy, wx: world.x, wy: world.y };
+    }
     keys.add(event.key.toLowerCase());
   };
   const onKeyUp = (event: KeyboardEvent) => keys.delete(event.key.toLowerCase());
@@ -166,6 +206,10 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
     if (keys.has('s') || keys.has('arrowdown') || pointer.y > window.innerHeight - 18) panCamera(cam, 0, pan);
     keepCovered();
     tickCamera(cam, dt, map.w, map.h, window.innerWidth, window.innerHeight);
+    if (zoomHold) {
+      holdBattlePoint(cam, window.innerWidth, window.innerHeight, zoomHold.sx, zoomHold.sy, zoomHold.wx, zoomHold.wy);
+      if (Math.abs(cam.zoom - cam.zoomGoal) < 0.002) zoomHold = null;
+    }
     keepCovered();
     drawBattle(ctx, sim, cam, window.innerWidth, window.innerHeight);
     const playerCount = sim.fighters.filter((unit) => unit.side === 'player' && unit.alive).length;
@@ -220,10 +264,13 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
 }
 
 export function bootBattlePreview(district: string): void {
+  const lang = new URLSearchParams(location.search).get('lang');
+  if (lang === 'ru' || lang === 'en') setLang(lang);
   const id = district === 'hall' || district === 'castle-gate' || district === 'castle' || district === 'gate' ? 'hall' : 'farms';
   startBattle(demoBattle(id), () => {
     bootBattlePreview(id);
   });
+  if (lang === 'ru' || lang === 'en') setLang(lang);
 }
 
 export function screenOf(sim: BattleSim, cam: Camera, x: number, y: number) {

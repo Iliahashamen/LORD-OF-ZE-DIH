@@ -11,7 +11,7 @@ Play, pick a faction, then click RIZHON to open the campaign town. Farms and the
 Battle sprites load from `public/assets/battle/manifest.json`. Change `root` to swap kits; keep the same relative files under that folder.
 
 - Reiner's Tilesets by Reiner "Tiles" Prokein, https://www.reinerstilesets.de/. Battle units, walls, gatehouse, houses, wheat, ladders, banners, and RIZHON town art. Battle kit: `public/assets/battle/reiner/`. Town credits: `public/assets/campaign/CREDITS.md`.
-- Battle for Wesnoth portraits by the Wesnoth project and its artists, https://github.com/wesnoth/wesnoth, GPL-2.0-or-later. Some newer contributions are CC BY-SA 4.0.
+- Battle and army portraits are muted crops of those Reiner unit sprites.
 - Old Standard TT and Cormorant, SIL Open Font License 1.1. License texts live in `public/fonts/licenses/`.
 - Three.js, MIT License, https://github.com/mrdoob/three.js
 

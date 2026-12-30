@@ -230,18 +230,41 @@ def stone_panel(size: int = 128) -> Image.Image:
     return im.filter(ImageFilter.GaussianBlur(radius=0.4))
 
 
+def mute_portrait(im: Image.Image) -> Image.Image:
+    from PIL import ImageEnhance, ImageOps
+
+    im = im.convert("RGBA")
+    rgb = ImageEnhance.Color(im.convert("RGB")).enhance(0.62)
+    rgb = ImageEnhance.Brightness(rgb).enhance(0.9)
+    muted = ImageOps.colorize(ImageOps.grayscale(rgb), black="#2a241c", white="#d8cbb0")
+    out = Image.blend(rgb, muted, 0.28).convert("RGBA")
+    out.putalpha(im.getchannel("A"))
+    return out
+
+
 def crop_portrait(stem: str, clip_name: str) -> Image.Image:
-    meta = json.loads((KIT / f"{stem}.json").read_text())
-    image = Image.open((KIT / stem).parent / meta["image"]).convert("RGBA")
+    packed = ROOT / "public/assets/battle/reiner/units"
+    packed_json = packed / f"{Path(stem).name}.json"
+    if packed_json.exists():
+        meta = json.loads(packed_json.read_text())
+        image = Image.open(packed / meta["image"]).convert("RGBA")
+    else:
+        meta = json.loads((KIT / f"{stem}.json").read_text())
+        image = Image.open((KIT / stem).parent / meta["image"]).convert("RGBA")
     clip = meta["animations"].get(clip_name) or next(iter(meta["animations"].values()))
     frame = clip["frames"][0]
     crop = image.crop((frame["x"], frame["y"], frame["x"] + frame["w"], frame["y"] + frame["h"]))
     bbox = crop.getbbox() or (0, 0, crop.width, crop.height)
-    crop = crop.crop(bbox)
-    canvas = Image.new("RGBA", (160, 160), (36, 32, 28, 255))
-    scale = min(132 / crop.width, 140 / crop.height)
-    sized = crop.resize((max(1, int(crop.width * scale)), max(1, int(crop.height * scale))), Image.Resampling.LANCZOS)
-    canvas.alpha_composite(sized, ((160 - sized.width) // 2, 160 - sized.height - 8))
+    figure = crop.crop(bbox)
+    if "cavalry" in stem:
+        rider_w = max(18, int(figure.width * 0.42))
+        left = max(0, (figure.width - rider_w) // 2 - 2)
+        figure = figure.crop((left, 0, min(figure.width, left + rider_w), figure.height))
+    bust = mute_portrait(figure.crop((0, 0, figure.width, max(18, int(figure.height * 0.58)))))
+    canvas = Image.new("RGBA", (160, 160), (42, 38, 32, 255))
+    scale = min(142 / bust.width, 138 / bust.height)
+    sized = bust.resize((max(1, int(bust.width * scale)), max(1, int(bust.height * scale))), Image.Resampling.LANCZOS)
+    canvas.alpha_composite(sized, ((160 - sized.width) // 2, 160 - sized.height - 6))
     return canvas
 
 

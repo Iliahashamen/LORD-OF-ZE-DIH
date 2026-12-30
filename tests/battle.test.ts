@@ -25,7 +25,7 @@ describe('top-down battle', () => {
     const sim = new BattleSim(demoBattle('farms'));
     const start = sim.fighters.filter((unit) => unit.side === 'player' && (unit.kind === 'warrior' || unit.kind === 'pawn'));
     const startY = start.reduce((sum, unit) => sum + unit.y, 0) / start.length;
-    for (let i = 0; i < 30; i++) sim.tick(0.05);
+    for (let i = 0; i < 90; i++) sim.tick(0.05);
     const later = sim.fighters.filter((unit) => unit.alive && unit.side === 'player' && (unit.kind === 'warrior' || unit.kind === 'pawn'));
     const laterY = later.reduce((sum, unit) => sum + unit.y, 0) / later.length;
     expect(laterY).toBeLessThan(startY - 1);
@@ -49,13 +49,47 @@ describe('top-down battle', () => {
     sim.orderAttack('e1');
     sim.select('hero');
     sim.orderAttack('e2');
-    for (let i = 0; i < 1600 && !sim.result; i++) sim.tick(0.05);
+    for (let i = 0; i < 9000 && !sim.result; i++) sim.tick(0.05);
     expect(sim.result?.won).toBe(true);
+    expect(sim.result?.duration).toBeGreaterThan(210);
+    expect(sim.result?.duration).toBeLessThan(420);
     expect(sim.result?.districtId).toBe('farms');
     expect(sim.result?.lootGold).toBe(30);
     expect(sim.result?.survivors.length).toBeGreaterThan(0);
     expect(Array.isArray(sim.result?.lostSoldiers)).toBe(true);
     expect(sim.result?.itemsLost).toEqual([]);
+  });
+
+  it('flies archer arrows and opens the Castle gate after enough hits', () => {
+    const farms = new BattleSim(demoBattle('farms'));
+    const archer = farms.fighters.find((unit) => unit.kind === 'archer' && unit.side === 'player')!;
+    const foe = farms.fighters.find((unit) => unit.side === 'enemy')!;
+    for (const unit of farms.fighters) {
+      unit.x = 2;
+      unit.y = 2;
+      unit.cooldown = 9;
+    }
+    archer.x = 10;
+    archer.y = 12;
+    foe.x = 10;
+    foe.y = 9.2;
+    archer.cooldown = 0;
+    farms.orders.clear();
+    farms.tick(0.05);
+    expect(farms.shots.length).toBeGreaterThan(0);
+    const hp = foe.hp;
+    for (let i = 0; i < 20; i++) farms.tick(0.05);
+    expect(foe.hp).toBeLessThan(hp);
+
+    const castle = new BattleSim(demoBattle('hall'));
+    expect(castle.gateOpen).toBe(false);
+    const bash = castle.fighters.find((unit) => unit.side === 'player' && unit.kind === 'warrior')!;
+    bash.x = 15.5;
+    bash.y = 9.1;
+    bash.cooldown = 0;
+    castle.gateHp = 2;
+    castle.tick(0.05);
+    expect(castle.gateOpen).toBe(true);
   });
 
   it('does not advance the fight while paused', () => {

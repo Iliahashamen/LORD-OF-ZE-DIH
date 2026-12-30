@@ -68,8 +68,13 @@ describe('hero abilities and relics in battle', () => {
       sim.tick(0.05);
       return before - hero.hp;
     };
-    const guardedHit = taken(guarded);
-    const openHit = taken(open);
+    const piled = (sim: BattleSim) => {
+      let total = 0;
+      for (let i = 0; i < 8; i++) total += taken(sim);
+      return total;
+    };
+    const guardedHit = piled(guarded);
+    const openHit = piled(open);
     expect(guardedHit).toBeGreaterThan(0);
     expect(guardedHit).toBeLessThan(openHit);
   });
@@ -101,8 +106,13 @@ describe('hero abilities and relics in battle', () => {
       sim.tick(0.05);
       return before - soldier.hp;
     };
-    const kipaHit = pawnHit(kipa);
-    const bareHit = pawnHit(bare);
+    const piledPawn = (sim: BattleSim) => {
+      let total = 0;
+      for (let i = 0; i < 8; i++) total += pawnHit(sim);
+      return total;
+    };
+    const kipaHit = piledPawn(kipa);
+    const bareHit = piledPawn(bare);
     expect(kipaHit).toBeGreaterThan(0);
     expect(kipaHit).toBeLessThan(bareHit);
 
@@ -115,8 +125,8 @@ describe('hero abilities and relics in battle', () => {
     }];
     const healed = new BattleSim(config);
     const unit = healed.fighters.find((fighter) => fighter.soldierId === 'p1-1')!;
-    expect(unit.hp).toBeGreaterThan(20);
-    expect(unit.hp).toBeLessThanOrEqual(46);
+    expect(unit.hp).toBeGreaterThan(Math.round(20 * 6.4 * 7.55));
+    expect(unit.hp).toBeLessThanOrEqual(unit.maxHp);
   });
 
   it('rushes attack speed with KOKAYINA and then crashes', () => {

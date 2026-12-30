@@ -19,7 +19,7 @@ import {
   yablakaHeal,
   KIND_ARMOR,
 } from './effects';
-import { lootFor } from './maps';
+import { CASTLE_GATE_HP, CASTLE_LADDER_X, CASTLE_WALL_Y, lootFor } from './maps';
 import type { BattleConfig, BattleResult, BattleSquad, Formation, Side, UnitKind } from './types';
 import type { HeroId, RelicId } from '../data/types';
 
@@ -40,6 +40,28 @@ export interface Fighter {
   moving: boolean;
   swing: number;
   fade: number;
+  climb: number;
+  ladderX: number;
+}
+
+export interface ArrowShot {
+  x: number;
+  y: number;
+  sx: number;
+  sy: number;
+  tx: number;
+  ty: number;
+  t: number;
+  dur: number;
+  damage: number;
+  targetId: string;
+}
+
+export interface BattleFx {
+  x: number;
+  y: number;
+  life: number;
+  kind: 'dust' | 'flash' | 'spark';
 }
 
 interface Order {
@@ -56,6 +78,14 @@ const STATS: Record<UnitKind, { damage: number; range: number; speed: number; co
   monk: { damage: 3, range: 3.2, speed: 2, cooldown: 1 },
   hero: { damage: 14, range: 1.4, speed: 2.3, cooldown: 0.65 },
   boss: { damage: 16, range: 1.6, speed: 1.6, cooldown: 0.9 },
+};
+
+/** Stretch a first-try fight toward five minutes on Farms and eight at the Castle. */
+export const BATTLE_PACE = {
+  hp: 6.4,
+  damage: 1,
+  cooldown: 1.85,
+  speed: 0.36,
 };
 
 export function formationOf(kind: UnitKind, formation?: Formation): Formation {
@@ -76,11 +106,16 @@ export function formationSlots(count: number, formation: Formation, facing: numb
   return slots;
 }
 
+function pacedHp(hp: number): number {
+  return Math.max(1, Math.round(hp * BATTLE_PACE.hp));
+}
+
 export class BattleSim {
   readonly config: BattleConfig;
   readonly fighters: Fighter[] = [];
   readonly orders = new Map<string, Order>();
-  readonly fx: { x: number; y: number; life: number; kind: 'dust' | 'blood' }[] = [];
+  readonly fx: BattleFx[] = [];
+  readonly shots: ArrowShot[] = [];
   readonly marks: { x: number; y: number; life: number }[] = [];
   selected = '';
   paused = false;
@@ -91,6 +126,9 @@ export class BattleSim {
   readonly abilityCooldowns: number[] = [];
   readonly heroId: HeroId | null;
   readonly relics: RelicId[];
+  gateHp = CASTLE_GATE_HP;
+  gateMaxHp = CASTLE_GATE_HP;
+  gateOpen = true;
   private rallyLeft = 0;
   private rallyMul = 1;
   private cryLeft = 0;
@@ -106,6 +144,7 @@ export class BattleSim {
     this.heroId = resolveHeroId(config.hero.id);
     this.relics = resolveRelics(config.items);
     this.abilityCooldowns = heroAbilities(this.heroId).map(() => 0);
+    this.gateOpen = config.map.id !== 'hall';
     this.spawn(config.playerSquads, 'player', 19);
     this.fighters.push({
       id: 'hero',
@@ -115,8 +154,8 @@ export class BattleSim {
       kind: 'hero',
       x: 15.6,
       y: 20.4,
-      hp: config.hero.hp,
-      maxHp: config.hero.maxHp,
+      hp: pacedHp(config.hero.hp),
+      maxHp: pacedHp(config.hero.maxHp),
       facing: 6,
       cooldown: 0,
       alive: config.hero.hp > 0,
@@ -124,8 +163,15 @@ export class BattleSim {
       moving: false,
       swing: 0,
       fade: 1,
+      climb: 0,
+      ladderX: 0,
     });
-    this.spawn(config.enemySquads, 'enemy', 11);
+    this.spawn(config.enemySquads, 'enemy', config.map.id === 'hall' ? 6.2 : 11);
+    const stretch = config.map.id === 'hall' ? 6.15 : 7.55;
+    for (const unit of this.fighters) {
+      unit.hp = Math.max(1, Math.round(unit.hp * stretch));
+      unit.maxHp = Math.max(1, Math.round(unit.maxHp * stretch));
+    }
     this.selected = config.playerSquads[0]?.id ?? 'hero';
     this.advanceIdleSquads();
     this.applyYablaka();
@@ -149,7 +195,7 @@ export class BattleSim {
 
   orderAttack(squadId: string): void {
     if (!this.selected) return;
-    const foe = this.fighters.find((unit) => unit.squadId === squadId && unit.side === 'enemy' && unit.alive);
+    const foe = this.fighters.find((unit) => (unit.id === squadId || unit.squadId === squadId) && unit.side === 'enemy' && unit.alive);
     if (!foe) return;
     this.orders.set(this.selected, { x: foe.x, y: foe.y, target: squadId });
   }
@@ -178,14 +224,16 @@ export class BattleSim {
     this.rallyLeft = Math.max(0, this.rallyLeft - dt);
     this.cryLeft = Math.max(0, this.cryLeft - dt);
     this.tickRain(dt);
+    this.tickShots(dt);
     this.thinkEnemy();
     this.advanceIdleSquads();
     for (const squadId of this.orders.keys()) this.steer(squadId, dt);
     for (const unit of this.fighters) {
       if (!unit.alive) {
-        unit.fade = Math.max(0, unit.fade - dt * 1.6);
+        unit.fade = Math.max(0, unit.fade - dt * 0.55);
         continue;
       }
+      this.tickClimb(unit, dt);
       unit.cooldown = Math.max(0, unit.cooldown - dt);
       unit.hurt = Math.max(0, unit.hurt - dt);
       unit.swing = Math.max(0, unit.swing - dt);
@@ -216,8 +264,8 @@ export class BattleSim {
           kind: squad.kind,
           x: lane + slot.x - midX,
           y: originY + slot.y - midY,
-          hp: soldier.hp,
-          maxHp: soldier.maxHp,
+          hp: pacedHp(soldier.hp),
+          maxHp: pacedHp(soldier.maxHp),
           facing: side === 'player' ? 6 : 2,
           cooldown: 0,
           alive: soldier.hp > 0,
@@ -225,9 +273,11 @@ export class BattleSim {
           moving: false,
           swing: 0,
           fade: 1,
+          climb: 0,
+          ladderX: 0,
         });
       });
-      if (side === 'enemy') this.orders.set(squad.id, { x: lane, y: originY + 5, target: null });
+      if (side === 'enemy') this.orders.set(squad.id, { x: lane, y: originY + 2, target: null });
     });
   }
 
@@ -235,16 +285,38 @@ export class BattleSim {
     return this.fighters.some((unit) => unit.squadId === squadId && unit.alive);
   }
 
+  private siegeClosed(): boolean {
+    return this.config.map.id === 'hall' && !this.gateOpen;
+  }
+
+  private nearestLadder(x: number): number {
+    return CASTLE_LADDER_X.reduce((best, ladder) => (Math.abs(ladder - x) < Math.abs(best - x) ? ladder : best), CASTLE_LADDER_X[0]);
+  }
+
   private advanceIdleSquads(): void {
     const playerIds = [...new Set(this.fighters.filter((unit) => unit.side === 'player' && unit.alive).map((unit) => unit.squadId))];
     for (const squadId of playerIds) {
       const order = this.orders.get(squadId);
       if (order && !order.target) continue;
-      if (order?.target && this.fighters.some((unit) => unit.squadId === order.target && unit.alive)) continue;
+      if (order?.target && this.fighters.some((unit) => (unit.id === order.target || unit.squadId === order.target) && unit.alive)) continue;
       const members = this.fighters.filter((unit) => unit.squadId === squadId && unit.alive);
       if (!members.length) continue;
       const cx = members.reduce((sum, unit) => sum + unit.x, 0) / members.length;
       const cy = members.reduce((sum, unit) => sum + unit.y, 0) / members.length;
+      if (this.siegeClosed()) {
+        const kind = members[0].kind;
+        if (kind === 'archer' || kind === 'monk') {
+          this.orders.set(squadId, { x: cx, y: 10.6, target: null });
+          continue;
+        }
+        if (kind === 'pawn') {
+          const ladder = this.nearestLadder(cx);
+          this.orders.set(squadId, { x: ladder, y: 9.1, target: null });
+          continue;
+        }
+        this.orders.set(squadId, { x: 15.5, y: 9.15, target: null });
+        continue;
+      }
       let best: Fighter | null = null;
       let bestDist = Infinity;
       for (const unit of this.fighters) {
@@ -255,7 +327,7 @@ export class BattleSim {
           bestDist = dist;
         }
       }
-      if (best) this.orders.set(squadId, { x: best.x, y: best.y, target: best.squadId });
+      if (best) this.orders.set(squadId, { x: best.x, y: best.y, target: best.id });
     }
   }
 
@@ -275,23 +347,34 @@ export class BattleSim {
           bestDist = dist;
         }
       }
-      if (best) this.orders.set(squadId, { x: best.x, y: best.y, target: best.squadId });
+      if (best) this.orders.set(squadId, { x: best.x, y: best.y, target: best.id });
     }
   }
 
   private steer(squadId: string, dt: number): void {
     const order = this.orders.get(squadId);
-    const members = this.fighters.filter((unit) => unit.squadId === squadId && unit.alive);
+    const members = this.fighters.filter((unit) => unit.squadId === squadId && unit.alive && unit.climb <= 0);
     if (!order || !members.length) return;
     const cx = members.reduce((sum, unit) => sum + unit.x, 0) / members.length;
     const cy = members.reduce((sum, unit) => sum + unit.y, 0) / members.length;
     let tx = order.x;
     let ty = order.y;
     if (order.target) {
-      const foes = this.fighters.filter((unit) => unit.squadId === order.target && unit.alive);
-      if (!foes.length) return;
-      tx = foes.reduce((sum, unit) => sum + unit.x, 0) / foes.length;
-      ty = foes.reduce((sum, unit) => sum + unit.y, 0) / foes.length;
+      const foe = this.fighters.find((unit) => (unit.id === order.target || unit.squadId === order.target) && unit.alive);
+      if (!foe) return;
+      tx = foe.x;
+      ty = foe.y;
+    }
+    if (this.config.map.id === 'hall' && this.gateOpen) {
+      const south = cy > CASTLE_WALL_Y + 0.4;
+      const goalSouth = ty > CASTLE_WALL_Y + 0.4;
+      if (south !== goalSouth) {
+        tx = 15.5;
+        ty = south ? CASTLE_WALL_Y - 0.9 : CASTLE_WALL_Y + 1.1;
+      }
+    } else if (this.siegeClosed() && members[0].side === 'enemy' && ty > CASTLE_WALL_Y) {
+      tx = 15.5;
+      ty = CASTLE_WALL_Y - 0.7;
     }
     const dx = tx - cx;
     const dy = ty - cy;
@@ -319,11 +402,39 @@ export class BattleSim {
         unit.y += (my / md) * walk;
       }
       if (step > 0.01) unit.facing = facing;
+      if (unit.moving && (unit.kind === 'lancer' || unit.kind === 'hero') && Math.floor(this.time * 7 + unit.x) !== Math.floor((this.time - dt) * 7 + unit.x)) {
+        this.fx.push({ x: unit.x, y: unit.y + 0.2, life: 0.45, kind: 'dust' });
+      }
       this.bump(unit);
     });
   }
 
+  private tickClimb(unit: Fighter, dt: number): void {
+    if (!this.siegeClosed() || unit.side !== 'player') {
+      unit.climb = 0;
+      return;
+    }
+    if (unit.climb > 0) {
+      unit.climb = Math.min(1, unit.climb + dt / 2.6);
+      unit.x = unit.ladderX;
+      unit.y = 8.75 - unit.climb * 1.7;
+      unit.facing = 6;
+      unit.moving = true;
+      if (unit.climb >= 1) {
+        unit.climb = 0;
+        unit.y = 7.05;
+      }
+      return;
+    }
+    const ladder = this.nearestLadder(unit.x);
+    if (Math.abs(unit.x - ladder) < 0.62 && unit.y > CASTLE_WALL_Y + 0.15 && unit.y < CASTLE_WALL_Y + 1.45) {
+      unit.climb = 0.02;
+      unit.ladderX = ladder;
+    }
+  }
+
   private bump(unit: Fighter): void {
+    if (unit.climb > 0) return;
     for (const other of this.fighters) {
       if (other.id === unit.id || !other.alive) continue;
       const dx = unit.x - other.x;
@@ -346,11 +457,16 @@ export class BattleSim {
         unit.y += dy * push;
       }
     }
+    if (this.siegeClosed()) {
+      if (unit.side === 'player' && unit.y < CASTLE_WALL_Y + 0.55) unit.y = CASTLE_WALL_Y + 0.55;
+      if (unit.side === 'enemy' && unit.y > CASTLE_WALL_Y - 0.45) unit.y = CASTLE_WALL_Y - 0.45;
+    }
     unit.x = Math.max(0.6, Math.min(this.config.map.width - 0.6, unit.x));
     unit.y = Math.max(0.6, Math.min(this.config.map.height - 0.6, unit.y));
   }
 
   private act(unit: Fighter): void {
+    if (unit.climb > 0) return;
     if (unit.kind === 'monk' && unit.cooldown <= 0) {
       const ally = this.fighters
         .filter((other) => other.side === unit.side && other.alive && other.hp < other.maxHp && Math.hypot(other.x - unit.x, other.y - unit.y) <= STATS.monk.range)
@@ -360,6 +476,13 @@ export class BattleSim {
         ally.hp = Math.min(ally.maxHp, ally.hp + heal);
         unit.cooldown = this.attackCooldown(unit);
         this.fx.push({ x: ally.x, y: ally.y, life: 0.3, kind: 'dust' });
+      }
+    }
+    if (this.siegeClosed() && unit.side === 'player' && unit.kind !== 'archer' && unit.kind !== 'monk') {
+      const gateDist = Math.hypot(unit.x - 15.5, unit.y - CASTLE_WALL_Y);
+      if (gateDist < 1.7 && unit.cooldown <= 0) {
+        this.hitGate(unit);
+        return;
       }
     }
     let target: Fighter | null = null;
@@ -373,13 +496,58 @@ export class BattleSim {
       }
     }
     if (!target || unit.cooldown > 0 || best > this.attackRange(unit)) return;
+    if (this.siegeClosed() && unit.kind !== 'archer' && unit.kind !== 'monk') {
+      const crossed = (unit.side === 'player' && target.y < CASTLE_WALL_Y) || (unit.side === 'enemy' && target.y > CASTLE_WALL_Y);
+      if (crossed) return;
+    }
     if (unit.kind === 'archer' && best < 1.5) return;
     unit.facing = facing8(target.x - unit.x, target.y - unit.y, unit.facing);
     const charge = unit.kind === 'lancer' && best > 0.9 ? 1.35 : 1;
-    this.hurt(target, this.outgoing(unit) * charge);
     unit.cooldown = this.attackCooldown(unit);
     unit.swing = 0.22;
-    this.fx.push({ x: target.x, y: target.y, life: 0.2, kind: 'dust' });
+    if (unit.kind === 'archer') {
+      this.shots.push({
+        x: unit.x,
+        y: unit.y,
+        sx: unit.x,
+        sy: unit.y,
+        tx: target.x,
+        ty: target.y,
+        t: 0,
+        dur: Math.max(0.28, best * 0.16),
+        damage: this.outgoing(unit) * charge,
+        targetId: target.id,
+      });
+      return;
+    }
+    this.hurt(target, this.outgoing(unit) * charge);
+    this.fx.push({ x: target.x, y: target.y, life: 0.18, kind: 'spark' });
+  }
+
+  private hitGate(unit: Fighter): void {
+    unit.facing = 6;
+    unit.cooldown = this.attackCooldown(unit);
+    unit.swing = 0.22;
+    this.gateHp = Math.max(0, this.gateHp - Math.max(2, this.outgoing(unit) * 0.72));
+    this.fx.push({ x: 15.5, y: CASTLE_WALL_Y + 0.2, life: 0.22, kind: 'flash' });
+    this.fx.push({ x: 15.5 + (unit.x - 15.5) * 0.2, y: CASTLE_WALL_Y + 0.4, life: 0.35, kind: 'dust' });
+    if (this.gateHp <= 0 && !this.gateOpen) {
+      this.gateOpen = true;
+      for (const squadId of this.playerSquadIds()) this.orders.delete(squadId);
+    }
+  }
+
+  private tickShots(dt: number): void {
+    for (const shot of this.shots) {
+      shot.t += dt;
+      const u = Math.min(1, shot.t / shot.dur);
+      shot.x = shot.sx + (shot.tx - shot.sx) * u;
+      shot.y = shot.sy + (shot.ty - shot.sy) * u;
+      if (shot.t < shot.dur) continue;
+      const target = this.fighters.find((unit) => unit.id === shot.targetId && unit.alive);
+      if (target) this.hurt(target, shot.damage);
+    }
+    this.shots.splice(0, this.shots.length, ...this.shots.filter((shot) => shot.t < shot.dur));
   }
 
   private buildResult(won: boolean): BattleResult {
@@ -405,6 +573,8 @@ export class BattleSim {
       lostSoldiers,
       lootGold: battleLoot(lootFor(this.config.districtId), this.relics, won),
       itemsLost: itemsLostOnDeath(this.config.items, !heroDown),
+      duration: this.time,
+      heroFallen: heroDown,
     };
   }
 
@@ -495,7 +665,7 @@ export class BattleSim {
   }
 
   private outgoing(unit: Fighter): number {
-    let damage = STATS[unit.kind].damage;
+    let damage = STATS[unit.kind].damage * BATTLE_PACE.damage;
     if (unit.side === 'player') {
       damage *= auraDamageMul(this.heroId, this.heroAlive());
       if (this.rallyLeft > 0) damage *= this.rallyMul;
@@ -511,8 +681,8 @@ export class BattleSim {
     let damage = strikeDamage(raw, armor);
     if (target.kind === 'hero') damage = heroIncoming(damage, this.relics);
     target.hp -= damage;
-    target.hurt = 0.2;
-    this.fx.push({ x: target.x, y: target.y, life: 0.28, kind: 'blood' });
+    target.hurt = 0.22;
+    this.fx.push({ x: target.x, y: target.y, life: 0.2, kind: 'flash' });
     if (target.hp <= 0) {
       target.hp = 0;
       target.alive = false;
@@ -521,7 +691,7 @@ export class BattleSim {
   }
 
   private moveSpeed(unit: Fighter): number {
-    let speed = STATS[unit.kind].speed;
+    let speed = STATS[unit.kind].speed * BATTLE_PACE.speed;
     if (unit.side === 'player') speed *= auraSpeedMul(this.heroId, this.heroAlive());
     if (unit.side === 'enemy' && this.cryLeft > 0) speed *= this.cryMul;
     return speed;
@@ -539,6 +709,6 @@ export class BattleSim {
       speed *= auraAttackSpeedMul(this.heroId, this.heroAlive());
       speed *= kokayinaSpeed(this.time, this.relics);
     }
-    return STATS[unit.kind].cooldown / Math.max(0.2, speed);
+    return (STATS[unit.kind].cooldown * BATTLE_PACE.cooldown) / Math.max(0.2, speed);
   }
 }

@@ -10,5 +10,7 @@ export {
   tickCamera,
   tweenZoom,
   zoomCameraAt,
+  zoomCameraBy,
+  holdBattlePoint,
   type Camera,
 } from '../render/projection';

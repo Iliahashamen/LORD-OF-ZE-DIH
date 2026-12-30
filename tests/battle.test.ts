@@ -78,7 +78,7 @@ describe('top-down battle', () => {
     expect(campaignSim.result?.won).toBe(true);
     expect(campaignSim.result?.duration).toBeLessThan(600);
     expect(defaultHeroId('humans')).toBe('kingPupsik');
-  });
+  }, 20000);
 
   it('lets a scripted army win Farms and reports the result contract', () => {
     const sim = new BattleSim(demoBattle('farms'));

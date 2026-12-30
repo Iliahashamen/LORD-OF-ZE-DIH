@@ -37,7 +37,7 @@ const maps: Record<string, BattleMap> = {
 const towns = { rizhon: rizhonTown, telka: telkaTown, bomboklat: bomboklatTown };
 const HINTS: MsgKey[] = ['td.hint.1', 'td.hint.2', 'td.hint.3', 'td.hint.4'];
 
-type Screen = 'menu' | 'faction' | 'world' | 'town' | 'battle' | 'result';
+type Screen = 'menu' | 'faction' | 'world' | 'town' | 'loadout' | 'battle' | 'result';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const ui = document.querySelector<HTMLDivElement>('#ui')!;
@@ -50,6 +50,7 @@ let campaign: ConquestSave | null = loadCampaign();
 let townId = 'rizhon';
 let battle: Battle | null = null;
 let battleId = '';
+let loadout: ItemId[] = [];
 let placing: TowerLine | null = null;
 let targeting: PowerId | null = null;
 let selectedTower = 0;
@@ -121,6 +122,9 @@ function renderUi(): void {
       ${screen === 'town' ? `<button class="td-back" data-act="world">${t('menu.back')}</button><div class="td-town"><button data-act="town-recruit">${t('td.recruit')}</button><span>${t('td.items')}: ${worn}</span>${bag}</div>` : ''}
       ${incomeNote >= 1 ? `<div class="toast">${t('td.income')} +${Math.floor(incomeNote)}</div>` : ''}
       ${hintHtml()}`;
+  } else if (screen === 'loadout' && campaign) {
+    const pool = [...campaign.equipped, ...campaign.bag];
+    ui.innerHTML = `<div class="screen"><div class="menu-card panel td-loadout"><h1 class="title">${t('td.loadout')}</h1><p>${campaign.faction === 'humans' ? 'King Pupsik' : 'Zazibazazi'}</p><div class="stack">${pool.map((item) => `<button data-load="${item}">${loadout.includes(item) ? '✓ ' : ''}${t(`td.item.${item}` as MsgKey)}</button>`).join('') || `<p>${t('td.noItems')}</p>`}</div><button data-act="fight">${t('td.fight')}</button><button class="ghost" data-act="town-back">${t('menu.back')}</button></div></div>`;
   } else if (screen === 'battle' && battle) {
     const lines: TowerLine[] = ['ranged', 'barracks', 'magic', 'artillery'];
     const preview = waveSummary(battle.preview());
@@ -150,6 +154,12 @@ function renderUi(): void {
   }));
   ui.querySelectorAll<HTMLElement>('[data-equip]').forEach((el) => el.addEventListener('click', () => {
     if (campaign && equipItem(campaign, el.dataset.equip as ItemId)) save();
+    renderUi();
+  }));
+  ui.querySelectorAll<HTMLElement>('[data-load]').forEach((el) => el.addEventListener('click', () => {
+    const item = el.dataset.load as ItemId;
+    if (loadout.includes(item)) loadout = loadout.filter((entry) => entry !== item);
+    else if (loadout.length < 2) loadout = [...loadout, item];
     renderUi();
   }));
 }
@@ -186,6 +196,8 @@ function act(name: string): void {
     collectIncome();
     screen = 'menu';
   } else if (name === 'world') screen = 'world';
+  else if (name === 'town-back') screen = 'town';
+  else if (name === 'fight') startBattle(battleId);
   else if (name === 'town') {
     settleBattle();
     screen = 'town';
@@ -236,9 +248,19 @@ function settleBattle(): void {
   save();
 }
 
+function openLoadout(id: string): void {
+  if (!campaign) return;
+  battleId = id;
+  loadout = campaign.equipped.slice(0, 2);
+  screen = 'loadout';
+  renderUi();
+}
+
 function startBattle(id: string): void {
   if (!campaign) return;
   const map = maps[id];
+  campaign.equipped = loadout.slice(0, 2);
+  campaign.bag = [...campaign.equipped, ...campaign.bag].filter((item, index, all) => all.indexOf(item) === index && !campaign!.equipped.includes(item));
   battle = new Battle(map, campaign.faction, campaign.gold, campaign.gems, campaign.soldiers, campaign.equipped);
   battleId = id;
   placing = null;
@@ -267,7 +289,7 @@ function townClick(x: number, y: number): void {
   const sx = (x / window.innerWidth) * town.width;
   const sy = (y / window.innerHeight) * town.height;
   const spot = town.spots.find((item) => Math.hypot(item.x - sx, item.y - sy) < 48);
-  if (spot && campaign && spotUnlocked(campaign, town.id, spot.battle)) startBattle(spot.battle);
+  if (spot && campaign && spotUnlocked(campaign, town.id, spot.battle)) openLoadout(spot.battle);
 }
 
 function battlePoint(x: number, y: number): { x: number; y: number } {

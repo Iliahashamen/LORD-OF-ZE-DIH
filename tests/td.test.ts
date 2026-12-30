@@ -43,6 +43,7 @@ describe('tower defense', () => {
     expect(loaded?.gold).toBe(333);
     expect(loaded?.owned).toEqual(['telka-gate']);
     expect(loaded?.soldiers).toHaveLength(3);
+    expect(freshCampaign('humans').bag).toEqual(['ring']);
   });
 
   it('keeps the new tower labels on one line in Russian', () => {

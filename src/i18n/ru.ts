@@ -311,4 +311,7 @@ export const ru: Record<MsgKey, string> = {
   'td.tip.rain': 'Удар самоцветом. Клавиша 1 и клик.',
   'td.tip.reinforce': 'Два помощника. Клавиша 2 и клик.',
   'td.locked': 'Закрыто',
+  'td.loadout': 'Снаряжение',
+  'td.fight': 'В бой',
+  'td.noItems': 'Вещей пока нет.',
 };

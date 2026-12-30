@@ -100,19 +100,30 @@ export function drawBattle(ctx: CanvasRenderingContext2D, sim: BattleSim, cam: C
   for (const fx of sim.fx) {
     const view = tileToWorld(fx.x, fx.y);
     if (fx.kind === 'flash') {
-      ctx.fillStyle = `rgba(255, 244, 214, ${Math.max(0, fx.life * 3.2)})`;
+      const glow = Math.max(0, Math.min(1, fx.life * 3.4));
+      ctx.fillStyle = `rgba(255, 248, 220, ${glow})`;
       ctx.beginPath();
-      ctx.arc(view.x, view.y - 10, 9, 0, Math.PI * 2);
+      ctx.arc(view.x, view.y - 12, 7 + (1 - glow) * 10, 0, Math.PI * 2);
       ctx.fill();
-    } else if (fx.kind === 'spark') {
-      ctx.fillStyle = 'rgba(232, 214, 164, 0.85)';
+      ctx.strokeStyle = `rgba(255, 236, 176, ${glow * 0.9})`;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.ellipse(view.x, view.y - 8, 5, 3, 0, 0, Math.PI * 2);
+      ctx.arc(view.x, view.y - 12, 12 + (1 - glow) * 8, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (fx.kind === 'spark') {
+      ctx.fillStyle = 'rgba(255, 232, 170, 0.95)';
+      ctx.beginPath();
+      ctx.ellipse(view.x, view.y - 8, 6, 3.5, 0, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      ctx.fillStyle = `rgba(196, 176, 132, ${Math.max(0.15, fx.life)})`;
+      const puff = Math.max(0.2, fx.life);
+      ctx.fillStyle = `rgba(214, 196, 154, ${puff})`;
       ctx.beginPath();
-      ctx.ellipse(view.x, view.y - 4, 7, 3.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(view.x, view.y - 2, 9 + (1 - puff) * 6, 4.5 + (1 - puff) * 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(168, 150, 112, ${puff * 0.7})`;
+      ctx.beginPath();
+      ctx.ellipse(view.x + 4, view.y - 5, 6, 3.2, 0, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -191,7 +202,7 @@ function drawWheatField(
   const y = ty * TILE;
   const w = tw * TILE;
   const h = th * TILE;
-  const sway = Math.sin(time * 1.15 + tx * 0.4) * 1.4;
+  const sway = Math.sin(time * 1.35 + tx * 0.4) * 3.4;
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(x + 10, y + 6);
@@ -213,20 +224,24 @@ function drawWheatField(
     for (let px = x - tile; px < x + w + tile; px += step) {
       const insetX = wheat.width * 0.14;
       const insetY = wheat.height * 0.14;
+      const ripple = Math.sin(time * 2.1 + px * 0.02 + py * 0.015) * 2.6;
       ctx.drawImage(
         wheat.image,
         wheat.sx + insetX,
         wheat.sy + insetY,
         wheat.width - insetX * 2,
         wheat.height - insetY * 2,
-        px + ox + sway,
-        py,
+        px + ox + sway + ripple,
+        py + Math.sin(time * 1.7 + px * 0.01) * 0.8,
         tile,
         tile,
       );
     }
     row += 1;
   }
+  const gust = ((time * 46 + tx * 30) % (w + 80)) - 40;
+  ctx.fillStyle = 'rgba(255, 236, 170, 0.16)';
+  ctx.fillRect(x + gust, y, 28, h);
   ctx.restore();
   ctx.save();
   ctx.strokeStyle = 'rgba(92, 74, 32, 0.72)';
@@ -300,22 +315,28 @@ function drawGatehouse(ctx: CanvasRenderingContext2D, sim: BattleSim, zoom: numb
   const banner = propImage('prop.bannerEnemy');
   const wave = Math.sin(sim.time * 3) * 2;
   if (banner) drawProp(ctx, banner, view.x + 42, view.y - 92 + wave, 40, zoom);
-  const heat = 1 - sim.gateHp / Math.max(1, sim.gateMaxHp);
-  for (let i = 0; i < 7; i++) {
-    const rise = (sim.time * (18 + i * 3) + i * 17) % 46;
-    const px = view.x - 18 + i * 7 + Math.sin(sim.time * 2 + i) * 3;
-    const py = view.y - 36 - rise;
-    ctx.fillStyle = `rgba(78, 72, 66, ${0.28 + heat * 0.28})`;
+  const heat = Math.max(0.25, 1 - sim.gateHp / Math.max(1, sim.gateMaxHp));
+  for (let i = 0; i < 11; i++) {
+    const rise = (sim.time * (22 + i * 3) + i * 19) % 72;
+    const px = view.x - 28 + i * 6 + Math.sin(sim.time * 2.2 + i) * 5;
+    const py = view.y - 48 - rise;
+    ctx.fillStyle = `rgba(62, 58, 54, ${0.34 + heat * 0.32})`;
     ctx.beginPath();
-    ctx.ellipse(px, py, 10 + rise * 0.12, 7 + rise * 0.08, 0, 0, Math.PI * 2);
+    ctx.ellipse(px, py, 12 + rise * 0.16, 8 + rise * 0.1, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = `rgba(214, 104, 42, ${0.38 + heat * 0.4})`;
+    ctx.fillStyle = `rgba(214, 96, 36, ${0.42 + heat * 0.4})`;
     ctx.beginPath();
-    ctx.ellipse(px + 2, view.y - 22 - (rise % 26), 5, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(px + 2, view.y - 28 - (rise % 34), 6, 10, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = `rgba(242, 196, 92, ${0.28 + heat * 0.3})`;
+    ctx.fillStyle = `rgba(246, 206, 96, ${0.34 + heat * 0.36})`;
     ctx.beginPath();
-    ctx.ellipse(px + 1, view.y - 18 - (rise % 18), 2.5, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(px + 1, view.y - 22 - (rise % 22), 3, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (broken) {
+    ctx.fillStyle = 'rgba(48, 42, 36, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(view.x, view.y + 8, 46, 16, 0, 0, Math.PI * 2);
     ctx.fill();
   }
   if (!sim.gateOpen) {

@@ -16,9 +16,24 @@ import {
   incomeTick,
   nextDistrict,
 } from './economy';
-import { snapCamera, stepZoom } from '../battle/camera';
-import { fromIso, toIso } from '../battle/iso';
-import { worldToScreen, type Camera } from '../battle/render';
+import {
+  applyPan,
+  cameraToScreen,
+  clampCamera,
+  createCamera,
+  depthByFootY,
+  dragPan,
+  DRAG_THRESHOLD,
+  edgePan,
+  keyPan,
+  holdWorldUnderCursor,
+  lookAt,
+  screenToWorldCam,
+  snap,
+  stepZoom,
+  tweenZoom,
+  type Camera,
+} from '../render/projection';
 import { heal, healCost, livingCount, recruit, recruitCost } from './roster';
 import { clearCampaign, loadCampaign, storeCampaign } from './save';
 import { drawSprite, loadCampaignSprites } from './sprites';
@@ -41,10 +56,10 @@ let lastResult: BattleResult | null = null;
 let lastIncome = { gold: 0, food: 0 };
 let toast = '';
 let confirmNew = false;
-const cam: Camera = { x: 0, y: 0, zoom: 1 };
-let zoomGoal = 1;
+const cam: Camera = createCamera();
 let pointer = { x: 0, y: 0, inside: false };
-let drag: { x: number; y: number; cx: number; cy: number; pan: boolean } | null = null;
+let drag: { x: number; y: number; cx: number; cy: number; pan: boolean; button: number } | null = null;
+let zoomAnchor: { sx: number; sy: number; x: number; y: number } | null = null;
 const keys = new Set<string>();
 let lastFrame = performance.now();
 
@@ -57,20 +72,21 @@ function resize(): void {
   ctx.imageSmoothingEnabled = false;
 }
 
+function view() {
+  return { w: window.innerWidth, h: window.innerHeight };
+}
+
 function lookAtCamp(): void {
-  const iso = toIso(3.2, 7.4);
-  cam.x = snapCamera(iso.x);
-  cam.y = snapCamera(iso.y);
+  lookAt(cam, 3.2, 7.4);
+  clampCamera(cam, { minX: 0, minY: 0, maxX: MAP.w, maxY: MAP.h }, view());
 }
 
 function screenToWorld(sx: number, sy: number): { x: number; y: number } {
-  const isoX = (sx - window.innerWidth / 2) / cam.zoom + cam.x;
-  const isoY = (sy - window.innerHeight / 2) / cam.zoom + cam.y;
-  return fromIso(isoX, isoY);
+  return screenToWorldCam(cam, view(), sx, sy);
 }
 
-function project(x: number, y: number): { x: number; y: number } {
-  return worldToScreen(cam, window.innerWidth, window.innerHeight, x, y);
+function project(x: number, y: number, z = 0): { x: number; y: number } {
+  return cameraToScreen(cam, view(), x, y, z);
 }
 
 function drawCell(x: number, y: number, fill: string): void {
@@ -110,11 +126,8 @@ function drawWorldEllipse(x: number, y: number, radius: number, stroke: string, 
 
 function zoomAt(sx: number, sy: number, direction: 1 | -1): void {
   const world = screenToWorld(sx, sy);
-  zoomGoal = stepZoom(zoomGoal, direction);
-  cam.zoom = zoomGoal;
-  const iso = toIso(world.x, world.y);
-  cam.x = snapCamera(iso.x - (sx - window.innerWidth / 2) / cam.zoom);
-  cam.y = snapCamera(iso.y - (sy - window.innerHeight / 2) / cam.zoom);
+  cam.zoomGoal = stepZoom(cam.zoomGoal, direction);
+  zoomAnchor = { sx, sy, x: world.x, y: world.y };
 }
 
 function save(): void {
@@ -154,10 +167,10 @@ function drawTown(): void {
   const keep = state.buildings.find((building) => building.kind === 'keep');
   if (keep) drawWorldEllipse(keep.x, keep.y, 5.2, 'rgba(220, 200, 120, 0.45)');
 
-  const drawables = [
-    ...state.buildings.map((building) => ({ foot: building.y, kind: 'b' as const, building })),
-    ...(['farms', 'hall'] as DistrictId[]).map((id) => ({ foot: DISTRICT_POS[id].y, kind: 'd' as const, id })),
-  ].sort((a, b) => a.foot - b.foot);
+  const drawables = depthByFootY([
+    ...state.buildings.map((building) => ({ y: building.y, kind: 'b' as const, building })),
+    ...(['farms', 'hall'] as DistrictId[]).map((id) => ({ y: DISTRICT_POS[id].y, kind: 'd' as const, id })),
+  ]);
 
   for (const item of drawables) {
     if (item.kind === 'b') {
@@ -402,16 +415,16 @@ function onPointer(event: PointerEvent): void {
   ghost.y = world.y;
   if (placing) ghost.ok = canPlace(state, placing, world.x, world.y).ok;
   if (event.type === 'pointerdown') {
-    drag = { x: event.clientX, y: event.clientY, cx: cam.x, cy: cam.y, pan: event.button === 1 || event.button === 2 };
+    drag = { x: event.clientX, y: event.clientY, cx: cam.x, cy: cam.y, pan: false, button: event.button };
     return;
   }
   if (event.type === 'pointermove' && drag) {
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
-    if (drag.pan || Math.hypot(dx, dy) > 6) {
+    if (drag.pan || Math.hypot(dx, dy) > DRAG_THRESHOLD) {
       drag.pan = true;
-      cam.x = snapCamera(drag.cx - dx / cam.zoom);
-      cam.y = snapCamera(drag.cy - dy / cam.zoom);
+      dragPan(cam, drag, event.clientX, event.clientY);
+      clampCamera(cam, { minX: 0, minY: 0, maxX: MAP.w, maxY: MAP.h }, view());
     }
   }
 }
@@ -422,9 +435,8 @@ function onPointerUp(event: PointerEvent): void {
     return;
   }
   const wasDrag = !!drag?.pan;
-  const button = drag ? (event.button ?? 0) : event.button;
+  const button = drag?.button ?? event.button;
   drag = null;
-  if (wasDrag) return;
   if (button === 2) {
     if (placing) {
       placing = null;
@@ -432,6 +444,7 @@ function onPointerUp(event: PointerEvent): void {
     }
     return;
   }
+  if (wasDrag) return;
   if (button !== 0) return;
   const world = screenToWorld(event.clientX, event.clientY);
   if (placing) {
@@ -454,21 +467,10 @@ function onPointerUp(event: PointerEvent): void {
 }
 
 function panCamera(dt: number): void {
-  let dx = 0;
-  let dy = 0;
-  if (keys.has('a') || keys.has('arrowleft')) dx -= 1;
-  if (keys.has('d') || keys.has('arrowright')) dx += 1;
-  if (keys.has('w') || keys.has('arrowup')) dy -= 1;
-  if (keys.has('s') || keys.has('arrowdown')) dy += 1;
-  if (pointer.inside) {
-    if (pointer.x < 28) dx -= 1;
-    if (pointer.x > window.innerWidth - 28) dx += 1;
-    if (pointer.y < 28) dy -= 1;
-    if (pointer.y > window.innerHeight - 28) dy += 1;
-  }
-  if (!dx && !dy) return;
-  cam.x = snapCamera(cam.x + dx * 280 * dt / cam.zoom);
-  cam.y = snapCamera(cam.y + dy * 280 * dt / cam.zoom);
+  const keysMove = keyPan(keys);
+  const edge = edgePan(pointer.x, pointer.y, view(), pointer.inside);
+  applyPan(cam, keysMove.dx + edge.dx, keysMove.dy + edge.dy, dt);
+  clampCamera(cam, { minX: 0, minY: 0, maxX: MAP.w, maxY: MAP.h }, view());
 }
 
 function cancelPlace(event?: Event): void {
@@ -511,9 +513,14 @@ export function bootCampaign(): void {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
     if (screen === 'town') panCamera(dt);
-    cam.x = snapCamera(cam.x);
-    cam.y = snapCamera(cam.y);
-    cam.zoom = zoomGoal;
+    cam.x = snap(cam.x);
+    cam.y = snap(cam.y);
+    cam.zoom = tweenZoom(cam.zoom, cam.zoomGoal, dt);
+    if (zoomAnchor) {
+      holdWorldUnderCursor(cam, view(), zoomAnchor.sx, zoomAnchor.sy, zoomAnchor.x, zoomAnchor.y);
+      if (cam.zoom === cam.zoomGoal) zoomAnchor = null;
+    }
+    clampCamera(cam, { minX: 0, minY: 0, maxX: MAP.w, maxY: MAP.h }, view());
     if (screen === 'town' || screen === 'prep' || screen === 'result') drawTown();
     else {
       ctx.fillStyle = '#1a120e';

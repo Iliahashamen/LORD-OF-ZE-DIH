@@ -90,21 +90,30 @@ html, body, #app {
   line-height: 1;
   color: #f7f1df;
   white-space: nowrap;
-  text-shadow: 2px 2px 0 #1a3048;
+  text-shadow: none;
   font-smooth: never;
   -webkit-font-smoothing: none;
 }
-.pixel-title {
-  color: transparent;
-  text-shadow: none;
+.fit-text {
+  position: relative;
+  color: transparent !important;
+  text-shadow: none !important;
 }
-.pixel-label {
+.td-stat.fit-text, .td-stat b.fit-text, .td-hint span.fit-text, .td-stats > b.fit-text, p.fit-text, label.fit-text {
+  display: inline-block;
+}
+.fit-label {
   position: absolute;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
   image-rendering: pixelated;
   pointer-events: none;
+  z-index: 1;
+}
+button, .td-preview, .td-hint, .td-cost, .td-stats, .ui-ribbon, .toast, .ui-tip, .modal label, .menu-card p {
+  white-space: nowrap;
+  overflow: visible;
 }
 .title { margin: 0; }
 .menu-screen .title, .ui-ribbon .title { font-size: 22px; }
@@ -124,7 +133,7 @@ button {
   height: 94px;
   font: 400 16px/1 'Lozd Pixel', monospace;
   white-space: nowrap;
-  text-shadow: 2px 2px 0 #1a3040;
+  text-shadow: none;
   image-rendering: pixelated;
 }
 button:active { height: 94px; }
@@ -249,7 +258,7 @@ button.td-icon img { width: auto; height: auto; max-width: 36px; max-height: 36p
   justify-content: center;
   border: 0;
   image-rendering: pixelated;
-  text-shadow: 2px 2px 0 #1a3040;
+  text-shadow: none;
 }
 .ui-tip {
   position: fixed;

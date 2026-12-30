@@ -3,11 +3,10 @@ import { getLang, setLang, t, type MsgKey } from '../i18n';
 import { AudioEngine } from '../audio/engine';
 import { drawMap, drawSprite, loadArt } from './art';
 import { drawBattleScene, drawOverview, finishFrame, paintGround, paintKeep, paintSpot, paintTree } from './scene';
-import { drawTilemapWorld } from './tilemap';
 import { Battle, towerCost, type Faction, type ItemId, type PowerId, type TowerLine } from './battle';
 import { applyIncome, battleTier, clearCampaign, comebackGold, equipItem, freshCampaign, grantDrop, incomeRate, loadCampaign, recruitInTown, spotUnlocked, storeCampaign, townUnlocked, type ConquestSave } from './campaign';
 import { placeCheck, type BattleMap } from './path';
-import { rectsFromTilemap, roadFromTilemap, tilemapSize } from './tilemap';
+import { drawTilemap, drawTilemapWorld, rectsFromTilemap, roadFromTilemap, tilemapSize } from './tilemap';
 import world from './world.json';
 import rizhonTown from './towns/rizhon.json';
 import telkaTown from './towns/telka.json';
@@ -460,7 +459,9 @@ function drawWorld(time: number): void {
     w: window.innerWidth / zoom,
     h: window.innerHeight / zoom,
   };
-  const tiled = near && drawTilemapWorld(ctx, 'map.world', view);
+  const tiled = near
+    ? drawTilemapWorld(ctx, 'map.world', view)
+    : drawTilemap(ctx, 'map.world.overview', world.width, world.height) || drawTilemap(ctx, 'map.world', world.width, world.height);
   if (!tiled && !drawMap(ctx, near ? 'map.world.bg' : 'map.world.overview', world.width, world.height)) {
     if (near) paintGround(ctx, world.width, world.height, 3);
     else drawOverview(ctx, world.width, world.height);
@@ -508,7 +509,9 @@ function drawTown(time: number): void {
   ctx.fillStyle = '#243828';
   ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
   if (!town) return;
-  if (!drawMap(ctx, town.background, window.innerWidth, window.innerHeight)) paintGround(ctx, window.innerWidth, window.innerHeight, town.id.length);
+  if (!drawTilemap(ctx, town.background, window.innerWidth, window.innerHeight) && !drawMap(ctx, town.background, window.innerWidth, window.innerHeight)) {
+    paintGround(ctx, window.innerWidth, window.innerHeight, town.id.length);
+  }
   paintTree(ctx, window.innerWidth * 0.08, window.innerHeight * 0.8, 1.5, time);
   paintTree(ctx, window.innerWidth * 0.92, window.innerHeight * 0.7, 1.7, time);
   for (const spot of town.spots) {

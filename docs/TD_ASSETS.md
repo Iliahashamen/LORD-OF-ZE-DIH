@@ -26,7 +26,9 @@ Paths in the manifest are relative to `public/assets/td/`.
 - A battle, town, or world map may be a Tiled JSON file listed under `tilemaps`. Orthogonal maps only. Tile layers draw in file order. Flip flags on tile ids are honored.
 - Battle logic reads a Tiled object layer named `road` or `path`. The first polyline is the creep road, in map pixels. Entrance and exit are its first and last points.
 - No-build areas come from a layer named `nobuild`, either rectangles on an object layer or non-empty tiles on a tile layer. A layer named `water` works the same way.
-- The world map uses tilemap key `map.world` for close zoom. Far zoom draws the image key `map.world.overview`.
+- The world map uses tilemap key `map.world` for close zoom. Far zoom draws tilemap key `map.world.overview` when it is listed, otherwise the image key `map.world.overview`.
+- Town maps draw tilemap key `map.town.<town>` or `map.town.<town>.bg` when that file is listed.
+- Tile layer `data` may be a GID array, a CSV string, or base64. Infinite maps may ship `chunks`. Image layers draw in file order with the tile layers.
 - Tileset images may be relative to the Tiled JSON file.
 - A map may also ship layers. The renderer draws them in this order: `bg`, `water`, `grass`, units and towers, `clouds`, `birds`, `smoke`, then `fg` over the units. Missing layers are skipped.
 

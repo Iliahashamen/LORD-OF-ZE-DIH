@@ -1,0 +1,11 @@
+{
+  "id": "telka",
+  "background": "map.town.telka.bg",
+  "width": 1600,
+  "height": 900,
+  "spots": [
+    { "id": "gate", "x": 300, "y": 500, "battle": "telka-gate" },
+    { "id": "mine", "x": 820, "y": 360, "battle": "telka-mine" },
+    { "id": "temple", "x": 1240, "y": 520, "battle": "telka-temple" }
+  ]
+}

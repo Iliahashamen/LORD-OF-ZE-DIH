@@ -1,0 +1,13 @@
+{
+  "width": 3200,
+  "height": 2000,
+  "background": "map.world.bg",
+  "towns": [
+    { "id": "rizhon", "x": 620, "y": 1180, "locked": false },
+    { "id": "telka", "x": 1500, "y": 980, "locked": false },
+    { "id": "bomboklat", "x": 2480, "y": 760, "locked": false },
+    { "id": "batyah", "x": 1980, "y": 1420, "locked": true },
+    { "id": "amsterdam", "x": 980, "y": 520, "locked": true },
+    { "id": "yorkinshtak", "x": 2920, "y": 240, "locked": true }
+  ]
+}

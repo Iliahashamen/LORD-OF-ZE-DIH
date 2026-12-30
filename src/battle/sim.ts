@@ -62,7 +62,9 @@ export interface BattleFx {
   x: number;
   y: number;
   life: number;
-  kind: 'dust' | 'flash' | 'spark';
+  kind: 'dust' | 'flash' | 'spark' | 'debris';
+  vx?: number;
+  vy?: number;
 }
 
 interface Order {
@@ -130,6 +132,8 @@ export class BattleSim {
   gateHp = CASTLE_GATE_HP;
   gateMaxHp = CASTLE_GATE_HP;
   gateOpen = true;
+  gateCollapsed = false;
+  gateCollapse = 0;
   private rallyLeft = 0;
   private rallyMul = 1;
   private cryLeft = 0;
@@ -146,6 +150,7 @@ export class BattleSim {
     this.relics = resolveRelics(config.items);
     this.abilityCooldowns = heroAbilities(this.heroId).map(() => 0);
     this.gateOpen = config.map.id !== 'hall';
+    this.gateCollapsed = this.gateOpen;
     this.spawn(config.playerSquads, 'player', 19);
     this.fighters.push({
       id: 'hero',
@@ -241,7 +246,15 @@ export class BattleSim {
       unit.swing = Math.max(0, unit.swing - dt);
       this.act(unit);
     }
-    for (const fx of this.fx) fx.life -= dt;
+    if (this.gateCollapse > 0) this.gateCollapse = Math.max(0, this.gateCollapse - dt);
+    for (const fx of this.fx) {
+      fx.life -= dt;
+      if (fx.kind === 'debris') {
+        fx.x += (fx.vx ?? 0) * dt;
+        fx.y += (fx.vy ?? 0) * dt;
+        fx.vy = (fx.vy ?? 0) + 2.4 * dt;
+      }
+    }
     for (const mark of this.marks) mark.life -= dt;
     this.fx.splice(0, this.fx.length, ...this.fx.filter((fx) => fx.life > 0));
     this.marks.splice(0, this.marks.length, ...this.marks.filter((mark) => mark.life > 0));
@@ -604,9 +617,34 @@ export class BattleSim {
     this.gateHp = Math.max(0, this.gateHp - Math.max(2, this.outgoing(unit) * 0.72));
     this.fx.push({ x: 15.5, y: CASTLE_WALL_Y + 0.2, life: 0.22, kind: 'flash' });
     this.fx.push({ x: 15.5 + (unit.x - 15.5) * 0.2, y: CASTLE_WALL_Y + 0.4, life: 0.35, kind: 'dust' });
+    if (!this.gateCollapsed && this.gateHp <= this.gateMaxHp * 0.35) this.collapseGate(false);
     if (this.gateHp <= 0 && !this.gateOpen) {
       this.gateOpen = true;
+      this.collapseGate(true);
       for (const squadId of this.playerSquadIds()) this.orders.delete(squadId);
+    }
+  }
+
+  private collapseGate(finalBreak: boolean): void {
+    this.gateCollapsed = true;
+    this.gateCollapse = finalBreak ? 1.8 : 1.35;
+    const count = finalBreak ? 16 : 10;
+    for (let i = 0; i < count; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      this.fx.push({
+        x: 15.5 + side * (0.2 + (i % 5) * 0.18),
+        y: CASTLE_WALL_Y - 0.2 - (i % 3) * 0.15,
+        life: 0.9 + (i % 4) * 0.12,
+        kind: 'debris',
+        vx: side * (0.4 + (i % 4) * 0.25),
+        vy: -0.8 - (i % 3) * 0.35,
+      });
+      this.fx.push({
+        x: 15.5 + side * (0.3 + (i % 4) * 0.2),
+        y: CASTLE_WALL_Y + 0.45,
+        life: 0.7,
+        kind: 'dust',
+      });
     }
   }
 

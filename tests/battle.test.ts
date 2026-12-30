@@ -90,6 +90,21 @@ describe('top-down battle', () => {
     castle.gateHp = 2;
     castle.tick(0.05);
     expect(castle.gateOpen).toBe(true);
+    expect(castle.gateCollapsed).toBe(true);
+    expect(castle.fx.some((fx) => fx.kind === 'debris')).toBe(true);
+  });
+
+  it('collapses the castle gate once it drops to low HP', () => {
+    const castle = new BattleSim(demoBattle('hall'));
+    const bash = castle.fighters.find((unit) => unit.side === 'player' && unit.kind === 'warrior')!;
+    bash.x = 15.5;
+    bash.y = 9.1;
+    bash.cooldown = 0;
+    castle.gateHp = castle.gateMaxHp * 0.35 + 1;
+    castle.tick(0.05);
+    expect(castle.gateCollapsed).toBe(true);
+    expect(castle.gateOpen).toBe(false);
+    expect(castle.fx.some((fx) => fx.kind === 'debris' || fx.kind === 'dust')).toBe(true);
   });
 
   it('sends castle pawns up more than one ladder and keeps climbers inside', () => {

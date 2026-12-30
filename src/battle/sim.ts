@@ -19,7 +19,7 @@ import {
   yablakaHeal,
   KIND_ARMOR,
 } from './effects';
-import { CASTLE_GATE_HP, CASTLE_LADDER_X, CASTLE_WALL_Y, lootFor } from './maps';
+import { CASTLE_FINALE_SECONDS, CASTLE_GATE_HP, CASTLE_HALL, CASTLE_HALL_HP, CASTLE_LADDER_X, CASTLE_WALL_Y, lootFor } from './maps';
 import type { BattleConfig, BattleResult, BattleSquad, Formation, Side, UnitKind } from './types';
 import type { HeroId, RelicId } from '../data/types';
 
@@ -62,7 +62,7 @@ export interface BattleFx {
   x: number;
   y: number;
   life: number;
-  kind: 'dust' | 'flash' | 'spark' | 'debris';
+  kind: 'dust' | 'flash' | 'spark' | 'debris' | 'fire' | 'smoke' | 'firework';
   vx?: number;
   vy?: number;
 }
@@ -143,6 +143,12 @@ export class BattleSim {
   gateOpen = true;
   gateCollapsed = false;
   gateCollapse = 0;
+  hallHp = CASTLE_HALL_HP;
+  hallMaxHp = CASTLE_HALL_HP;
+  finale = 0;
+  finaleActive = false;
+  shake = 0;
+  private combatTime = 0;
   private rallyLeft = 0;
   private rallyMul = 1;
   private cryLeft = 0;
@@ -344,6 +350,10 @@ export class BattleSim {
 
   tick(dt: number): void {
     if (this.paused || this.result) return;
+    if (this.finaleActive) {
+      this.tickFinale(dt);
+      return;
+    }
     this.time += dt;
     for (let i = 0; i < this.abilityCooldowns.length; i++) {
       this.abilityCooldowns[i] = Math.max(0, (this.abilityCooldowns[i] ?? 0) - dt);
@@ -382,7 +392,9 @@ export class BattleSim {
     const enemyLeft = this.fighters.some((unit) => unit.side === 'enemy' && unit.alive);
     const playerLeft = this.fighters.some((unit) => unit.side === 'player' && unit.alive)
       || this.reserves.some((squad) => squad.soldiers.length > 0);
-    if (!enemyLeft || !playerLeft) this.result = this.buildResult(!enemyLeft && playerLeft);
+    if (!playerLeft) this.result = this.buildResult(false);
+    else if (this.config.map.id === 'hall' && (this.hallHp <= 0 || !enemyLeft)) this.beginFinale();
+    else if (!enemyLeft) this.result = this.buildResult(true);
   }
 
   private spawn(squads: BattleSquad[], side: Side, originY: number): void {
@@ -623,7 +635,7 @@ export class BattleSim {
       const dx = unit.x - block.x;
       const dy = unit.y - block.y;
       const dist = Math.hypot(dx, dy);
-      const radius = block.kind === 'wall' || block.kind === 'tower' ? 0.62 : block.kind === 'fence' ? 0.45 : 0.85;
+      const radius = block.kind === 'wall' || block.kind === 'tower' ? 0.62 : block.kind === 'fence' ? 0.45 : block.kind === 'hall' ? 1.15 : 0.85;
       if (dist < radius) {
         const push = dist < 0.05 ? 1 : (radius - dist) / Math.max(dist, 0.05);
         unit.x += (dx || 0.1) * push;
@@ -660,6 +672,14 @@ export class BattleSim {
       const gateDist = Math.hypot(unit.x - 15.5, unit.y - CASTLE_WALL_Y);
       if (gateDist < 2.55 && unit.cooldown <= 0) {
         this.hitGate(unit);
+        return;
+      }
+    }
+    if (this.config.map.id === 'hall' && unit.side === 'player' && this.hallHp > 0 && unit.kind !== 'monk') {
+      const hallDist = Math.hypot(unit.x - CASTLE_HALL.x, unit.y - CASTLE_HALL.y);
+      const foeNear = this.fighters.some((foe) => foe.side === 'enemy' && foe.alive && Math.hypot(foe.x - unit.x, foe.y - unit.y) <= this.attackRange(unit));
+      if (!foeNear && hallDist <= this.attackRange(unit) + 0.35 && unit.cooldown <= 0) {
+        this.hitHall(unit);
         return;
       }
     }
@@ -700,6 +720,110 @@ export class BattleSim {
     }
     this.hurt(target, this.outgoing(unit) * charge);
     this.fx.push({ x: target.x, y: target.y, life: 0.18, kind: 'spark' });
+  }
+
+  private hitHall(unit: Fighter): void {
+    unit.facing = facing8(CASTLE_HALL.x - unit.x, CASTLE_HALL.y - unit.y, unit.facing);
+    unit.cooldown = this.attackCooldown(unit);
+    unit.swing = 0.22;
+    this.hallHp = Math.max(0, this.hallHp - Math.max(3, this.outgoing(unit) * 0.85));
+    this.fx.push({ x: CASTLE_HALL.x, y: CASTLE_HALL.y, life: 0.22, kind: 'flash' });
+    this.fx.push({ x: CASTLE_HALL.x, y: CASTLE_HALL.y + 0.2, life: 0.4, kind: 'fire' });
+    if (unit.kind === 'archer') {
+      this.shots.push({
+        x: unit.x,
+        y: unit.y,
+        sx: unit.x,
+        sy: unit.y,
+        tx: CASTLE_HALL.x,
+        ty: CASTLE_HALL.y,
+        t: 0,
+        dur: Math.max(0.28, Math.hypot(unit.x - CASTLE_HALL.x, unit.y - CASTLE_HALL.y) * 0.16),
+        damage: 0,
+        targetId: 'hall',
+      });
+    }
+  }
+
+  private beginFinale(): void {
+    if (this.finaleActive || this.result) return;
+    this.finaleActive = true;
+    this.finale = 0;
+    this.combatTime = this.time;
+    this.hallHp = 0;
+    this.shake = 0.35;
+    for (let i = 0; i < 8; i++) {
+      this.fx.push({
+        x: CASTLE_HALL.x + (i % 4) * 0.18 - 0.3,
+        y: CASTLE_HALL.y - 0.2,
+        life: 1.4,
+        kind: 'fire',
+      });
+    }
+  }
+
+  private tickFinale(dt: number): void {
+    this.finale += dt;
+    this.time += dt;
+    this.shake = Math.max(0, this.shake - dt * 0.55);
+    if (this.fx.length < 96 && Math.floor(this.finale * 8) !== Math.floor((this.finale - dt) * 8)) {
+      this.fx.push({
+        x: CASTLE_HALL.x + ((this.finale * 7) % 1.2) - 0.6,
+        y: CASTLE_HALL.y - 0.15,
+        life: 0.9,
+        kind: this.finale < 2.3 ? 'fire' : 'smoke',
+      });
+    }
+    if (this.finale >= 2.35 && this.finale - dt < 2.35) {
+      this.shake = 1;
+      for (let i = 0; i < 14; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        this.fx.push({
+          x: CASTLE_HALL.x + side * (0.15 + (i % 5) * 0.16),
+          y: CASTLE_HALL.y - 0.1,
+          life: 1.15,
+          kind: 'debris',
+          vx: side * (0.5 + (i % 4) * 0.28),
+          vy: -1.1 - (i % 3) * 0.4,
+        });
+        this.fx.push({
+          x: CASTLE_HALL.x + side * 0.3,
+          y: CASTLE_HALL.y + 0.2,
+          life: 1.2,
+          kind: 'smoke',
+        });
+      }
+      this.fx.push({ x: CASTLE_HALL.x, y: CASTLE_HALL.y, life: 0.45, kind: 'flash' });
+    }
+    if (this.finale >= 3.15 && this.fx.length < 96 && Math.floor(this.finale * 5) !== Math.floor((this.finale - dt) * 5)) {
+      const burstX = 12.2 + ((Math.floor(this.finale * 5) * 3) % 7);
+      const burstY = 1.4 + (Math.floor(this.finale * 3) % 3) * 0.35;
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2;
+        this.fx.push({
+          x: burstX,
+          y: burstY,
+          life: 1.05,
+          kind: 'firework',
+          vx: Math.cos(ang) * 2.1,
+          vy: Math.sin(ang) * 1.4 - 0.55,
+        });
+      }
+    }
+    for (const fx of this.fx) {
+      fx.life -= dt;
+      if (fx.kind === 'debris' || fx.kind === 'firework') {
+        fx.x += (fx.vx ?? 0) * dt;
+        fx.y += (fx.vy ?? 0) * dt;
+        fx.vy = (fx.vy ?? 0) + (fx.kind === 'firework' ? 1.1 : 2.4) * dt;
+      }
+    }
+    this.fx.splice(0, this.fx.length, ...this.fx.filter((fx) => fx.life > 0));
+    if (this.finale >= CASTLE_FINALE_SECONDS) {
+      this.shake = 0;
+      this.result = this.buildResult(true);
+      this.result.duration = this.combatTime;
+    }
   }
 
   private hitGate(unit: Fighter): void {
@@ -748,6 +872,7 @@ export class BattleSim {
       shot.y = shot.sy + (shot.ty - shot.sy) * u;
       if (shot.t < shot.dur) continue;
       const target = this.fighters.find((unit) => unit.id === shot.targetId && unit.alive);
+      if (shot.targetId === 'hall') continue;
       if (target) this.hurt(target, shot.damage);
     }
     this.shots.splice(0, this.shots.length, ...this.shots.filter((shot) => shot.t < shot.dur));

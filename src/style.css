@@ -159,19 +159,19 @@ button.tiny { min-height: 38px; padding: 4px 10px; font-size: 13px; }
 .modal.win p, .modal.lose p, .modal.win .help, .modal.lose .help, .end-card p, .end-card .help { text-align: center; }
 .end-stage { position: relative; z-index: 2; display: flex; align-items: center; gap: 22px; max-width: 96vw; }
 .result-ring {
-  width: 220px; height: 220px; border-radius: 50%; flex: none;
+  width: 240px; height: 240px; border-radius: 50%; flex: none;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  background: radial-gradient(circle at 50% 42%, rgba(42,26,18,0.55), rgba(18,10,8,0.82));
-  border: 8px solid var(--gold);
-  box-shadow: 0 0 0 4px #3a2a1c, 0 0 28px rgba(224,196,138,0.55), inset 0 0 24px rgba(224,196,138,0.28);
-  animation: ringglow 1.8s ease-in-out infinite alternate;
+  background: radial-gradient(circle at 50% 42%, rgba(62,42,18,0.62), rgba(18,10,8,0.88));
+  border: 10px solid #e0c48a;
+  box-shadow: 0 0 0 5px #3a2a1c, 0 0 34px rgba(224,196,138,0.7), inset 0 0 28px rgba(224,196,138,0.34);
+  animation: ringglow 1.6s ease-in-out infinite alternate;
 }
 .result-ring.lose {
   border-color: #8a8478;
   box-shadow: 0 0 0 4px #2a1a12, 0 0 18px rgba(163,59,50,0.45), inset 0 0 18px rgba(80,70,60,0.35);
   animation: none;
 }
-.result-word { font-family: 'Lozd Display', 'Lozd Text', serif; font-weight: 700; font-size: 28px; letter-spacing: 0.06em; color: var(--gold-lt); white-space: nowrap; text-shadow: 0 0 12px rgba(224,196,138,0.7); }
+.result-word { font-family: 'Lozd Display', 'Lozd Text', serif; font-weight: 700; font-size: 30px; letter-spacing: 0.08em; color: #f3e2b4; white-space: nowrap; text-shadow: 0 0 16px rgba(224,196,138,0.9); }
 .result-ring.lose .result-word { color: #e8d0c8; text-shadow: 0 0 10px rgba(163,59,50,0.55); }
 .result-ring .stars { margin: 8px 0 0; }
 .result-ring .stars img { width: 28px; height: 28px; }
@@ -274,9 +274,12 @@ button.tiny { min-height: 38px; padding: 4px 10px; font-size: 13px; }
 
 .toast {
   position: absolute; top: 56px; left: 50%; transform: translateX(-50%);
-  padding: 6px 14px; max-width: min(540px, 90vw); text-align: center;
-  background: rgba(26, 18, 12, 0.82); color: var(--ink);
+  padding: 7px 16px; max-width: min(560px, 90vw); text-align: center;
+  background: rgba(18, 12, 8, 0.78); color: var(--ink);
   border: 1px solid var(--gold); white-space: nowrap;
+  box-shadow: 0 0 16px rgba(224,196,138,0.22);
+  font-family: 'Lozd Display', 'Lozd Text', serif;
+  letter-spacing: 0.04em;
 }
 .toast.alert { color: #f3e6c8; background: rgba(90, 34, 28, 0.88); border-color: #e0c48a; box-shadow: 0 0 0 2px #a33b32, 0 8px 18px rgba(0,0,0,0.4); font-weight: 700; }
 

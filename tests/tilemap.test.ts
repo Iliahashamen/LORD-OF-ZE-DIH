@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { integerScale } from '../src/td/art';
 import { biomeForTown } from '../src/td/scene';
-import { cleanGid, normalizeTilemap, rectsFromTilemap, rememberTilemap, roadFromTilemap, tileFrame } from '../src/td/tilemap';
+import { cleanGid, normalizeTilemap, rectsFromTilemap, rememberTilemap, roadFromTilemap, tileFrame, type TiledMap } from '../src/td/tilemap';
 
 describe('pixel art maps', () => {
   it('snaps sprite scale to a whole number', () => {
@@ -57,6 +58,31 @@ describe('pixel art maps', () => {
     expect(biomeForTown('rizhon')).toBe('snow');
     expect(biomeForTown('telka')).toBe('forest');
     expect(biomeForTown('bomboklat')).toBe('island');
+  });
+
+  it('ships Rizhon and Telka farm maps at the default Tiled paths', () => {
+    const manifest = JSON.parse(readFileSync('public/assets/td/manifest.json', 'utf8')) as {
+      tilemaps: Record<string, string>;
+      sheets: Record<string, unknown>;
+      sprites: Record<string, unknown>;
+    };
+    expect(manifest.tilemaps['map.battle.rizhon.farms']).toBe('maps/rizhon-farms.json');
+    expect(manifest.tilemaps['map.battle.telka.farms']).toBe('maps/telka-farms.json');
+    expect(manifest.sheets['unit.orcs.infantry.walk']).toBeTruthy();
+    expect(manifest.sprites['tower.humans.ranged.1']).toBeTruthy();
+
+    for (const [key, file] of [
+      ['map.battle.rizhon.farms', 'maps/rizhon-farms.json'],
+      ['map.battle.telka.farms', 'maps/telka-farms.json'],
+    ] as const) {
+      const map = JSON.parse(readFileSync(`public/assets/td/${file}`, 'utf8')) as TiledMap;
+      rememberTilemap(key, map);
+      expect(roadFromTilemap(`${key}.bg`)?.length).toBeGreaterThan(1);
+      const water = rectsFromTilemap(key, 'water');
+      expect(water[0]?.w).toBeGreaterThan(32);
+      expect(water[0]?.h).toBeGreaterThan(32);
+      expect(readFileSync(`public/assets/td/${map.tilesets[0].image}`).byteLength).toBeGreaterThan(100);
+    }
   });
 });
 

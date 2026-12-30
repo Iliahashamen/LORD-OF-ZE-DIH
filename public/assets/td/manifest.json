@@ -1,7 +1,494 @@
 {
   "version": 1,
-  "sprites": {},
-  "sheets": {},
+  "sprites": {
+    "tower.humans.barracks.soldier": {
+      "file": "units/humans-soldier.png",
+      "w": 48,
+      "h": 48,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.orcs.barracks.soldier": {
+      "file": "units/orcs-soldier.png",
+      "w": 48,
+      "h": 48,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.humans.ranged.1": {
+      "file": "towers/humans-ranged-1.png",
+      "w": 64,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.humans.ranged.2": {
+      "file": "towers/humans-ranged-2.png",
+      "w": 96,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.humans.ranged.3": {
+      "file": "towers/humans-ranged-3.png",
+      "w": 96,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.humans.ranged.4": {
+      "file": "towers/humans-ranged-4.png",
+      "w": 96,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.humans.barracks.1": {
+      "file": "towers/humans-barracks-1.png",
+      "w": 128,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.humans.barracks.2": {
+      "file": "towers/humans-barracks-2.png",
+      "w": 128,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.humans.barracks.3": {
+      "file": "towers/humans-barracks-3.png",
+      "w": 128,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.humans.barracks.4": {
+      "file": "towers/humans-barracks-4.png",
+      "w": 128,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.humans.magic.1": {
+      "file": "towers/humans-magic-1.png",
+      "w": 64,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.humans.magic.2": {
+      "file": "towers/humans-magic-2.png",
+      "w": 96,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.humans.magic.3": {
+      "file": "towers/humans-magic-3.png",
+      "w": 96,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.humans.magic.4": {
+      "file": "towers/humans-magic-4.png",
+      "w": 96,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.humans.artillery.1": {
+      "file": "towers/humans-artillery-1.png",
+      "w": 64,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.humans.artillery.2": {
+      "file": "towers/humans-artillery-2.png",
+      "w": 96,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.humans.artillery.3": {
+      "file": "towers/humans-artillery-3.png",
+      "w": 96,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.humans.artillery.4": {
+      "file": "towers/humans-artillery-4.png",
+      "w": 96,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.orcs.ranged.1": {
+      "file": "towers/orcs-ranged-1.png",
+      "w": 64,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.orcs.ranged.2": {
+      "file": "towers/orcs-ranged-2.png",
+      "w": 96,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.orcs.ranged.3": {
+      "file": "towers/orcs-ranged-3.png",
+      "w": 96,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.orcs.ranged.4": {
+      "file": "towers/orcs-ranged-4.png",
+      "w": 96,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.orcs.barracks.1": {
+      "file": "towers/orcs-barracks-1.png",
+      "w": 128,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.orcs.barracks.2": {
+      "file": "towers/orcs-barracks-2.png",
+      "w": 128,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.orcs.barracks.3": {
+      "file": "towers/orcs-barracks-3.png",
+      "w": 128,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.orcs.barracks.4": {
+      "file": "towers/orcs-barracks-4.png",
+      "w": 128,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.orcs.magic.1": {
+      "file": "towers/orcs-magic-1.png",
+      "w": 64,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.orcs.magic.2": {
+      "file": "towers/orcs-magic-2.png",
+      "w": 96,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.orcs.magic.3": {
+      "file": "towers/orcs-magic-3.png",
+      "w": 96,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.orcs.magic.4": {
+      "file": "towers/orcs-magic-4.png",
+      "w": 96,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.orcs.artillery.1": {
+      "file": "towers/orcs-artillery-1.png",
+      "w": 64,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.orcs.artillery.2": {
+      "file": "towers/orcs-artillery-2.png",
+      "w": 96,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.orcs.artillery.3": {
+      "file": "towers/orcs-artillery-3.png",
+      "w": 96,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "tower.orcs.artillery.4": {
+      "file": "towers/orcs-artillery-4.png",
+      "w": 96,
+      "h": 96,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    }
+  },
+  "sheets": {
+    "unit.humans.infantry.walk": {
+      "file": "units/humans-infantry-walk.png",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "unit.humans.runner.walk": {
+      "file": "units/humans-runner-walk.png",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "unit.humans.brute.walk": {
+      "file": "units/humans-brute-walk.png",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "unit.humans.siege.walk": {
+      "file": "units/humans-siege-walk.png",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "unit.humans.flyer.walk": {
+      "file": "units/humans-flyer-walk.png",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "unit.humans.boss.walk": {
+      "file": "units/humans-boss-walk.png",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "unit.humans.tyrant.walk": {
+      "file": "units/humans-tyrant-walk.png",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "unit.orcs.infantry.walk": {
+      "file": "units/orcs-infantry-walk.png",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "unit.orcs.runner.walk": {
+      "file": "units/orcs-runner-walk.png",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "unit.orcs.brute.walk": {
+      "file": "units/orcs-brute-walk.png",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "unit.orcs.siege.walk": {
+      "file": "units/orcs-siege-walk.png",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "unit.orcs.flyer.walk": {
+      "file": "units/orcs-flyer-walk.png",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "unit.orcs.boss.walk": {
+      "file": "units/orcs-boss-walk.png",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "unit.orcs.tyrant.walk": {
+      "file": "units/orcs-tyrant-walk.png",
+      "frameW": 64,
+      "frameH": 64,
+      "frames": 4,
+      "fps": 8,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "hero.humans.kingpupsik.idle": {
+      "file": "units/humans-hero-idle.png",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 2,
+      "fps": 4,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    },
+    "hero.orcs.zazibazazi.idle": {
+      "file": "units/orcs-hero-idle.png",
+      "frameW": 48,
+      "frameH": 48,
+      "frames": 2,
+      "fps": 4,
+      "anchor": [
+        0.5,
+        0.92
+      ]
+    }
+  },
   "maps": {},
-  "tilemaps": {}
+  "tilemaps": {
+    "map.battle.rizhon.farms": "maps/rizhon-farms.json",
+    "map.battle.telka.farms": "maps/telka-farms.json"
+  }
 }

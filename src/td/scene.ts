@@ -404,7 +404,8 @@ export function drawBattleScene(
   const key = map.background;
   ctx.imageSmoothingEnabled = false;
   const biome = biomeForTown(map.town);
-  if (!drawTilemap(ctx, key, viewW, viewH) && !drawMap(ctx, key, viewW, viewH)) {
+  const tiled = drawTilemap(ctx, key, viewW, viewH);
+  if (!tiled && !drawMap(ctx, key, viewW, viewH)) {
     paintGround(ctx, viewW, viewH, map.id.length, map.water.map((rect) => ({
       x: rect.x * sx, y: rect.y * sy, w: rect.w * sx, h: rect.h * sy,
     })), biome);
@@ -419,13 +420,15 @@ export function drawBattleScene(
       }
     }
   }
-  overlays(ctx, key, viewW, viewH, time);
-  for (let i = 0; i < 14; i++) {
-    const tx = (i * 173 + 60) % map.width;
-    const ty = (i * 131 + 70) % map.height;
-    if (distanceToPath(map.path, tx, ty) < map.roadWidth + 28) continue;
-    if (map.water.some((rect) => tx > rect.x && tx < rect.x + rect.w && ty > rect.y && ty < rect.y + rect.h)) continue;
-    paintTree(ctx, tx * sx, ty * sy, 1, time, biome);
+  if (!tiled) {
+    overlays(ctx, key, viewW, viewH, time);
+    for (let i = 0; i < 14; i++) {
+      const tx = (i * 173 + 60) % map.width;
+      const ty = (i * 131 + 70) % map.height;
+      if (distanceToPath(map.path, tx, ty) < map.roadWidth + 28) continue;
+      if (map.water.some((rect) => tx > rect.x && tx < rect.x + rect.w && ty > rect.y && ty < rect.y + rect.h)) continue;
+      paintTree(ctx, tx * sx, ty * sy, 1, time, biome);
+    }
   }
 
   type Item = { y: number; draw: () => void };
@@ -521,7 +524,7 @@ export function drawBattleScene(
     ctx.strokeRect(ghost.x * sx - 22, ghost.y * sy - 8, 44, 16);
   }
 
-  if (!drawLayer(ctx, `${key}.fg`, viewW, viewH)) {
+  if (!tiled && !drawLayer(ctx, `${key}.fg`, viewW, viewH)) {
     paintTree(ctx, viewW * 0.04, viewH * 0.92, 1.8, time, biome);
     paintTree(ctx, viewW * 0.96, viewH * 0.88, 2, time, biome);
     paintTree(ctx, viewW * 0.9, viewH * 0.18, 1.5, time, biome);

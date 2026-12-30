@@ -92,6 +92,29 @@ describe('top-down battle', () => {
     expect(castle.gateOpen).toBe(true);
   });
 
+  it('sends castle pawns up more than one ladder and keeps climbers inside', () => {
+    const sim = new BattleSim(demoBattle('hall'));
+    for (let i = 0; i < 900; i++) sim.tick(0.05);
+    const pawns = sim.fighters.filter((unit) => unit.side === 'player' && unit.kind === 'pawn' && unit.alive);
+    const ladders = new Set(pawns.map((unit) => Math.round(unit.ladderX || unit.x)));
+    expect(ladders.size).toBeGreaterThan(1);
+    const inside = pawns.filter((unit) => unit.breached || unit.y < 8);
+    expect(inside.length).toBeGreaterThan(0);
+    const melee = sim.fighters.filter((unit) => unit.side === 'player' && unit.alive && (unit.kind === 'warrior' || unit.kind === 'lancer' || unit.kind === 'hero'));
+    const piled = melee.filter((unit) => Math.hypot(unit.x - 15.5, unit.y - 8) < 0.7);
+    expect(piled.length).toBeLessThan(melee.length);
+  });
+
+  it('walks attackers through the open castle gate', () => {
+    const sim = new BattleSim(demoBattle('hall'));
+    sim.gateHp = 0;
+    sim.gateOpen = true;
+    for (const squadId of sim.playerSquadIds()) sim.orders.delete(squadId);
+    for (let i = 0; i < 700; i++) sim.tick(0.05);
+    const crossed = sim.fighters.filter((unit) => unit.side === 'player' && unit.alive && unit.y < 7.6);
+    expect(crossed.length).toBeGreaterThan(4);
+  });
+
   it('does not advance the fight while paused', () => {
     const sim = new BattleSim(demoBattle('farms'));
     sim.paused = true;

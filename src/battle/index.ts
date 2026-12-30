@@ -3,6 +3,7 @@ import { applyUiTheme } from '../ui/theme';
 import { getLang, setLang, t } from '../i18n';
 import { loadSettings } from '../save/storage';
 import {
+  clampCamera,
   createCamera,
   drawZoom,
   jumpCamera,
@@ -17,6 +18,7 @@ import {
   holdBattlePoint,
   type Camera,
 } from '../render/projection';
+import { BATTLE_INSET } from './camera';
 import { demoBattle } from './demo';
 import { drawBattle, drawMinimap, worldToScreen } from './render';
 import { BattleSim } from './sim';
@@ -41,12 +43,42 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
   const sim = new BattleSim(config);
   const map = mapPixels(config.map.width, config.map.height);
   const cam: Camera = createCamera(map.w, map.h, window.innerWidth, window.innerHeight);
-  const coverZoom = () => Math.max(window.innerWidth / map.w, window.innerHeight / map.h) * 1.04;
+  const coverZoom = () => {
+    const playH = Math.max(1, window.innerHeight - (BATTLE_INSET.top ?? 0) - (BATTLE_INSET.bottom ?? 0));
+    return Math.max(window.innerWidth / map.w, playH / map.h);
+  };
+  const clampPose = () => {
+    clampCamera(cam, map.w, map.h, window.innerWidth, window.innerHeight, BATTLE_INSET);
+    const goalX = cam.goalX;
+    const goalY = cam.goalY;
+    cam.goalX = cam.x;
+    cam.goalY = cam.y;
+    clampCamera(cam, map.w, map.h, window.innerWidth, window.innerHeight, BATTLE_INSET);
+    cam.x = cam.goalX;
+    cam.y = cam.goalY;
+    cam.goalX = goalX;
+    cam.goalY = goalY;
+  };
   const keepCovered = () => {
     const minZoom = coverZoom();
     if (cam.zoom < minZoom) cam.zoom = minZoom;
     if (cam.zoomGoal < minZoom) cam.zoomGoal = minZoom;
+    clampPose();
   };
+  const focusArmy = () => {
+    const army = sim.fighters.filter((unit) => unit.side === 'player' && unit.alive);
+    if (!army.length) return;
+    const x = army.reduce((sum, unit) => sum + tileToWorld(unit.x, unit.y).x, 0) / army.length;
+    const y = army.reduce((sum, unit) => sum + tileToWorld(unit.x, unit.y).y, 0) / army.length;
+    const zoom = drawZoom(cam.zoom);
+    const playMid = (BATTLE_INSET.top ?? 0) + (window.innerHeight - (BATTLE_INSET.top ?? 0) - (BATTLE_INSET.bottom ?? 0)) / 2;
+    cam.goalX = x;
+    cam.goalY = y - (playMid - window.innerHeight / 2) / zoom;
+    cam.x = cam.goalX;
+    cam.y = cam.goalY;
+  };
+  keepCovered();
+  focusArmy();
   keepCovered();
   void loadBattleArt();
   const keys = new Set<string>();
@@ -117,7 +149,7 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
     });
     const mini = ui.querySelector<HTMLCanvasElement>('.bt-minimap');
     if (mini) {
-      drawMinimap(mini.getContext('2d')!, sim, mini.width, mini.height, cam, window.innerWidth, window.innerHeight);
+      drawMinimap(mini.getContext('2d')!, sim, mini.width, mini.height, cam, window.innerWidth, window.innerHeight, BATTLE_INSET);
       mini.onclick = (event) => {
         const rect = mini.getBoundingClientRect();
         jumpCamera(cam, ((event.clientX - rect.left) / rect.width) * map.w, ((event.clientY - rect.top) / rect.height) * map.h);
@@ -205,7 +237,7 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
     if (keys.has('w') || keys.has('arrowup') || pointer.y < 18) panCamera(cam, 0, -pan);
     if (keys.has('s') || keys.has('arrowdown') || pointer.y > window.innerHeight - 18) panCamera(cam, 0, pan);
     keepCovered();
-    tickCamera(cam, dt, map.w, map.h, window.innerWidth, window.innerHeight);
+    tickCamera(cam, dt, map.w, map.h, window.innerWidth, window.innerHeight, BATTLE_INSET);
     if (zoomHold) {
       holdBattlePoint(cam, window.innerWidth, window.innerHeight, zoomHold.sx, zoomHold.sy, zoomHold.wx, zoomHold.wy);
       if (Math.abs(cam.zoom - cam.zoomGoal) < 0.002) zoomHold = null;
@@ -224,7 +256,7 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
       if (count) count.textContent = String(live);
     });
     const mini = ui.querySelector<HTMLCanvasElement>('.bt-minimap');
-    if (mini) drawMinimap(mini.getContext('2d')!, sim, mini.width, mini.height, cam, window.innerWidth, window.innerHeight);
+    if (mini) drawMinimap(mini.getContext('2d')!, sim, mini.width, mini.height, cam, window.innerWidth, window.innerHeight, BATTLE_INSET);
     if (sim.result && !ui.querySelector('.bt-end')) paintHud();
     raf = requestAnimationFrame(frame);
   };

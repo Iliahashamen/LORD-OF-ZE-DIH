@@ -47,6 +47,27 @@ describe('shared top-down projection', () => {
     tickCamera(cam, 0.016, 32 * TILE, 24 * TILE, 1280, 720);
     expect(cam.zoom).toBeGreaterThan(1);
   });
+
+  it('lets the south edge of a battle map enter the band above the bottom bar', () => {
+    const mapW = 32 * TILE;
+    const mapH = 24 * TILE;
+    const viewW = 1280;
+    const viewH = 720;
+    const inset = { top: 84, bottom: 168 };
+    const cam = createCamera(mapW, mapH, viewW, viewH);
+    cam.zoom = 1;
+    cam.zoomGoal = 1;
+    cam.goalY = mapH;
+    cam.y = mapH;
+    clampCamera(cam, mapW, mapH, viewW, viewH, inset);
+    const south = worldToScreen(cam, viewW, viewH, mapW / 2, mapH - 28);
+    expect(south.y).toBeLessThan(viewH - inset.bottom);
+    expect(south.y).toBeGreaterThan(inset.top);
+    const rectTop = cam.goalY + (inset.top - viewH / 2) / cam.zoom;
+    const rectBottom = cam.goalY + (viewH - inset.bottom - viewH / 2) / cam.zoom;
+    expect(rectBottom).toBeLessThanOrEqual(mapH + 48);
+    expect(rectTop).toBeGreaterThanOrEqual(-48);
+  });
 });
 
 describe('shared 3/4 projection', () => {

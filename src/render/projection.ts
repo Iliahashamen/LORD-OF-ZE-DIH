@@ -273,13 +273,14 @@ export function createCamera(mapW?: number, mapH?: number, viewW?: number, viewH
 }
 
 export function clampCamera(cam: TownCamera, bounds: MapBounds, view: View, inset?: ViewInset): void;
-export function clampCamera(cam: Camera, mapW: number, mapH: number, viewW: number, viewH: number): void;
+export function clampCamera(cam: Camera, mapW: number, mapH: number, viewW: number, viewH: number, inset?: ViewInset): void;
 export function clampCamera(
   cam: Camera | TownCamera,
   a: number | MapBounds,
   b: number | View,
   c?: number | ViewInset,
   d?: number,
+  e?: ViewInset,
 ): void {
   if (typeof a !== 'number') {
     clampTownCamera(cam as TownCamera, a, b as View, typeof c === 'object' && c ? c : {});
@@ -288,13 +289,32 @@ export function clampCamera(
   const battle = cam as Camera;
   const zoom = drawZoom(battle.zoomGoal || battle.zoom);
   const viewW = typeof c === 'number' ? c : 0;
-  const halfW = viewW / (2 * zoom);
-  const halfH = (d ?? 0) / (2 * zoom);
-  if (a <= halfW * 2) battle.goalX = a / 2;
-  else battle.goalX = Math.max(halfW, Math.min(a - halfW, battle.goalX));
+  const viewH = d ?? 0;
   const mapH = b as number;
-  if (mapH <= halfH * 2) battle.goalY = mapH / 2;
-  else battle.goalY = Math.max(halfH, Math.min(mapH - halfH, battle.goalY));
+  const inset = e ?? {};
+  const left = inset.left ?? 0;
+  const top = inset.top ?? 0;
+  const right = inset.right ?? 0;
+  const bottom = inset.bottom ?? 0;
+  const playW = Math.max(1, viewW - left - right);
+  const playH = Math.max(1, viewH - top - bottom);
+  const halfW = playW / (2 * zoom);
+  const halfH = playH / (2 * zoom);
+  const shiftX = (left + playW / 2 - viewW / 2) / zoom;
+  const shiftY = (top + playH / 2 - viewH / 2) / zoom;
+  const pad = inset.top || inset.bottom || inset.left || inset.right ? 40 / zoom : 0;
+  const minX = -pad;
+  const maxX = a + pad;
+  const minY = -pad;
+  const maxY = mapH + pad;
+  let playCX = battle.goalX + shiftX;
+  let playCY = battle.goalY + shiftY;
+  if (maxX - minX <= halfW * 2) playCX = (minX + maxX) / 2;
+  else playCX = Math.max(minX + halfW, Math.min(maxX - halfW, playCX));
+  if (maxY - minY <= halfH * 2) playCY = (minY + maxY) / 2;
+  else playCY = Math.max(minY + halfH, Math.min(maxY - halfH, playCY));
+  battle.goalX = playCX - shiftX;
+  battle.goalY = playCY - shiftY;
 }
 
 export function panCamera(cam: Camera, dx: number, dy: number): void {
@@ -332,12 +352,12 @@ export function jumpCamera(cam: Camera, wx: number, wy: number): void {
   cam.goalY = wy;
 }
 
-export function tickCamera(cam: Camera, dt: number, mapW: number, mapH: number, viewW: number, viewH: number): void {
+export function tickCamera(cam: Camera, dt: number, mapW: number, mapH: number, viewW: number, viewH: number, inset?: ViewInset): void {
   cam.zoom = tweenZoom(cam.zoom, cam.zoomGoal, dt);
-  clampCamera(cam, mapW, mapH, viewW, viewH);
+  clampCamera(cam, mapW, mapH, viewW, viewH, inset);
   cam.x = cam.x + (cam.goalX - cam.x) * Math.min(1, dt * 10);
   cam.y = cam.y + (cam.goalY - cam.y) * Math.min(1, dt * 10);
-  clampCamera(cam, mapW, mapH, viewW, viewH);
+  clampCamera(cam, mapW, mapH, viewW, viewH, inset);
 }
 
 /** World size that never draws a source sprite larger than 1x on screen. */
@@ -346,13 +366,17 @@ export function fitSource(wantWorld: number, sourcePx: number, zoom: number): nu
   return Math.min(wantWorld, maxWorld);
 }
 
-export function viewRect(cam: Camera, viewW: number, viewH: number): { x: number; y: number; w: number; h: number } {
+export function viewRect(cam: Camera, viewW: number, viewH: number, inset: ViewInset = {}): { x: number; y: number; w: number; h: number } {
   const zoom = drawZoom(cam.zoom);
+  const left = inset.left ?? 0;
+  const top = inset.top ?? 0;
+  const right = inset.right ?? 0;
+  const bottom = inset.bottom ?? 0;
   return {
-    x: cam.x - viewW / (2 * zoom),
-    y: cam.y - viewH / (2 * zoom),
-    w: viewW / zoom,
-    h: viewH / zoom,
+    x: cam.x + (left - viewW / 2) / zoom,
+    y: cam.y + (top - viewH / 2) / zoom,
+    w: Math.max(1, viewW - left - right) / zoom,
+    h: Math.max(1, viewH - top - bottom) / zoom,
   };
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { integerScale } from '../src/td/art';
+import { biomeForTown } from '../src/td/scene';
 import { cleanGid, normalizeTilemap, rectsFromTilemap, rememberTilemap, roadFromTilemap, tileFrame } from '../src/td/tilemap';
 
 describe('pixel art maps', () => {
@@ -51,5 +52,12 @@ describe('pixel art maps', () => {
     });
     expect(chunked.layers[0].data).toEqual([3, 4]);
   });
+
+  it('paints Rizhon as snow and Telka Bib as forest', () => {
+    expect(biomeForTown('rizhon')).toBe('snow');
+    expect(biomeForTown('telka')).toBe('forest');
+    expect(biomeForTown('bomboklat')).toBe('island');
+  });
 });
+
 

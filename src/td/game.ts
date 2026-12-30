@@ -2,7 +2,7 @@ import { loadSettings, storeSettings, type Settings } from '../save/storage';
 import { getLang, setLang, t, type MsgKey } from '../i18n';
 import { AudioEngine } from '../audio/engine';
 import { drawMap, drawSprite, loadArt } from './art';
-import { drawBattleScene, drawOverview, finishFrame, paintGround, paintKeep, paintSpot, paintTree } from './scene';
+import { biomeForTown, drawBattleScene, drawOverview, finishFrame, paintGround, paintKeep, paintSpot, paintTree, paintWorldFallback } from './scene';
 import { Battle, towerCost, type Faction, type ItemId, type PowerId, type TowerLine } from './battle';
 import { applyIncome, battleTier, clearCampaign, comebackGold, equipItem, freshCampaign, grantDrop, incomeRate, loadCampaign, recruitInTown, spotUnlocked, storeCampaign, townUnlocked, type ConquestSave } from './campaign';
 import { placeCheck, type BattleMap } from './path';
@@ -463,7 +463,7 @@ function drawWorld(time: number): void {
     ? drawTilemapWorld(ctx, 'map.world', view)
     : drawTilemap(ctx, 'map.world.overview', world.width, world.height) || drawTilemap(ctx, 'map.world', world.width, world.height);
   if (!tiled && !drawMap(ctx, near ? 'map.world.bg' : 'map.world.overview', world.width, world.height)) {
-    if (near) paintGround(ctx, world.width, world.height, 3);
+    if (near) paintWorldFallback(ctx, world.width, world.height);
     else drawOverview(ctx, world.width, world.height);
   }
   ctx.strokeStyle = '#c4a15a';
@@ -477,7 +477,7 @@ function drawWorld(time: number): void {
   if (near) {
     for (const spot of [[900, 420], [2100, 640], [1100, 980], [2200, 1300], [980, 1680], [2100, 1880]] as const) {
       if (!onWorldScreen(spot[0], spot[1])) continue;
-      paintTree(ctx, spot[0], spot[1], 1.6, time);
+      paintTree(ctx, spot[0], spot[1], 1.6, time, biomeForTown(spot[1] < 440 ? 'rizhon' : spot[1] < 880 ? 'telka' : spot[1] < 1320 ? 'batyah' : spot[1] < 1760 ? 'amsterdam' : 'bomboklat'));
     }
   }
   const detail = Math.max(0, Math.min(1, (cam.zoom - 0.28) / 0.4));
@@ -509,11 +509,12 @@ function drawTown(time: number): void {
   ctx.fillStyle = '#243828';
   ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
   if (!town) return;
+  const biome = biomeForTown(town.id);
   if (!drawTilemap(ctx, town.background, window.innerWidth, window.innerHeight) && !drawMap(ctx, town.background, window.innerWidth, window.innerHeight)) {
-    paintGround(ctx, window.innerWidth, window.innerHeight, town.id.length);
+    paintGround(ctx, window.innerWidth, window.innerHeight, town.id.length, [], biome);
   }
-  paintTree(ctx, window.innerWidth * 0.08, window.innerHeight * 0.8, 1.5, time);
-  paintTree(ctx, window.innerWidth * 0.92, window.innerHeight * 0.7, 1.7, time);
+  paintTree(ctx, window.innerWidth * 0.08, window.innerHeight * 0.8, 1.5, time, biome);
+  paintTree(ctx, window.innerWidth * 0.92, window.innerHeight * 0.7, 1.7, time, biome);
   for (const spot of town.spots) {
     const x = (spot.x / town.width) * window.innerWidth;
     const y = (spot.y / town.height) * window.innerHeight;

@@ -42,45 +42,85 @@ const grounds = new Map<string, HTMLCanvasElement>();
 
 let overview: HTMLCanvasElement | null = null;
 
+export type Biome = 'snow' | 'forest' | 'desert' | 'beach' | 'island';
+
+export function biomeForTown(town: string): Biome {
+  if (town === 'rizhon') return 'snow';
+  if (town === 'telka') return 'forest';
+  if (town === 'batyah') return 'desert';
+  if (town === 'amsterdam') return 'beach';
+  return 'island';
+}
+
+function biomeColor(biome: Biome, n: number, m: number): [number, number, number] {
+  if (biome === 'snow') return [198 + n * 28, 214 + n * 22, 226 + m * 16];
+  if (biome === 'desert') return [196 + n * 28, 158 + n * 22, 86 + m * 14];
+  if (biome === 'beach') return [214 + n * 18, 196 + n * 16, 132 + m * 12];
+  if (biome === 'island') return [42 + n * 24, 118 + n * 30, 92 + m * 16];
+  return [46 + n * 38 + m * 12, 78 + n * 42, 38 + n * 16];
+}
+
+export function paintWorldFallback(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const bands: Biome[] = ['snow', 'forest', 'desert', 'beach', 'island'];
+  const bandH = h / bands.length;
+  for (let i = 0; i < bands.length; i++) {
+    paintGround(ctx, w, bandH + 8, 11 + i, [], bands[i], 0, i * bandH);
+  }
+  ctx.fillStyle = 'rgba(36, 92, 128, 0.55)';
+  ctx.fillRect(0, h * 0.78, w, h * 0.22);
+}
+
 export function drawOverview(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   if (!overview) {
     overview = document.createElement('canvas');
     overview.width = Math.max(1, Math.floor(w / 4));
     overview.height = Math.max(1, Math.floor(h / 4));
     const mini = overview.getContext('2d')!;
-    paintGround(mini, overview.width, overview.height, 3);
+    paintWorldFallback(mini, overview.width, overview.height);
   }
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(overview, 0, 0, w, h);
 }
 
-export function paintGround(ctx: CanvasRenderingContext2D, w: number, h: number, seed: number, water: { x: number; y: number; w: number; h: number }[] = []): void {
-  const cacheKey = `${Math.round(w)}x${Math.round(h)}:${seed}`;
+export function paintGround(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  seed: number,
+  water: { x: number; y: number; w: number; h: number }[] = [],
+  biome: Biome = 'forest',
+  dx = 0,
+  dy = 0,
+): void {
+  const cacheKey = `${Math.round(w)}x${Math.round(h)}:${seed}:${biome}`;
   let canvas = grounds.get(cacheKey);
   if (!canvas) {
     canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.floor(w / 4));
     canvas.height = Math.max(1, Math.floor(h / 4));
     const image = canvas.getContext('2d')!.createImageData(canvas.width, canvas.height);
-  for (let y = 0; y < image.height; y++) {
-    for (let x = 0; x < image.width; x++) {
-      const n = noise(x * 0.08 + seed, y * 0.08);
-      const m = noise(x * 0.21 + 8, y * 0.21);
-      const i = (y * image.width + x) * 4;
-      image.data[i] = 46 + n * 38 + m * 12;
-      image.data[i + 1] = 78 + n * 42;
-      image.data[i + 2] = 38 + n * 16;
-      image.data[i + 3] = 255;
+    for (let y = 0; y < image.height; y++) {
+      for (let x = 0; x < image.width; x++) {
+        const n = noise(x * 0.08 + seed, y * 0.08);
+        const m = noise(x * 0.21 + 8, y * 0.21);
+        const i = (y * image.width + x) * 4;
+        const [r, g, b] = biomeColor(biome, n, m);
+        image.data[i] = r;
+        image.data[i + 1] = g;
+        image.data[i + 2] = b;
+        image.data[i + 3] = 255;
+      }
     }
-  }
     canvas.getContext('2d')!.putImageData(image, 0, 0);
     grounds.set(cacheKey, canvas);
   }
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(canvas, 0, 0, w, h);
-  hill(ctx, w * 0.18, h * 0.72, w * 0.22, h * 0.16, 'rgba(62, 92, 48, 0.55)');
-  hill(ctx, w * 0.78, h * 0.28, w * 0.2, h * 0.14, 'rgba(48, 74, 40, 0.5)');
-  hill(ctx, w * 0.52, h * 0.86, w * 0.28, h * 0.12, 'rgba(86, 78, 42, 0.35)');
+  ctx.drawImage(canvas, dx, dy, w, h);
+  const hillA = biome === 'snow' ? 'rgba(168, 188, 206, 0.55)' : biome === 'desert' ? 'rgba(168, 124, 62, 0.45)' : biome === 'beach' ? 'rgba(92, 156, 168, 0.35)' : 'rgba(62, 92, 48, 0.55)';
+  const hillB = biome === 'snow' ? 'rgba(140, 164, 186, 0.5)' : biome === 'desert' ? 'rgba(148, 104, 48, 0.4)' : 'rgba(48, 74, 40, 0.5)';
+  hill(ctx, dx + w * 0.18, dy + h * 0.72, w * 0.22, h * 0.16, hillA);
+  hill(ctx, dx + w * 0.78, dy + h * 0.28, w * 0.2, h * 0.14, hillB);
+  hill(ctx, dx + w * 0.52, dy + h * 0.86, w * 0.28, h * 0.12, biome === 'snow' ? 'rgba(220, 230, 238, 0.4)' : 'rgba(86, 78, 42, 0.35)');
   for (const rect of water) paintWater(ctx, rect.x, rect.y, rect.w, rect.h, 0);
 }
 
@@ -100,13 +140,13 @@ export function paintWater(ctx: CanvasRenderingContext2D, x: number, y: number, 
   }
 }
 
-export function paintRoad(ctx: CanvasRenderingContext2D, path: [number, number][], width: number, sx: number, sy: number): void {
+export function paintRoad(ctx: CanvasRenderingContext2D, path: [number, number][], width: number, sx: number, sy: number, biome: Biome = 'forest'): void {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = '#6d5434';
+  ctx.strokeStyle = biome === 'snow' ? '#8a93a0' : biome === 'desert' ? '#8a6230' : '#6d5434';
   ctx.lineWidth = width * sx + 10;
   strokePath(ctx, path, sx, sy);
-  ctx.strokeStyle = '#c2a36a';
+  ctx.strokeStyle = biome === 'snow' ? '#e4edf4' : biome === 'desert' ? '#e0c27a' : biome === 'beach' || biome === 'island' ? '#d8c48a' : '#c2a36a';
   ctx.lineWidth = width * sx;
   strokePath(ctx, path, sx, sy);
   ctx.strokeStyle = 'rgba(90, 64, 32, 0.35)';
@@ -123,16 +163,24 @@ function strokePath(ctx: CanvasRenderingContext2D, path: [number, number][], sx:
   ctx.stroke();
 }
 
-export function paintTree(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number, time: number): void {
+export function paintTree(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number, time: number, biome: Biome = 'forest'): void {
   const sway = Math.sin(time * 1.3 + x * 0.01) * 2 * scale;
   shadow(ctx, x, y, 16 * scale);
-  ctx.fillStyle = '#5a3a22';
+  if (biome === 'desert') {
+    ctx.fillStyle = '#3f7a3a';
+    ctx.fillRect(x - 3 * scale, y - 28 * scale, 6 * scale, 28 * scale);
+    ctx.fillRect(x - 12 * scale, y - 20 * scale, 8 * scale, 4 * scale);
+    ctx.fillRect(x + 4 * scale, y - 16 * scale, 8 * scale, 4 * scale);
+    return;
+  }
+  ctx.fillStyle = biome === 'snow' ? '#4a3a32' : '#5a3a22';
   ctx.fillRect(x - 3 * scale, y - 22 * scale, 6 * scale, 22 * scale);
-  ctx.fillStyle = '#2f5a32';
+  const leaf = biome === 'snow' ? ['#dce8f0', '#c5d6e4', '#eef4f8'] : biome === 'beach' || biome === 'island' ? ['#2f7a48', '#3f9a58', '#67b86a'] : ['#2f5a32', '#3f7340', '#568a4a'];
+  ctx.fillStyle = leaf[0];
   canopy(ctx, x + sway, y - 28 * scale, 18 * scale);
-  ctx.fillStyle = '#3f7340';
+  ctx.fillStyle = leaf[1];
   canopy(ctx, x - 6 * scale + sway, y - 36 * scale, 14 * scale);
-  ctx.fillStyle = '#568a4a';
+  ctx.fillStyle = leaf[2];
   canopy(ctx, x + 5 * scale + sway, y - 40 * scale, 11 * scale);
 }
 
@@ -355,11 +403,12 @@ export function drawBattleScene(
   const sy = viewH / map.height;
   const key = map.background;
   ctx.imageSmoothingEnabled = false;
+  const biome = biomeForTown(map.town);
   if (!drawTilemap(ctx, key, viewW, viewH) && !drawMap(ctx, key, viewW, viewH)) {
     paintGround(ctx, viewW, viewH, map.id.length, map.water.map((rect) => ({
       x: rect.x * sx, y: rect.y * sy, w: rect.w * sx, h: rect.h * sy,
-    })));
-    paintRoad(ctx, map.path, map.roadWidth, sx, sy);
+    })), biome);
+    paintRoad(ctx, map.path, map.roadWidth, sx, sy, biome);
   }
   overlays(ctx, key, viewW, viewH, time);
   for (let i = 0; i < 14; i++) {
@@ -367,7 +416,7 @@ export function drawBattleScene(
     const ty = (i * 131 + 70) % map.height;
     if (distanceToPath(map.path, tx, ty) < map.roadWidth + 28) continue;
     if (map.water.some((rect) => tx > rect.x && tx < rect.x + rect.w && ty > rect.y && ty < rect.y + rect.h)) continue;
-    paintTree(ctx, tx * sx, ty * sy, 1, time);
+    paintTree(ctx, tx * sx, ty * sy, 1, time, biome);
   }
 
   type Item = { y: number; draw: () => void };
@@ -464,9 +513,9 @@ export function drawBattleScene(
   }
 
   if (!drawLayer(ctx, `${key}.fg`, viewW, viewH)) {
-    paintTree(ctx, viewW * 0.04, viewH * 0.92, 1.8, time);
-    paintTree(ctx, viewW * 0.96, viewH * 0.88, 2, time);
-    paintTree(ctx, viewW * 0.9, viewH * 0.18, 1.5, time);
+    paintTree(ctx, viewW * 0.04, viewH * 0.92, 1.8, time, biome);
+    paintTree(ctx, viewW * 0.96, viewH * 0.88, 2, time, biome);
+    paintTree(ctx, viewW * 0.9, viewH * 0.18, 1.5, time, biome);
   }
   finishFrame(ctx, viewW, viewH);
 }

@@ -52,7 +52,7 @@ export async function loadArt(): Promise<void> {
     const res = await fetch('./assets/td/manifest.json');
     if (res.ok) manifest = (await res.json()) as Manifest;
   } catch {
-    /* missing manifest still tries the default map files */
+    /* missing manifest keeps the placeholder ground */
   }
   const jobs: Promise<void>[] = [];
   for (const [key, def] of Object.entries(manifest.sprites)) jobs.push(loadImage(key, def.file));
@@ -62,35 +62,9 @@ export async function loadArt(): Promise<void> {
       if (file) jobs.push(loadImage(`${key}.${layer}`, file));
     }
   }
-  const tilemaps = { ...DEFAULT_TILEMAPS, ...(manifest.tilemaps ?? {}) };
-  for (const [key, file] of Object.entries(tilemaps)) jobs.push(loadTilemap(key, file));
-  for (const [key, file] of Object.entries(DEFAULT_MAPS)) {
-    if (!images.has(key)) jobs.push(loadImage(key, file));
-  }
+  for (const [key, file] of Object.entries(manifest.tilemaps ?? {})) jobs.push(loadTilemap(key, file));
   await Promise.all(jobs);
 }
-
-const DEFAULT_MAPS: Record<string, string> = {
-  'map.world.bg': 'maps/world.png',
-  'map.world.overview': 'maps/world-overview.png',
-  'map.town.rizhon.bg': 'maps/town-rizhon.png',
-  'map.town.telka.bg': 'maps/town-telka.png',
-};
-
-const DEFAULT_TILEMAPS: Record<string, string> = {
-  'map.world': 'maps/world.json',
-  'map.world.overview': 'maps/world-overview.json',
-  'map.town.rizhon': 'maps/town-rizhon.json',
-  'map.town.telka': 'maps/town-telka.json',
-  'map.battle.rizhon.farms': 'maps/rizhon-farms.json',
-  'map.battle.rizhon.market': 'maps/rizhon-market.json',
-  'map.battle.rizhon.barracks': 'maps/rizhon-barracks.json',
-  'map.battle.rizhon.hall': 'maps/rizhon-hall.json',
-  'map.battle.telka.farms': 'maps/telka-farms.json',
-  'map.battle.telka.market': 'maps/telka-market.json',
-  'map.battle.telka.barracks': 'maps/telka-barracks.json',
-  'map.battle.telka.hall': 'maps/telka-hall.json',
-};
 
 export function integerScale(scale: number): number {
   return Math.max(1, Math.round(scale));

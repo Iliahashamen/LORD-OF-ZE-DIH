@@ -29,7 +29,7 @@ Paths in the manifest are relative to `public/assets/td/`.
 - The world map uses tilemap key `map.world` for close zoom. Far zoom draws tilemap key `map.world.overview` when it is listed, otherwise the image key `map.world.overview`.
 - Town maps draw tilemap key `map.town.<town>` or `map.town.<town>.bg` when that file is listed.
 - Tile layer `data` may be a GID array, a CSV string, or base64. Infinite maps may ship `chunks`. Image layers draw in file order with the tile layers.
-- If the manifest omits a map, the game also tries `maps/world.json`, `maps/world-overview.png`, `maps/town-<town>.json`, and `maps/<town>-<spot>.json`.
+- The game requests only the map files listed in the manifest. Missing maps keep the fallback ground.
 - Until those files land, Rizhon battles use a snow fallback, Telka Bib battles use a forest fallback, and the world map paints snow, forest, desert, beach, then the island of Bomboklat from top to bottom.
 - Tileset images may be relative to the Tiled JSON file.
 - A map may also ship layers. The renderer draws them in this order: `bg`, `water`, `grass`, units and towers, `clouds`, `birds`, `smoke`, then `fg` over the units. Missing layers are skipped.

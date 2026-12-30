@@ -43,7 +43,7 @@ describe('campaign economy', () => {
     expect(canPlace(state, 'farm', 3.2, 7.4).reason).toBe('overlap');
     expect(canPlace(state, 'tower', 12.5, 10.5).reason).toBe('radius');
     expect(canPlace(state, 'farm', 0.2, 0.2).reason).toBe('bounds');
-    expect(canPlace(state, 'tower', 1.25, 2.35).reason).toBe('field');
+    expect(canPlace(state, 'tower', 2.2, 2.4).reason).toBe('field');
     expect(placeBuilding(state, 'farm', 5.7, 6.3)).toBe(true);
     expect(canPlace(state, 'market', 5.8, 6.4).ok).toBe(false);
     expect(canPlace(state, 'tower', 5.7, 7.9).reason).toBe('overlap');

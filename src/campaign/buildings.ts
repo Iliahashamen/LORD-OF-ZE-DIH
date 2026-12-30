@@ -28,12 +28,24 @@ export function inBuildRadius(state: CampaignState, x: number, y: number): boole
   return state.buildings.some((building) => dist(building.x, building.y, x, y) <= BUILD_RADIUS + radiusOf(building.kind) * 0.15);
 }
 
+function distToRect(x: number, y: number, field: { x: number; y: number; w: number; h: number }): number {
+  const dx = Math.max(field.x - x, 0, x - (field.x + field.w));
+  const dy = Math.max(field.y - y, 0, y - (field.y + field.h));
+  return Math.hypot(dx, dy);
+}
+
 export function nearField(x: number, y: number): boolean {
-  return FIELDS.some((field) => dist(field.x, field.y, x, y) <= field.r + 0.4);
+  return FIELDS.some((field) => distToRect(x, y, field) <= 0.55);
 }
 
 export function onField(x: number, y: number, footprint: number): boolean {
-  return FIELDS.some((field) => dist(field.x, field.y, x, y) < field.r + footprint * 0.12);
+  const pad = footprint * 0.35;
+  return FIELDS.some((field) => (
+    x + pad > field.x
+    && x - pad < field.x + field.w
+    && y + pad > field.y
+    && y - pad < field.y + field.h
+  ));
 }
 
 export function canPlace(state: CampaignState, kind: PlaceableKind, x: number, y: number): PlaceCheck {

@@ -34,7 +34,7 @@ async function clickSel(page: Page, sel: string): Promise<void> {
 
 async function wrappedLabels(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const nodes = [...document.querySelectorAll('button:not(.cmd), .title, .panel-head, .cmd span, .cmd small, .pick b')];
+    const nodes = [...document.querySelectorAll('button:not(.cmd):not(.power-node), .title, .panel-head, .cmd span, .cmd small, .pick b, .power-node b, .power-node small')];
     const wrapped: string[] = [];
     for (const el of nodes) {
       const range = document.createRange();
@@ -115,6 +115,11 @@ describe('button labels stay on one line', () => {
         await clickSel(page, 'button[data-act="begin"]');
         await page.waitForTimeout(1100);
         await check('hud');
+        await clickSel(page, 'button[data-act="powers"]');
+        await page.waitForTimeout(200);
+        await check('powers');
+        await clickSel(page, 'button[data-act="close-powers"]');
+        await page.waitForTimeout(150);
         await page.keyboard.press('Escape');
         await page.waitForTimeout(200);
         await check('pause');

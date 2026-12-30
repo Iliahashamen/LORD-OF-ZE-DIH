@@ -312,12 +312,12 @@ button.tiny { min-height: 38px; padding: 4px 10px; font-size: 13px; }
 .power-tree line { stroke: #c4a15a; stroke-width: 0.8; opacity: 0.7; }
 .power-node {
   position: absolute; transform: translate(-50%, -50%);
-  width: 132px; min-height: 86px; padding: 8px 6px;
+  width: 176px; min-height: 86px; padding: 8px 8px;
   border-radius: 16px; border: 2px solid #6a5430; border-image: none;
   background: radial-gradient(circle at 50% 20%, #3a2a1c, #16100c);
   color: var(--ink);
 }
-.power-node b, .power-node small { display: block; white-space: nowrap; }
+.power-node b, .power-node small { display: block; white-space: nowrap; font-size: 13px; }
 .power-node .rune { display: block; font-style: normal; font-size: 22px; color: #e0c48a; text-shadow: 0 0 10px rgba(224,196,138,0.7); }
 .power-node.open { border-color: #c4a15a; box-shadow: 0 0 16px rgba(224,196,138,0.45); }
 .power-node.owned { border-color: #b07ad4; box-shadow: 0 0 16px rgba(176,122,212,0.45); }

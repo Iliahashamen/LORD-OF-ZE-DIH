@@ -9,6 +9,15 @@ import { facing8, tileToWorld, worldToTile } from '../src/render/projection';
 import { battleMapFor } from '../src/battle/maps';
 import { BattleSim, formationSlots } from '../src/battle/sim';
 
+function pressAttack(sim: BattleSim): void {
+  const foe = sim.fighters.find((unit) => unit.side === 'enemy' && unit.alive);
+  if (!foe) return;
+  for (const id of sim.playerSquadIds()) {
+    sim.select(id);
+    sim.orderAttack(foe.squadId);
+  }
+}
+
 describe('top-down battle', () => {
   it('round-trips the square camera and keeps eight facings', () => {
     const view = tileToWorld(5, 2);
@@ -26,15 +35,22 @@ describe('top-down battle', () => {
     expect(formationSlots(4, 'block', 2)).toHaveLength(4);
   });
 
-  it('advances warriors and pawns toward the enemy instead of the left edge', () => {
+  it('holds player squads until ordered and lets enemies advance slowly', () => {
     const sim = new BattleSim(demoBattle('farms'));
+    expect(sim.fighters.some((unit) => unit.side === 'player')).toBe(false);
+    sim.deployAll();
     const start = sim.fighters.filter((unit) => unit.side === 'player' && (unit.kind === 'warrior' || unit.kind === 'pawn'));
     const startY = start.reduce((sum, unit) => sum + unit.y, 0) / start.length;
+    const enemyStart = sim.fighters.filter((unit) => unit.side === 'enemy');
+    const enemyY = enemyStart.reduce((sum, unit) => sum + unit.y, 0) / enemyStart.length;
     for (let i = 0; i < 90; i++) sim.tick(0.05);
     const later = sim.fighters.filter((unit) => unit.alive && unit.side === 'player' && (unit.kind === 'warrior' || unit.kind === 'pawn'));
     const laterY = later.reduce((sum, unit) => sum + unit.y, 0) / later.length;
-    expect(laterY).toBeLessThan(startY - 1);
-    expect(Math.max(...later.map((unit) => unit.y))).toBeLessThan(22);
+    const enemyLater = sim.fighters.filter((unit) => unit.side === 'enemy' && unit.alive);
+    const enemyLaterY = enemyLater.reduce((sum, unit) => sum + unit.y, 0) / enemyLater.length;
+    expect(Math.abs(laterY - startY)).toBeLessThan(1.2);
+    expect(enemyLaterY).toBeGreaterThan(enemyY + 0.6);
+    expect(enemyLaterY).toBeLessThan(enemyY + 3.2);
   });
 
   it('ships a wall and gate on the Town Hall map', () => {
@@ -58,9 +74,13 @@ describe('top-down battle', () => {
       items: [],
       map: battleMapFor('farms'),
     });
-    for (let i = 0; i < 12000 && !sim.result; i++) sim.tick(0.05);
+    sim.deployAll();
+    for (let i = 0; i < 20000 && !sim.result; i++) {
+      if (i % 16 === 0) pressAttack(sim);
+      sim.tick(0.05);
+    }
     expect(sim.result?.won).toBe(true);
-    expect(sim.result?.duration).toBeLessThan(600);
+    expect(sim.result?.duration).toBeLessThan(900);
 
     const campaign = freshCampaign('humans');
     const prep = tryFight(openSession('farms', armyPrepContext(campaign, 'humans')));
@@ -74,21 +94,29 @@ describe('top-down battle', () => {
       items: [],
       map: battleMapFor('farms'),
     });
-    for (let i = 0; i < 12000 && !campaignSim.result; i++) campaignSim.tick(0.05);
+    campaignSim.deployAll();
+    for (let i = 0; i < 20000 && !campaignSim.result; i++) {
+      if (i % 16 === 0) pressAttack(campaignSim);
+      campaignSim.tick(0.05);
+    }
     expect(campaignSim.result?.won).toBe(true);
-    expect(campaignSim.result?.duration).toBeLessThan(600);
+    expect(campaignSim.result?.duration).toBeLessThan(900);
     expect(defaultHeroId('humans')).toBe('kingPupsik');
-  }, 20000);
+  }, 30000);
 
   it('lets a scripted army win Farms and reports the result contract', () => {
     const sim = new BattleSim(demoBattle('farms'));
+    sim.deployAll();
     sim.select('p1');
     sim.orderAttack('e2');
     sim.select('p2');
     sim.orderAttack('e1');
     sim.select('hero');
     sim.orderAttack('e2');
-    for (let i = 0; i < 9000 && !sim.result; i++) sim.tick(0.05);
+    for (let i = 0; i < 9000 && !sim.result; i++) {
+      if (i % 16 === 0) pressAttack(sim);
+      sim.tick(0.05);
+    }
     expect(sim.result?.won).toBe(true);
     expect(sim.result?.duration).toBeGreaterThan(210);
     expect(sim.result?.duration).toBeLessThan(420);
@@ -101,6 +129,7 @@ describe('top-down battle', () => {
 
   it('flies archer arrows and opens the Castle gate after enough hits', () => {
     const farms = new BattleSim(demoBattle('farms'));
+    farms.deployAll();
     const archer = farms.fighters.find((unit) => unit.kind === 'archer' && unit.side === 'player')!;
     const foe = farms.fighters.find((unit) => unit.side === 'enemy')!;
     for (const unit of farms.fighters) {
@@ -121,6 +150,7 @@ describe('top-down battle', () => {
     expect(foe.hp).toBeLessThan(hp);
 
     const castle = new BattleSim(demoBattle('hall'));
+    castle.deployAll();
     expect(castle.gateOpen).toBe(false);
     const bash = castle.fighters.find((unit) => unit.side === 'player' && unit.kind === 'warrior')!;
     bash.x = 15.5;
@@ -135,6 +165,7 @@ describe('top-down battle', () => {
 
   it('collapses the castle gate once it drops to low HP', () => {
     const castle = new BattleSim(demoBattle('hall'));
+    castle.deployAll();
     const bash = castle.fighters.find((unit) => unit.side === 'player' && unit.kind === 'warrior')!;
     bash.x = 15.5;
     bash.y = 9.1;
@@ -148,6 +179,11 @@ describe('top-down battle', () => {
 
   it('sends castle pawns up more than one ladder and keeps climbers inside', () => {
     const sim = new BattleSim(demoBattle('hall'));
+    sim.deployAll();
+    sim.select('p3');
+    sim.orderMove(8, 9.2);
+    sim.select('p1');
+    sim.orderMove(15.5, 9.4);
     for (let i = 0; i < 900; i++) sim.tick(0.05);
     const pawns = sim.fighters.filter((unit) => unit.side === 'player' && unit.kind === 'pawn' && unit.alive);
     const ladders = new Set(pawns.map((unit) => Math.round(unit.ladderX || unit.x)));
@@ -161,9 +197,13 @@ describe('top-down battle', () => {
 
   it('walks attackers through the open castle gate', () => {
     const sim = new BattleSim(demoBattle('hall'));
+    sim.deployAll();
     sim.gateHp = 0;
     sim.gateOpen = true;
-    for (const squadId of sim.playerSquadIds()) sim.orders.delete(squadId);
+    for (const squadId of sim.playerSquadIds()) {
+      sim.select(squadId);
+      sim.orderMove(15.5, 6.4);
+    }
     for (let i = 0; i < 700; i++) sim.tick(0.05);
     const crossed = sim.fighters.filter((unit) => unit.side === 'player' && unit.alive && unit.y < 7.6);
     expect(crossed.length).toBeGreaterThan(4);
@@ -171,10 +211,14 @@ describe('top-down battle', () => {
 
   it('lets a scripted army win the Castle in about eight minutes', () => {
     const sim = new BattleSim(demoBattle('hall'));
-    for (let i = 0; i < 16000 && !sim.result; i++) sim.tick(0.05);
+    sim.deployAll();
+    for (let i = 0; i < 20000 && !sim.result; i++) {
+      if (i % 16 === 0) pressAttack(sim);
+      sim.tick(0.05);
+    }
     expect(sim.result?.won).toBe(true);
     expect(sim.result?.duration).toBeGreaterThan(420);
-    expect(sim.result?.duration).toBeLessThan(560);
+    expect(sim.result?.duration).toBeLessThan(800);
     expect(sim.result?.lootGold).toBeGreaterThan(0);
     expect(sim.result?.lostSoldiers.length).toBeGreaterThanOrEqual(0);
   });

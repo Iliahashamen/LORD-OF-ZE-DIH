@@ -245,6 +245,8 @@ export const en = {
   'battle.itemsLost': 'Relics lost',
   'battle.permadeath': 'Fallen for good',
   'battle.none': 'none',
+  'battle.hint': 'Drag squads onto the field. Click a squad, then click where to go. Click an enemy to attack.',
+  'battle.reserve': 'Reserve',
   'end.victory': 'Victory',
   'end.defeat': 'Defeat',
   'end.victorious': 'VICTORIOUS',

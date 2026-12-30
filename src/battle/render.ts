@@ -67,11 +67,18 @@ export function drawBattle(ctx: CanvasRenderingContext2D, sim: BattleSim, cam: C
 
   for (const mark of sim.marks) {
     const view = tileToWorld(mark.x, mark.y);
-    ctx.strokeStyle = 'rgba(214, 184, 112, 0.9)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(236, 206, 112, 0.95)';
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.ellipse(view.x, view.y, 12, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(view.x, view.y, 16, 8, 0, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.fillStyle = 'rgba(236, 206, 112, 0.95)';
+    ctx.beginPath();
+    ctx.moveTo(view.x, view.y - 18);
+    ctx.lineTo(view.x - 5, view.y - 28);
+    ctx.lineTo(view.x + 5, view.y - 28);
+    ctx.closePath();
+    ctx.fill();
   }
   for (const shot of sim.shots) {
     const u = Math.min(1, shot.t / Math.max(0.001, shot.dur));
@@ -494,7 +501,7 @@ function drawUnit(ctx: CanvasRenderingContext2D, sim: BattleSim, unit: Fighter, 
   const ground = tileToWorld(unit.x, unit.y);
   const view = { x: ground.x, y: ground.y - (unit.climb > 0 ? unit.climb * 26 : 0) };
   const sheet = unitSheet(unit.side, unit.kind);
-  const selected = unit.squadId === sim.selected && unit.side === 'player';
+  const selected = unit.side === 'player' && (sim.selection.includes(unit.squadId) || unit.squadId === sim.selected);
   const wantH = unit.kind === 'boss' || unit.kind === 'hero' ? 70 : unit.kind === 'lancer' ? 64 : 58;
   let drawX = view.x;
   let drawY = view.y;
@@ -504,10 +511,15 @@ function drawUnit(ctx: CanvasRenderingContext2D, sim: BattleSim, unit: Fighter, 
   ctx.globalAlpha = unit.alive ? 1 : Math.max(0, unit.fade);
   contactShadow(ctx, view.x, view.y + 6, unit.kind === 'boss' || unit.kind === 'lancer' ? 18 : 13, 5);
   if (selected) {
-    ctx.strokeStyle = 'rgba(214, 184, 112, 0.95)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#f0d27a';
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.ellipse(view.x, view.y + 6, 16, 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(view.x, view.y + 6, 18, 8, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 244, 196, 0.9)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(view.x, view.y + 6, 14, 6, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
 

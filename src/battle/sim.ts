@@ -73,6 +73,12 @@ interface Order {
   target: string | null;
 }
 
+interface ReserveSquad {
+  id: string;
+  kind: UnitKind;
+  soldiers: { id: string; hp: number; maxHp: number }[];
+}
+
 const STATS: Record<UnitKind, { damage: number; range: number; speed: number; cooldown: number }> = {
   pawn: { damage: 5, range: 1.15, speed: 2.4, cooldown: 0.7 },
   warrior: { damage: 8, range: 1.2, speed: 2.1, cooldown: 0.75 },
@@ -121,6 +127,8 @@ export class BattleSim {
   readonly shots: ArrowShot[] = [];
   readonly marks: { x: number; y: number; life: number }[] = [];
   selected = '';
+  selection: string[] = [];
+  readonly reserves: ReserveSquad[] = [];
   paused = false;
   time = 0;
   result: BattleResult | null = null;
@@ -151,60 +159,157 @@ export class BattleSim {
     this.abilityCooldowns = heroAbilities(this.heroId).map(() => 0);
     this.gateOpen = config.map.id !== 'hall';
     this.gateCollapsed = this.gateOpen;
-    this.spawn(config.playerSquads, 'player', 19);
-    this.fighters.push({
-      id: 'hero',
-      squadId: 'hero',
-      soldierId: config.hero.id,
-      side: 'player',
-      kind: 'hero',
-      x: 15.6,
-      y: 20.4,
-      hp: pacedHp(config.hero.hp),
-      maxHp: pacedHp(config.hero.maxHp),
-      facing: 6,
-      cooldown: 0,
-      alive: config.hero.hp > 0,
-      hurt: 0,
-      moving: false,
-      swing: 0,
-      fade: 1,
-      climb: 0,
-      ladderX: 0,
-      breached: false,
-    });
+    for (const squad of config.playerSquads) {
+      this.reserves.push({
+        id: squad.id,
+        kind: squad.kind,
+        soldiers: squad.soldiers.filter((soldier) => soldier.hp > 0).map((soldier) => ({ ...soldier })),
+      });
+    }
+    if (config.hero.hp > 0) {
+      this.reserves.push({
+        id: 'hero',
+        kind: 'hero',
+        soldiers: [{ id: config.hero.id, hp: config.hero.hp, maxHp: config.hero.maxHp }],
+      });
+    }
     this.spawn(config.enemySquads, 'enemy', config.map.id === 'hall' ? 6.2 : 11);
-    const stretch = config.map.id === 'hall' ? 6.0 : 7.55;
+    const stretch = this.hpStretch();
     for (const unit of this.fighters) {
       unit.hp = Math.max(1, Math.round(unit.hp * stretch));
       unit.maxHp = Math.max(1, Math.round(unit.maxHp * stretch));
     }
-    this.selected = config.playerSquads[0]?.id ?? 'hero';
-    this.advanceIdleSquads();
-    this.applyYablaka();
+    this.selected = '';
+    this.selection = [];
   }
 
-  playerSquadIds(): string[] {
-    const ids = this.config.playerSquads.map((squad) => squad.id).filter((id) => this.aliveIn(id));
-    if (this.fighters.some((unit) => unit.squadId === 'hero' && unit.alive)) ids.push('hero');
+  rosterIds(): string[] {
+    const ids = this.config.playerSquads.map((squad) => squad.id);
+    ids.push('hero');
     return ids;
   }
 
+  playerSquadIds(): string[] {
+    return this.rosterIds().filter((id) => this.aliveIn(id));
+  }
+
+  reserveCount(squadId: string): number {
+    return this.reserves.find((squad) => squad.id === squadId)?.soldiers.length ?? 0;
+  }
+
+  heroOnField(): boolean {
+    return this.fighters.some((unit) => unit.squadId === 'hero' && unit.alive);
+  }
+
+  inDeployZone(x: number, y: number): boolean {
+    const map = this.config.map;
+    return x >= 1.4 && x <= map.width - 1.4 && y >= map.height - 7.6 && y <= map.height - 1.1;
+  }
+
   select(squadId: string): void {
-    if (this.playerSquadIds().includes(squadId)) this.selected = squadId;
+    if (!this.rosterIds().includes(squadId)) return;
+    this.selected = squadId;
+    this.selection = this.aliveIn(squadId) ? [squadId] : [];
+  }
+
+  selectMany(squadIds: string[]): void {
+    const ids = squadIds.filter((id) => this.aliveIn(id));
+    this.selection = ids;
+    this.selected = ids[0] ?? this.selected;
+  }
+
+  selectBox(x0: number, y0: number, x1: number, y1: number): void {
+    const minX = Math.min(x0, x1);
+    const maxX = Math.max(x0, x1);
+    const minY = Math.min(y0, y1);
+    const maxY = Math.max(y0, y1);
+    const ids = [...new Set(this.fighters
+      .filter((unit) => unit.side === 'player' && unit.alive && unit.x >= minX && unit.x <= maxX && unit.y >= minY && unit.y <= maxY)
+      .map((unit) => unit.squadId))];
+    if (ids.length) this.selectMany(ids);
+  }
+
+  deploy(squadId: string, x: number, y: number): boolean {
+    if (!this.inDeployZone(x, y)) return false;
+    const reserve = this.reserves.find((squad) => squad.id === squadId);
+    const live = this.fighters.filter((unit) => unit.squadId === squadId && unit.alive);
+    if ((!reserve || !reserve.soldiers.length) && !live.length) return false;
+    const dropX = Math.max(1.6, Math.min(this.config.map.width - 1.6, x));
+    const dropY = Math.max(this.config.map.height - 7.4, Math.min(this.config.map.height - 1.3, y));
+    if (reserve?.soldiers.length) {
+      const slots = formationSlots(reserve.soldiers.length, formationOf(reserve.kind), 6);
+      const midX = slots.reduce((sum, slot) => sum + slot.x, 0) / Math.max(1, slots.length);
+      const midY = slots.reduce((sum, slot) => sum + slot.y, 0) / Math.max(1, slots.length);
+      const stretch = this.hpStretch();
+      reserve.soldiers.forEach((soldier, index) => {
+        const slot = slots[index] ?? { x: 0, y: 0 };
+        const hp = Math.max(1, Math.round(pacedHp(soldier.hp) * stretch));
+        this.fighters.push({
+          id: squadId === 'hero' ? 'hero' : `${squadId}:${soldier.id}`,
+          squadId,
+          soldierId: soldier.id,
+          side: 'player',
+          kind: reserve.kind,
+          x: dropX + slot.x - midX,
+          y: Math.min(this.config.map.height - 0.8, dropY + 1.15 + slot.y - midY),
+          hp,
+          maxHp: Math.max(1, Math.round(pacedHp(soldier.maxHp) * stretch)),
+          facing: 6,
+          cooldown: 0,
+          alive: true,
+          hurt: 0,
+          moving: true,
+          swing: 0,
+          fade: 1,
+          climb: 0,
+          ladderX: 0,
+          breached: false,
+        });
+      });
+      reserve.soldiers = [];
+      this.applyYablaka();
+    }
+    this.select(squadId);
+    this.orders.set(squadId, { x: dropX, y: dropY, target: null });
+    this.marks.push({ x: dropX, y: dropY, life: 1.1 });
+    return true;
+  }
+
+  deployAll(): void {
+    const ids = this.rosterIds();
+    ids.forEach((id, index) => {
+      const lane = 15.6 + (index - (ids.length - 1) / 2) * 3.2;
+      this.deploy(id, lane, id === 'hero' ? 20.4 : 19);
+    });
   }
 
   orderMove(x: number, y: number): void {
-    if (!this.selected) return;
-    this.orders.set(this.selected, { x, y, target: null });
-    this.marks.push({ x, y, life: 0.8 });
+    const ids = this.commandIds();
+    if (!ids.length) return;
+    for (const id of ids) this.orders.set(id, { x, y, target: null });
+    this.marks.push({ x, y, life: 1.15 });
   }
 
   orderAttack(squadId: string): void {
-    if (!this.selected) return;
+    const ids = this.commandIds();
+    if (!ids.length) return;
     const foe = this.fighters.find((unit) => (unit.id === squadId || unit.squadId === squadId) && unit.side === 'enemy' && unit.alive);
     if (!foe) return;
-    this.orders.set(this.selected, { x: foe.x, y: foe.y, target: squadId });
+    for (const id of ids) this.orders.set(id, { x: foe.x, y: foe.y, target: foe.squadId });
+    this.marks.push({ x: foe.x, y: foe.y, life: 0.9 });
+  }
+
+  hasCommand(): boolean {
+    return this.commandIds().length > 0;
+  }
+
+  private commandIds(): string[] {
+    if (this.selection.length) return this.selection.filter((id) => this.aliveIn(id));
+    return this.selected && this.aliveIn(this.selected) ? [this.selected] : [];
+  }
+
+  private hpStretch(): number {
+    return this.config.map.id === 'hall' ? 6.0 : 7.55;
   }
 
   castAbility(slot = 0): boolean {
@@ -217,6 +322,10 @@ export class BattleSim {
     this.abilityCooldowns[slot] = ability.cooldown;
     this.syncAbilityReady();
     this.applyAbility(hero, ability);
+    this.fx.push({ x: hero.x, y: hero.y, life: 0.45, kind: 'flash' });
+    for (const unit of this.fighters) {
+      if (unit.side === 'player' && unit.alive) this.fx.push({ x: unit.x, y: unit.y, life: 0.35, kind: 'spark' });
+    }
     return true;
   }
 
@@ -233,8 +342,7 @@ export class BattleSim {
     this.tickRain(dt);
     this.tickShots(dt);
     this.thinkEnemy();
-    this.advanceIdleSquads();
-    for (const squadId of this.orders.keys()) this.steer(squadId, dt);
+    for (const squadId of [...this.orders.keys()]) this.steer(squadId, dt);
     for (const unit of this.fighters) {
       if (!unit.alive) {
         unit.fade = Math.max(0, unit.fade - dt * 0.55);
@@ -259,7 +367,8 @@ export class BattleSim {
     this.fx.splice(0, this.fx.length, ...this.fx.filter((fx) => fx.life > 0));
     this.marks.splice(0, this.marks.length, ...this.marks.filter((mark) => mark.life > 0));
     const enemyLeft = this.fighters.some((unit) => unit.side === 'enemy' && unit.alive);
-    const playerLeft = this.fighters.some((unit) => unit.side === 'player' && unit.alive);
+    const playerLeft = this.fighters.some((unit) => unit.side === 'player' && unit.alive)
+      || this.reserves.some((squad) => squad.soldiers.length > 0);
     if (!enemyLeft || !playerLeft) this.result = this.buildResult(!enemyLeft && playerLeft);
   }
 
@@ -309,52 +418,9 @@ export class BattleSim {
     return CASTLE_LADDER_X.reduce((best, ladder) => (Math.abs(ladder - x) < Math.abs(best - x) ? ladder : best), CASTLE_LADDER_X[0]);
   }
 
-  private advanceIdleSquads(): void {
-    const playerIds = [...new Set(this.fighters.filter((unit) => unit.side === 'player' && unit.alive).map((unit) => unit.squadId))];
-    for (const squadId of playerIds) {
-      const order = this.orders.get(squadId);
-      if (order && !order.target) continue;
-      if (order?.target && this.fighters.some((unit) => (unit.id === order.target || unit.squadId === order.target) && unit.alive)) continue;
-      const members = this.fighters.filter((unit) => unit.squadId === squadId && unit.alive);
-      if (!members.length) continue;
-      const cx = members.reduce((sum, unit) => sum + unit.x, 0) / members.length;
-      const cy = members.reduce((sum, unit) => sum + unit.y, 0) / members.length;
-      if (this.siegeClosed()) {
-        const kind = members[0].kind;
-        if (kind === 'archer' || kind === 'monk') {
-          this.orders.set(squadId, { x: cx, y: 10.6, target: null });
-          continue;
-        }
-        if (kind === 'pawn') {
-          const waiting = members.filter((unit) => !unit.breached && unit.y > CASTLE_WALL_Y - 0.15);
-          if (!waiting.length) {
-            const foe = this.nearestFoe(cx, cy);
-            if (foe) this.orders.set(squadId, { x: foe.x, y: foe.y, target: foe.id });
-            continue;
-          }
-          this.orders.set(squadId, { x: cx, y: 9.2, target: null });
-          continue;
-        }
-        const station = kind === 'lancer' ? { x: 17.1, y: 9.7 } : kind === 'hero' ? { x: 14.2, y: 9.65 } : { x: 15.5, y: 9.55 };
-        this.orders.set(squadId, { x: station.x, y: station.y, target: null });
-        continue;
-      }
-      let best: Fighter | null = null;
-      let bestDist = Infinity;
-      for (const unit of this.fighters) {
-        if (unit.side !== 'enemy' || !unit.alive) continue;
-        const dist = Math.hypot(unit.x - cx, unit.y - cy);
-        if (dist < bestDist) {
-          best = unit;
-          bestDist = dist;
-        }
-      }
-      if (best) this.orders.set(squadId, { x: best.x, y: best.y, target: best.id });
-    }
-  }
-
   private thinkEnemy(): void {
     const enemyIds = [...new Set(this.fighters.filter((unit) => unit.side === 'enemy' && unit.alive).map((unit) => unit.squadId))];
+    const line = this.config.map.id === 'hall' ? 7.5 : 18.7;
     for (const squadId of enemyIds) {
       const members = this.fighters.filter((unit) => unit.squadId === squadId && unit.alive);
       const cx = members.reduce((sum, unit) => sum + unit.x, 0) / members.length;
@@ -370,6 +436,7 @@ export class BattleSim {
         }
       }
       if (best) this.orders.set(squadId, { x: best.x, y: best.y, target: best.id });
+      else this.orders.set(squadId, { x: cx, y: line, target: null });
     }
   }
 
@@ -403,6 +470,11 @@ export class BattleSim {
     const dx = tx - cx;
     const dy = ty - cy;
     const dist = Math.hypot(dx, dy);
+    if (!order.target && dist <= 0.28) {
+      this.orders.delete(squadId);
+      for (const unit of members) unit.moving = false;
+      return;
+    }
     const facing = facing8(dx, dy, members[0].facing);
     const slots = formationSlots(members.length, formationOf(members[0].kind), facing);
     const speed = Math.min(...members.map((unit) => this.moveSpeed(unit)));
@@ -666,6 +738,8 @@ export class BattleSim {
     const survivors: BattleSquad[] = this.config.playerSquads.map((squad) => {
       const soldiers = squad.soldiers.flatMap((soldier) => {
         const fighter = this.fighters.find((unit) => unit.soldierId === soldier.id && unit.squadId === squad.id);
+        const waiting = this.reserves.find((item) => item.id === squad.id)?.soldiers.some((item) => item.id === soldier.id);
+        if (waiting) return [{ ...soldier }];
         if (!fighter || !fighter.alive) {
           lostSoldiers.push(soldier.id);
           return [];
@@ -675,7 +749,8 @@ export class BattleSim {
       return { ...squad, soldiers };
     }).filter((squad) => squad.soldiers.length > 0);
     const hero = this.fighters.find((unit) => unit.squadId === 'hero');
-    const heroDown = !hero?.alive;
+    const heroWaiting = this.reserveCount('hero') > 0;
+    const heroDown = !heroWaiting && !hero?.alive;
     if (heroDown) lostSoldiers.push(this.config.hero.id);
     return {
       districtId: this.config.districtId,
@@ -802,9 +877,14 @@ export class BattleSim {
   }
 
   private moveSpeed(unit: Fighter): number {
-    let speed = STATS[unit.kind].speed * BATTLE_PACE.speed;
-    if (unit.side === 'player') speed *= auraSpeedMul(this.heroId, this.heroAlive());
-    if (unit.side === 'enemy' && this.cryLeft > 0) speed *= this.cryMul;
+    if (unit.side === 'enemy') {
+      const engaged = this.fighters.some((other) => other.side === 'player' && other.alive && Math.hypot(other.x - unit.x, other.y - unit.y) < 3.4);
+      let speed = engaged ? STATS[unit.kind].speed * 0.72 : 0.34;
+      if (this.cryLeft > 0) speed *= this.cryMul;
+      return speed;
+    }
+    let speed = STATS[unit.kind].speed * 0.92;
+    speed *= auraSpeedMul(this.heroId, this.heroAlive());
     return speed;
   }
 

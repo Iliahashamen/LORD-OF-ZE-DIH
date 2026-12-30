@@ -1122,7 +1122,7 @@ function makeProps(map: ValleyMap, preset: QualityPreset): {
     { kind: 'wheat', x: map.enemyTown.x + 7.4, z: map.enemyTown.z - 4.6, h: 1.55 },
     { kind: 'flowers', x: map.enemyTown.x - 3.2, z: map.enemyTown.z - 5.4, h: 1.15 },
   ];
-  extras.forEach((e, i) => items.push({ x: e.x, z: e.z, path: propArt(e.kind, i), h: e.h, sway: e.kind === 'wheat' || e.kind === 'flowers' }));
+  extras.forEach((e, i) => items.push({ x: e.x, z: e.z, path: propArt(e.kind, i), h: e.h, sway: e.kind === 'flowers' }));
 
   for (let i = 0; i < 28; i++) {
     const x = 18 + ((i * 17) % 150);

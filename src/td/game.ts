@@ -3,9 +3,11 @@ import { getLang, setLang, t, type MsgKey } from '../i18n';
 import { AudioEngine } from '../audio/engine';
 import { drawMap, drawSprite, loadArt } from './art';
 import { drawBattleScene, drawOverview, finishFrame, paintGround, paintKeep, paintSpot, paintTree } from './scene';
+import { drawTilemapWorld } from './tilemap';
 import { Battle, towerCost, type Faction, type ItemId, type PowerId, type TowerLine } from './battle';
 import { applyIncome, battleTier, clearCampaign, comebackGold, equipItem, freshCampaign, grantDrop, incomeRate, loadCampaign, recruitInTown, spotUnlocked, storeCampaign, townUnlocked, type ConquestSave } from './campaign';
 import { placeCheck, type BattleMap } from './path';
+import { rectsFromTilemap, roadFromTilemap, tilemapSize } from './tilemap';
 import world from './world.json';
 import rizhonTown from './towns/rizhon.json';
 import telkaTown from './towns/telka.json';
@@ -260,9 +262,29 @@ function openLoadout(id: string): void {
   renderUi();
 }
 
+function applyTilemapLogic(map: BattleMap): void {
+  const size = tilemapSize(map.background);
+  if (size) {
+    map.width = size.width;
+    map.height = size.height;
+  }
+  const road = roadFromTilemap(map.background);
+  if (road && road.length > 1) {
+    map.path = road;
+    map.entrance = { x: road[0][0], y: road[0][1] };
+    const end = road[road.length - 1];
+    map.exit = { x: end[0], y: end[1] };
+  }
+  const blocked = rectsFromTilemap(map.background, 'nobuild');
+  if (blocked.length) map.noBuild = blocked;
+  const water = rectsFromTilemap(map.background, 'water');
+  if (water.length) map.water = water;
+}
+
 function startBattle(id: string): void {
   if (!campaign) return;
   const map = maps[id];
+  applyTilemapLogic(map);
   campaign.equipped = loadout.slice(0, 2);
   campaign.bag = [...campaign.equipped, ...campaign.bag].filter((item, index, all) => all.indexOf(item) === index && !campaign!.equipped.includes(item));
   battle = new Battle(map, campaign.faction, campaign.gold, campaign.gems, campaign.soldiers, campaign.equipped, battleTier(id), campaign.difficulty);
@@ -429,7 +451,15 @@ function drawWorld(time: number): void {
   ctx.translate(-cam.x, -cam.y);
   const near = cam.zoom >= 0.7;
   ctx.imageSmoothingEnabled = !near;
-  if (!drawMap(ctx, near ? 'map.world.bg' : 'map.world.overview', world.width, world.height)) {
+  const zoom = viewZoom();
+  const view = {
+    x: cam.x - window.innerWidth / (2 * zoom),
+    y: cam.y - window.innerHeight / (2 * zoom),
+    w: window.innerWidth / zoom,
+    h: window.innerHeight / zoom,
+  };
+  const tiled = near && drawTilemapWorld(ctx, 'map.world', view);
+  if (!tiled && !drawMap(ctx, near ? 'map.world.bg' : 'map.world.overview', world.width, world.height)) {
     if (near) paintGround(ctx, world.width, world.height, 3);
     else drawOverview(ctx, world.width, world.height);
   }

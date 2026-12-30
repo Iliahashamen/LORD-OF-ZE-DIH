@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { integerScale } from '../src/td/art';
-import { cleanGid, tileFrame } from '../src/td/tilemap';
+import { cleanGid, rectsFromTilemap, rememberTilemap, roadFromTilemap, tileFrame } from '../src/td/tilemap';
 
 describe('pixel art maps', () => {
   it('snaps sprite scale to a whole number', () => {
@@ -13,5 +13,21 @@ describe('pixel art maps', () => {
     const flipped = 6 + 0x80000000;
     expect(cleanGid(flipped)).toBe(6);
     expect(tileFrame(flipped, tileset)).toMatchObject({ sx: 32, sy: 32, flipH: true, flipV: false });
+  });
+
+  it('reads the road polyline and nobuild tiles from a Tiled map', () => {
+    rememberTilemap('map.battle.test', {
+      width: 2,
+      height: 1,
+      tilewidth: 16,
+      tileheight: 16,
+      tilesets: [],
+      layers: [
+        { type: 'objectgroup', name: 'road', objects: [{ x: 10, y: 20, polyline: [{ x: 0, y: 0 }, { x: 30, y: 5 }] }] },
+        { type: 'tilelayer', name: 'nobuild', data: [0, 4] },
+      ],
+    });
+    expect(roadFromTilemap('map.battle.test.bg')).toEqual([[10, 20], [40, 25]]);
+    expect(rectsFromTilemap('map.battle.test', 'nobuild')).toEqual([{ x: 16, y: 0, w: 16, h: 16 }]);
   });
 });

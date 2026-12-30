@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { integerScale } from '../src/td/art';
-import { cleanGid, rectsFromTilemap, rememberTilemap, roadFromTilemap, tileFrame } from '../src/td/tilemap';
+import { cleanGid, normalizeTilemap, rectsFromTilemap, rememberTilemap, roadFromTilemap, tileFrame } from '../src/td/tilemap';
 
 describe('pixel art maps', () => {
   it('snaps sprite scale to a whole number', () => {
@@ -30,4 +30,26 @@ describe('pixel art maps', () => {
     expect(roadFromTilemap('map.battle.test.bg')).toEqual([[10, 20], [40, 25]]);
     expect(rectsFromTilemap('map.battle.test', 'nobuild')).toEqual([{ x: 16, y: 0, w: 16, h: 16 }]);
   });
+
+  it('reads CSV tile data and infinite map chunks', () => {
+    const csv = normalizeTilemap({
+      width: 2,
+      height: 1,
+      tilewidth: 16,
+      tileheight: 16,
+      tilesets: [],
+      layers: [{ type: 'tilelayer', name: 'grass', data: '1,2' }],
+    });
+    expect(csv.layers[0].data).toEqual([1, 2]);
+    const chunked = normalizeTilemap({
+      width: 2,
+      height: 1,
+      tilewidth: 16,
+      tileheight: 16,
+      tilesets: [],
+      layers: [{ type: 'tilelayer', name: 'grass', chunks: [{ x: 0, y: 0, width: 2, height: 1, data: [3, 4] }] }],
+    });
+    expect(chunked.layers[0].data).toEqual([3, 4]);
+  });
 });
+

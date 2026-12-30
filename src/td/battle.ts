@@ -40,6 +40,8 @@ export interface Creep {
   siege: boolean;
   blocked: number;
   flash: number;
+  tier: number;
+  elite: boolean;
 }
 
 export interface Blocker {
@@ -121,14 +123,18 @@ export class Battle {
   private nextId = 1;
   private pathLen: number;
   readonly pace: number;
+  readonly tier: number;
+  readonly difficulty: 'easy' | 'normal';
 
-  constructor(map: BattleMap, faction: Faction, gold: number, gems: number, soldiers: Soldier[], items: ItemId[]) {
+  constructor(map: BattleMap, faction: Faction, gold: number, gems: number, soldiers: Soldier[], items: ItemId[], tier = 1, difficulty: 'easy' | 'normal' = 'normal') {
     this.map = map;
     this.faction = faction;
     this.gold = gold;
     this.gems = gems;
     this.soldiers = soldiers.map((soldier) => ({ ...soldier }));
     this.items = items.slice(0, 2);
+    this.tier = tier;
+    this.difficulty = difficulty;
     this.pathLen = pathLength(map.path);
     this.pace = Math.max(0.82, Math.min(1.22, 2300 / this.pathLen));
     this.hero.x = map.entrance.x + 40;
@@ -352,11 +358,13 @@ export class Battle {
 
   private spawn(kind: CreepKind): void {
     const hp = kind === 'boss' ? 420 : kind === 'brute' || kind === 'siege' ? 96 : kind === 'runner' ? 28 : kind === 'flyer' ? 34 : 42;
+    const scale = (this.difficulty === 'easy' ? 0.82 : 1) * (1 + (this.tier - 1) * 0.12);
+    const elite = this.tier >= 3 && (kind === 'brute' || kind === 'boss' || this.wave >= 8);
     this.creeps.push({
       id: this.nextId++,
       kind,
-      hp: hp + this.wave * 7,
-      maxHp: hp + this.wave * 7,
+      hp: Math.round((hp + this.wave * 7) * scale * (elite ? 1.25 : 1)),
+      maxHp: Math.round((hp + this.wave * 7) * scale * (elite ? 1.25 : 1)),
       dist: 0,
       speed: kind === 'runner' ? 82 : kind === 'boss' ? 26 : kind === 'flyer' ? 64 : kind === 'siege' ? 30 : 42,
       reward: kind === 'boss' ? 46 : kind === 'siege' || kind === 'brute' ? 14 : 6,
@@ -364,6 +372,8 @@ export class Battle {
       siege: kind === 'siege' || kind === 'brute' || kind === 'boss',
       blocked: 0,
       flash: 0,
+      tier: this.tier,
+      elite,
     });
     this.creeps[this.creeps.length - 1].speed *= this.pace;
   }

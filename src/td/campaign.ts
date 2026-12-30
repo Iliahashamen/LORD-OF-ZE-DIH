@@ -10,6 +10,7 @@ export interface ConquestSave {
   bag: ItemId[];
   equipped: ItemId[];
   hintsDone: boolean;
+  difficulty: 'easy' | 'normal';
   savedAt: number;
 }
 
@@ -45,6 +46,7 @@ export function freshCampaign(faction: Faction): ConquestSave {
     bag: [ITEMS[faction][0]],
     equipped: [],
     hintsDone: false,
+    difficulty: 'normal',
     savedAt: Date.now(),
   };
 }
@@ -97,6 +99,7 @@ export function loadCampaign(): ConquestSave | null {
     parsed.bag ??= [];
     parsed.equipped ??= [];
     parsed.hintsDone ??= false;
+    parsed.difficulty ??= 'normal';
     return parsed;
   } catch {
     return null;
@@ -146,4 +149,13 @@ export function spotUnlocked(save: ConquestSave, town: string, battle: string): 
 
 export function homeTown(_faction: Faction): 'rizhon' {
   return 'rizhon';
+}
+
+export function battleTier(battle: string): number {
+  if (battle.startsWith('telka-')) return battle.endsWith('hall') ? 4 : 3;
+  return battle.endsWith('hall') ? 2 : 1;
+}
+
+export function comebackGold(save: ConquestSave): void {
+  if (save.gold < 40) save.gold = 40;
 }

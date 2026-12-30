@@ -29,6 +29,8 @@ export const en = {
   'setup.yourFaction': 'Your faction',
   'setup.enemyFaction': 'Enemy faction',
   'setup.difficulty': 'Difficulty',
+  'setup.easy': 'Easy',
+  'setup.normal': 'Normal',
   'setup.begin': 'Begin battle',
   'setup.towns': '{player} vs {enemy}',
   'faction.humans': 'Humans',

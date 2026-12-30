@@ -27,7 +27,6 @@ export function isCampaignState(data: unknown): data is CampaignState {
   if (!data || typeof data !== 'object') return false;
   const save = data as CampaignState;
   return save.v === CAMPAIGN_SAVE_VERSION
-    && (save.faction === 'humans' || save.faction === 'orcs' || save.faction === undefined)
     && !!save.resources
     && Array.isArray(save.roster?.squads)
     && Array.isArray(save.districts)

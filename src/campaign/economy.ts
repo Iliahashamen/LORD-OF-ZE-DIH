@@ -16,6 +16,7 @@ export interface IncomeTick {
   byBuilding: { id: number; kind: string; gold: number; food: number }[];
 }
 
+/** Between-battle production from completed town buildings. */
 export function incomeTick(state: CampaignState): IncomeTick {
   const byBuilding = state.buildings.map((building) => {
     if (building.kind === 'farm') return { id: building.id, kind: building.kind, gold: 0, food: farmFood(building) };

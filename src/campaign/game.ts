@@ -30,13 +30,13 @@ import {
   lookAt,
   screenToWorldCam,
   snap,
-  stepZoom,
+  stepTownZoom,
   tweenZoom,
-  type Camera,
-} from './camera';
+  type TownCamera,
+} from '../render/projection';
 import { heal, healCost, livingCount, recruit, recruitCost } from './roster';
 import { clearCampaign, loadCampaign, storeCampaign } from './save';
-import { drawSprite, loadCampaignSprites } from './sprites';
+import { drawSprite, drawTile, loadCampaignSprites } from './sprites';
 import { freshCampaign } from './state';
 import type { BattleResult, CampaignState, DistrictId, PlaceableKind, SquadType } from './types';
 
@@ -56,7 +56,7 @@ let lastResult: BattleResult | null = null;
 let lastIncome = { gold: 0, food: 0 };
 let toast = '';
 let confirmNew = false;
-const cam: Camera = createCamera();
+const cam: TownCamera = createCamera();
 let pointer = { x: 0, y: 0, inside: false };
 let drag: { x: number; y: number; cx: number; cy: number; pan: boolean; button: number } | null = null;
 let zoomAnchor: { sx: number; sy: number; x: number; y: number } | null = null;
@@ -71,6 +71,7 @@ function resize(): void {
   ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
+  canvas.style.imageRendering = 'auto';
 }
 
 function view() {
@@ -78,8 +79,6 @@ function view() {
 }
 
 function lookAtCamp(): void {
-  cam.zoom = 1.5;
-  cam.zoomGoal = 1.5;
   lookAt(cam, 3.2, 7.4);
   clampCamera(cam, { minX: 0, minY: 0, maxX: MAP.w, maxY: MAP.h }, view());
 }
@@ -92,21 +91,31 @@ function project(x: number, y: number, z = 0): { x: number; y: number } {
   return cameraToScreen(cam, view(), x, y, z);
 }
 
-function drawCell(x: number, y: number, fill: string): void {
+const SCENERY = [
+  { key: 'scenery.tree', x: 4.5, y: 8.3 },
+  { key: 'scenery.house', x: 1.7, y: 8.5 },
+  { key: 'scenery.stone', x: 5.1, y: 6.2 },
+  { key: 'scenery.hut', x: 1.5, y: 6.3 },
+  { key: 'scenery.gable', x: 6.9, y: 5.4 },
+  { key: 'scenery.bush', x: 2.6, y: 4.6 },
+];
+
+function onRoad(x: number, y: number): boolean {
+  const campRoad = y === 7 && x >= 3 && x <= 10;
+  const farmRoad = x === 8 && y >= 4 && y <= 7;
+  const hallRoad = x === 10 && y >= 3 && y <= 7;
+  return campRoad || farmRoad || hallRoad;
+}
+
+function drawCell(x: number, y: number, fill: string, tile: string): void {
   const a = project(x, y);
-  const b = project(x + 1, y);
-  const c = project(x + 1, y + 1);
-  const d = project(x, y + 1);
-  ctx.beginPath();
-  ctx.moveTo(a.x, a.y);
-  ctx.lineTo(b.x, b.y);
-  ctx.lineTo(c.x, c.y);
-  ctx.lineTo(d.x, d.y);
-  ctx.closePath();
-  ctx.fillStyle = fill;
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(20, 32, 18, 0.35)';
-  ctx.stroke();
+  const b = project(x + 1, y + 1);
+  const w = b.x - a.x;
+  const h = b.y - a.y;
+  if (!drawTile(ctx, tile, a.x, a.y, w + 1, h + 1)) {
+    ctx.fillStyle = fill;
+    ctx.fillRect(a.x, a.y, w + 1, h + 1);
+  }
 }
 
 function drawWorldEllipse(x: number, y: number, radius: number, stroke: string, fill?: string): void {
@@ -129,7 +138,7 @@ function drawWorldEllipse(x: number, y: number, radius: number, stroke: string, 
 
 function zoomAt(sx: number, sy: number, direction: 1 | -1): void {
   const world = screenToWorld(sx, sy);
-  cam.zoomGoal = stepZoom(cam.zoomGoal, direction);
+  cam.zoomGoal = stepTownZoom(cam.zoomGoal, direction);
   zoomAnchor = { sx, sy, x: world.x, y: world.y };
 }
 
@@ -164,7 +173,8 @@ function drawTown(): void {
   for (let y = 0; y < MAP.h; y++) {
     for (let x = 0; x < MAP.w; x++) {
       const field = FIELDS.some((spot) => Math.hypot(spot.x - x, spot.y - y) < spot.r);
-      drawCell(x, y, field ? '#a8943e' : '#4a7a3e');
+      const tile = onRoad(x, y) ? 'tile.road' : field ? 'tile.field' : (x + y) % 2 === 0 ? 'tile.grass' : 'tile.grassB';
+      drawCell(x, y, field ? '#a8943e' : '#4a7a3e', tile);
     }
   }
 
@@ -173,6 +183,7 @@ function drawTown(): void {
 
   const drawables = depthByFootY([
     ...state.buildings.map((building) => ({ y: building.y, kind: 'b' as const, building })),
+    ...SCENERY.map((item) => ({ y: item.y, kind: 's' as const, item })),
     ...(['farms', 'hall'] as DistrictId[]).map((id) => ({ y: DISTRICT_POS[id].y, kind: 'd' as const, id })),
   ]);
 
@@ -186,13 +197,16 @@ function drawTown(): void {
         ctx.fillRect(p.x - 18, p.y - 48, 36, 14);
       }
       outlined(buildingName(item.building.kind), p.x, p.y + 14);
+    } else if (item.kind === 's') {
+      const p = project(item.item.x, item.item.y);
+      drawSprite(ctx, item.item.key, p.x, p.y, cam.zoom);
     } else {
       const pos = DISTRICT_POS[item.id];
       const p = project(pos.x, pos.y);
       const status = districtStatus(state, item.id);
       ctx.save();
       if (status === 'locked') ctx.globalAlpha = 0.4;
-      if (!drawSprite(ctx, `district.${item.id}`, p.x, p.y, cam.zoom)) {
+      if (!drawSprite(ctx, `district.${item.id}`, p.x, p.y, cam.zoom * 1.15)) {
         ctx.fillStyle = status === 'locked' ? '#666' : '#8a4030';
         ctx.fillRect(p.x - 22, p.y - 40, 44, 28);
       }
@@ -212,7 +226,14 @@ function drawTown(): void {
     const def = BUILDINGS[placing];
     const tone = ghost.ok ? 'rgba(80, 220, 90, 0.9)' : 'rgba(220, 70, 70, 0.9)';
     drawWorldEllipse(ghost.x, ghost.y, def.radius, tone);
-    drawWorldEllipse(ghost.x, ghost.y, def.footprint, tone, ghost.ok ? 'rgba(80, 220, 90, 0.35)' : 'rgba(220, 70, 70, 0.35)');
+    const a = project(ghost.x - def.footprint, ghost.y - def.footprint);
+    const b = project(ghost.x + def.footprint, ghost.y + def.footprint);
+    ctx.fillStyle = ghost.ok ? 'rgba(80, 220, 90, 0.35)' : 'rgba(220, 70, 70, 0.35)';
+    ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    ctx.strokeStyle = tone;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    drawWorldEllipse(ghost.x, ghost.y, def.footprint, tone);
     const p = project(ghost.x, ghost.y);
     ctx.save();
     ctx.globalAlpha = 0.8;
@@ -497,6 +518,8 @@ export function bootCampaign(): void {
   applyUiTheme();
   setLang(settings.lang);
   document.body.style.filter = `brightness(${settings.brightness})`;
+  canvas.classList.add('camp-view');
+  canvas.style.imageRendering = 'auto';
   resize();
   watchUi(ui);
   void loadCampaignSprites();

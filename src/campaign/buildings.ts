@@ -18,12 +18,10 @@ export function radiusOf(kind: BuildingKind): number {
   return BUILDINGS[kind].radius;
 }
 
+/** Axis-aligned footprint overlap, from the free-placement extract. */
 export function overlaps(a: PlacedBuilding, x: number, y: number, kind: BuildingKind): boolean {
-  return dist(a.x, a.y, x, y) < aFoot(a) + footprintOf(kind) - 0.02;
-}
-
-function aFoot(building: PlacedBuilding): number {
-  return footprintOf(building.kind);
+  const half = footprintOf(a.kind) + footprintOf(kind) - 0.02;
+  return Math.abs(a.x - x) < half && Math.abs(a.y - y) < half;
 }
 
 export function inBuildRadius(state: CampaignState, x: number, y: number): boolean {

@@ -1,4 +1,7 @@
-/** Shared Wesnoth / Warcraft 2 camera. Square grid, 3/4 oblique, no diamond rotation. */
+/**
+ * Shared Wesnoth / Warcraft 2 camera. Square grid, 3/4 oblique, no diamond rotation.
+ * Oblique math follows the Stratagus/Wesnoth camera port: x' = x * TILE, y' = y * TILE * 0.75 - z.
+ */
 
 export const TILE = 64;
 export const TILT = 0.75;

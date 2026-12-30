@@ -21,7 +21,7 @@ describe('campaign economy', () => {
     const keepOnly = incomeTick(state);
     expect(keepOnly.gold).toBe(6);
     expect(keepOnly.food).toBe(3);
-    expect(placeBuilding(state, 'farm', 1.5, 5.3)).toBe(true);
+    expect(placeBuilding(state, 'farm', 1.4, 4.4)).toBe(true);
     const farm = state.buildings.find((building) => building.kind === 'farm')!;
     expect(farmFood(farm)).toBe(10);
     const after = incomeTick(state);
@@ -43,6 +43,7 @@ describe('campaign economy', () => {
     expect(canPlace(state, 'tower', 12.5, 10.5).reason).toBe('radius');
     expect(placeBuilding(state, 'farm', 5.7, 6.3)).toBe(true);
     expect(canPlace(state, 'market', 5.8, 6.4).ok).toBe(false);
+    expect(canPlace(state, 'tower', 5.7, 7.9).reason).toBe('overlap');
   });
 
   it('feeds squads and leaves the army hungry when food is short', () => {

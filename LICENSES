@@ -10,13 +10,12 @@ Used files live under public/assets/craftpix/.
 - Mountain parallax backgrounds
 - Layered battleground backgrounds, Bright and Pale
 - Pixel GUI kit: icons, stars, and reference styling for panels and buttons
-- UI sprites used by the HUD and menus live in public/ui/. Panel frames, buttons, and command icons are original drawings in the same wood, parchment, and gold palette. Hero and scene portraits are CraftPix card art.
+- The pixel interface uses Tiny Swords UI Elements by Pixel Frog. Hero and scene portraits are CraftPix card art.
 Authored WebP sprites and ground tiles for the skirmish renderer live under public/assets/ground/, public/assets/world/, public/assets/buildings/, and public/assets/units/. The stump sprite is derived from the CraftPix summer tileset.
 
-Fonts, SIL Open Font License 1.1, self-hosted subsets in public/fonts/
-- Cormorant SC, the Cormorant Project Authors. Bold small-caps display for the logo, titles, headers, and menu buttons, with Latin and Cyrillic in one family. The shipped file is a subset.
-- Old Standard TT, The Old Standard Project Authors. Old-style serif for body text, tooltips, and HUD numbers, with Latin and Cyrillic.
-License texts: public/fonts/licenses/
+Fonts, self-hosted subsets in public/fonts/
+- Press Start 2P, CodeMan38. Pixel body text for menus, HUD, hints, and buttons, with Latin and Cyrillic. SIL Open Font License 1.1. License text: public/fonts/OFL-PressStart2P.txt
+- Fantasy Warrior, Douglas Vautour (Burpy Fresh). Pixel display titles with Latin and Cyrillic. CC BY 4.0. License text: public/fonts/LICENSE-FantasyWarrior.txt
 
 Three.js
 MIT License

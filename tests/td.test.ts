@@ -19,13 +19,19 @@ describe('tower defense', () => {
   it('accepts a roadside tower and rejects the road and a far field', () => {
     expect(placeCheck(map, map.path[0][0], map.path[0][1], []).reason).toBe('road');
     expect(placeCheck(map, 800, 40, []).ok).toBe(false);
-    const beside = placeCheck(map, 160, map.path[0][1] - 50, []);
+    const beside = placeCheck(map, 160, map.path[0][1] - 108, []);
     expect(beside).toEqual({ ok: true, reason: 'ok' });
+    expect(placeCheck(map, 160, map.path[0][1] - 40, []).reason).toBe('road');
+    expect(placeCheck(map, 160, map.path[0][1], []).reason).toBe('road');
+    expect(placeCheck(map, map.path[1][0] + 68, 340, []).reason).toBe('road');
+    const tileX = Math.floor(map.path[1][0] / 64) * 64 + 8;
+    const tileY = Math.floor(map.path[1][1] / 64) * 64 + 8;
+    expect(placeCheck(map, tileX, tileY, []).reason).toBe('road');
   });
 
   it('spawns a wave, lets a manned tower damage creeps, and pays gold', () => {
     const battle = new Battle(map, 'humans', 200, 2, freshCampaign('humans').soldiers, []);
-    expect(battle.place('ranged', 160, map.path[0][1] - 50)).toBe(true);
+    expect(battle.place('ranged', 160, map.path[0][1] - 108)).toBe(true);
     battle.callWave();
     for (let i = 0; i < 80; i++) battle.tick(0.05);
     expect(battle.creeps.length + battle.wave).toBeGreaterThan(0);
@@ -79,7 +85,7 @@ describe('tower defense', () => {
 
   it('lets siege wear a tower down and drops its soldiers', () => {
     const battle = new Battle(map, 'humans', 200, 2, freshCampaign('humans').soldiers, []);
-    expect(battle.place('ranged', 160, map.path[0][1] - 50)).toBe(true);
+    expect(battle.place('ranged', 160, map.path[0][1] - 108)).toBe(true);
     battle.creeps.push({
       id: 99, kind: 'siege', hp: 400, maxHp: 400, dist: 120, speed: 0, reward: 1, flying: false, siege: true, blocked: 0, flash: 0, tier: 1, elite: false,
     });

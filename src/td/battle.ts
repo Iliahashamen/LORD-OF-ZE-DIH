@@ -1,4 +1,4 @@
-import { pathLength, pointOnPath, type BattleMap, type Point } from './path';
+import { nearestOnPath, pathLength, placeCheck, pointOnPath, type BattleMap, type Point } from './path';
 
 export type Faction = 'humans' | 'orcs';
 export type TowerLine = 'ranged' | 'barracks' | 'magic' | 'artillery';
@@ -71,7 +71,7 @@ export interface FloatText {
 }
 
 const LINE_COST: Record<TowerLine, number> = { ranged: 70, barracks: 90, magic: 100, artillery: 120 };
-const LINE_RANGE: Record<TowerLine, number> = { ranged: 150, barracks: 70, magic: 140, artillery: 190 };
+const LINE_RANGE: Record<TowerLine, number> = { ranged: 160, barracks: 140, magic: 150, artillery: 200 };
 const LINE_DAMAGE: Record<TowerLine, number> = { ranged: 9, barracks: 6, magic: 14, artillery: 22 };
 
 export const ITEMS: Record<Faction, ItemId[]> = {
@@ -163,6 +163,7 @@ export class Battle {
     const need = line === 'barracks' ? 3 : 1;
     const free = this.freeSoldiers();
     if (free.length < need || this.gold < LINE_COST[line]) return false;
+    if (!placeCheck(this.map, x, y, this.towers).ok) return false;
     this.gold -= LINE_COST[line];
     const hp = 180 + (line === 'barracks' ? 40 : 0);
     const tower: Tower = {
@@ -176,7 +177,7 @@ export class Battle {
       cooldown: 0,
       priority: 'first',
       soldiers: free.slice(0, need).map((soldier) => soldier.id),
-      rally: { x, y: y + 36 },
+      rally: line === 'barracks' ? nearestOnPath(this.map.path, x, y) : { x, y: y + 36 },
       born: this.time,
     };
     this.towers.push(tower);
@@ -421,7 +422,7 @@ export class Battle {
 
   private siegeHit(creep: Creep, dt: number): void {
     const at = pointOnPath(this.map.path, creep.dist);
-    const tower = this.towers.find((item) => Math.hypot(item.x - at.x, item.y - at.y) < 78);
+    const tower = this.towers.find((item) => Math.hypot(item.x - at.x, item.y - at.y) < 132);
     if (!tower) return;
     const resist = this.items.includes('bracelet') ? 0.7 : 1;
     tower.hp -= (creep.kind === 'tyrant' ? 28 : creep.kind === 'boss' ? 20 : creep.kind === 'siege' ? 14 : 8) * dt * resist;

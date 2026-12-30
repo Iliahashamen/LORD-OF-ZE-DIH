@@ -34,7 +34,7 @@ async function clickSel(page: Page, sel: string): Promise<void> {
 
 async function wrappedLabels(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const nodes = [...document.querySelectorAll('button:not(.cmd):not(.power-node), .title, .panel-head, .cmd span, .cmd small, .pick b, .power-node b, .power-node small')];
+    const nodes = [...document.querySelectorAll('button, .title, .td-hint span, .td-hint b, .td-dock button span, .td-result p, .menu-card p, .modal label, .td-preview, .td-town span, .td-stats > b, .ui-tip')];
     const wrapped: string[] = [];
     for (const el of nodes) {
       const range = document.createRange();
@@ -85,7 +85,7 @@ describe('button labels stay on one line', () => {
   for (const [width, height] of [[1366, 768], [1440, 900]] as const) {
     for (const lang of ['ru', 'en'] as const) {
       it(`${lang} at ${width}x${height}`, async () => {
-        const page = await browser!.newPage({ viewport: { width, height } });
+        const page = await browser!.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
         await openGame(page, lang);
         const screens: string[] = [];
         const check = async (name: string) => {
@@ -104,6 +104,18 @@ describe('button labels stay on one line', () => {
         await clickSel(page, 'button[data-act="humans"]');
         await page.waitForTimeout(200);
         await check('world');
+        await page.evaluate(() => (window as unknown as { __td: { showLoadout: () => void } }).__td.showLoadout());
+        await page.waitForTimeout(150);
+        await check('loadout');
+        await page.evaluate(() => (window as unknown as { __td: { showBattle: () => void } }).__td.showBattle());
+        await page.waitForTimeout(200);
+        await check('battle');
+        await page.evaluate(() => (window as unknown as { __td: { showWin: () => void } }).__td.showWin());
+        await page.waitForTimeout(150);
+        await check('win');
+        await page.evaluate(() => (window as unknown as { __td: { showLose: () => void } }).__td.showLose());
+        await page.waitForTimeout(150);
+        await check('lose');
         await page.close();
         expect(screens).toEqual([]);
       }, 30000);

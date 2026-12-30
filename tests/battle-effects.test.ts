@@ -19,6 +19,7 @@ function duel(items: string[], heroId: BattleConfig['hero']['id'] = 'king-pupsik
     soldiers: [{ id: 'e1-1', hp: 80, maxHp: 80 }],
   }];
   const sim = new BattleSim(config);
+  sim.deployAll();
   sim.orders.clear();
   const hero = sim.fighters.find((unit) => unit.kind === 'hero')!;
   const soldier = sim.fighters.find((unit) => unit.squadId === 'p1')!;
@@ -124,6 +125,7 @@ describe('hero abilities and relics in battle', () => {
       soldiers: [{ id: 'p1-1', hp: 20, maxHp: 46 }],
     }];
     const healed = new BattleSim(config);
+    healed.deployAll();
     const unit = healed.fighters.find((fighter) => fighter.soldierId === 'p1-1')!;
     expect(unit.hp).toBeGreaterThan(Math.round(20 * 6.4 * 7.55));
     expect(unit.hp).toBeLessThanOrEqual(unit.maxHp);
@@ -178,6 +180,7 @@ describe('hero abilities and relics in battle', () => {
     config.items = ['megaBihSword', 'braceletOfSoften'];
     config.enemySquads = [];
     const sim = new BattleSim(config);
+    sim.deployAll();
     const hero = sim.fighters.find((unit) => unit.kind === 'hero')!;
     hero.hp = 0;
     hero.alive = false;

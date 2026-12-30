@@ -247,6 +247,8 @@ export const ru: Record<MsgKey, string> = {
   'battle.itemsLost': 'Потерянные реликвии',
   'battle.permadeath': 'Пали насовсем',
   'battle.none': 'нет',
+  'battle.hint': 'Перетащите отряды на поле. Выберите отряд и укажите, куда идти. Нажмите на врага, чтобы атаковать.',
+  'battle.reserve': 'Запас',
   'end.victory': 'Победа',
   'end.defeat': 'Поражение',
   'end.victorious': 'ПОБЕДА',

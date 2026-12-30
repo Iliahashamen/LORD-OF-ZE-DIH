@@ -618,7 +618,7 @@ function frameOf(sheet: UnitSheet, unit: Fighter, time: number): { frame: FrameR
   } else if (picked.clip.loop) {
     index = Math.floor(time * fps + unit.x * 1.7 + unit.y) % frames.length;
   } else {
-    const pulse = unit.swing > 0 ? 1 - unit.swing / 0.22 : unit.hurt > 0 ? 1 - unit.hurt / 0.2 : 0;
+    const pulse = unit.swing > 0 ? 1 - unit.swing / (unit.kind === 'lancer' ? 0.3 : 0.26) : unit.hurt > 0 ? 1 - unit.hurt / 0.24 : 0;
     index = Math.min(frames.length - 1, Math.floor(pulse * frames.length));
   }
   return { frame: frames[index], fallback: picked.fallback };
@@ -636,6 +636,7 @@ function drawUnit(ctx: CanvasRenderingContext2D, sim: BattleSim, unit: Fighter, 
   let barShift = 0;
   ctx.save();
   ctx.globalAlpha = unit.alive ? 1 : Math.max(0, unit.fade);
+  const fallen = unit.alive ? 0 : (1 - unit.fade);
   contactShadow(ctx, view.x, view.y + 6, unit.kind === 'boss' || unit.kind === 'lancer' ? 18 : 13, 5);
   if (selected) {
     ctx.strokeStyle = '#f0d27a';
@@ -653,9 +654,10 @@ function drawUnit(ctx: CanvasRenderingContext2D, sim: BattleSim, unit: Fighter, 
   const breath = Math.sin(sim.time * (unit.moving ? 9 : 2.4) + unit.x * 1.3);
   const bob = unit.alive ? breath * (unit.moving ? 1.2 : 0.6) : 0;
   const angle = (unit.facing * Math.PI) / 4;
-  const lungeAmp = unit.swing > 0 ? (unit.kind === 'lancer' || unit.kind === 'monk' ? 8 : 3) : 0;
-  const lunge = lungeAmp ? Math.sin((1 - unit.swing / 0.22) * Math.PI) * lungeAmp : 0;
-  const recoil = unit.hurt > 0 ? -Math.sin((1 - unit.hurt / 0.2) * Math.PI) * 3 : 0;
+  const swingSpan = unit.kind === 'lancer' ? 0.3 : 0.26;
+  const lungeAmp = unit.swing > 0 ? (unit.kind === 'lancer' ? 11 : unit.kind === 'monk' ? 8 : 4) : 0;
+  const lunge = lungeAmp ? Math.sin((1 - unit.swing / swingSpan) * Math.PI) * lungeAmp : 0;
+  const recoil = unit.hurt > 0 ? -Math.sin((1 - unit.hurt / 0.24) * Math.PI) * (unit.kind === 'lancer' ? 2 : 3.4) : 0;
 
   if (sheet) {
     const { frame, fallback } = frameOf(sheet, unit, sim.time);
@@ -667,11 +669,12 @@ function drawUnit(ctx: CanvasRenderingContext2D, sim: BattleSim, unit: Fighter, 
     const reach = fallback && unit.swing > 0 ? lunge : lunge * 0.35;
     const snap = (value: number) => Math.round(value * zoom) / zoom;
     drawX = snap(view.x + Math.cos(angle) * (reach + recoil));
-    drawY = snap(view.y + bob + Math.sin(angle) * (reach + recoil));
+    drawY = snap(view.y + bob + Math.sin(angle) * (reach + recoil) + fallen * 8);
     spriteH = height;
     barShift = frameCenterShift(sheet, frame) * (width / frame.w);
     ctx.save();
     ctx.translate(drawX, drawY);
+    if (!unit.alive) ctx.rotate((unit.facing < 4 ? 1 : -1) * fallen * 1.15);
     ctx.filter = unit.hurt > 0 ? 'brightness(1.45)' : 'brightness(1.12) saturate(0.92)';
     ctx.drawImage(
       mip.source,

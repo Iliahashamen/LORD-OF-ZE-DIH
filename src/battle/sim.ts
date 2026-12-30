@@ -1,4 +1,4 @@
-import { facing8 } from './iso';
+import { facing8 } from '../render/projection';
 import { lootFor } from './maps';
 import type { BattleConfig, BattleResult, BattleSquad, Formation, Side, UnitKind } from './types';
 
@@ -18,6 +18,7 @@ export interface Fighter {
   hurt: number;
   moving: boolean;
   swing: number;
+  fade: number;
 }
 
 interface Order {
@@ -85,6 +86,7 @@ export class BattleSim {
       hurt: 0,
       moving: false,
       swing: 0,
+      fade: 1,
     });
     this.orders.set('hero', { x: 8, y: 12, target: null });
     this.spawn(config.enemySquads, 'enemy', 26);
@@ -127,6 +129,7 @@ export class BattleSim {
       if (foe.hp <= 0) {
         foe.hp = 0;
         foe.alive = false;
+        foe.fade = 1;
       }
     }
   }
@@ -138,7 +141,10 @@ export class BattleSim {
     this.thinkEnemy();
     for (const squadId of this.orders.keys()) this.steer(squadId, dt);
     for (const unit of this.fighters) {
-      if (!unit.alive) continue;
+      if (!unit.alive) {
+        unit.fade = Math.max(0, unit.fade - dt * 1.6);
+        continue;
+      }
       unit.cooldown = Math.max(0, unit.cooldown - dt);
       unit.hurt = Math.max(0, unit.hurt - dt);
       unit.swing = Math.max(0, unit.swing - dt);
@@ -174,6 +180,7 @@ export class BattleSim {
           hurt: 0,
           moving: false,
           swing: 0,
+          fade: 1,
         });
       });
       this.orders.set(squad.id, { x: originX + (side === 'player' ? 5 : -5), y: 6 + squadIndex * 2.4, target: null });
@@ -305,6 +312,7 @@ export class BattleSim {
     if (target.hp <= 0) {
       target.hp = 0;
       target.alive = false;
+      target.fade = 1;
     }
   }
 

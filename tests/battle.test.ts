@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { demoBattle } from '../src/battle/demo';
-import { facing8, fromIso, toIso } from '../src/battle/iso';
+import { facing8, tileToWorld, worldToTile } from '../src/render/projection';
 import { battleMapFor } from '../src/battle/maps';
 import { BattleSim, formationSlots } from '../src/battle/sim';
 
-describe('isometric battle', () => {
-  it('round-trips the iso camera and keeps eight facings', () => {
-    const iso = toIso(5, 2);
-    const world = fromIso(iso.x, iso.y);
+describe('top-down battle', () => {
+  it('round-trips the square camera and keeps eight facings', () => {
+    const view = tileToWorld(5, 2);
+    const world = worldToTile(view.x, view.y);
+    expect(view.x).toBe(5 * 48 + 24);
+    expect(view.y).toBe(2 * 48 + 24);
     expect(world.x).toBeCloseTo(5);
     expect(world.y).toBeCloseTo(2);
     expect(facing8(1, 0)).toBe(0);

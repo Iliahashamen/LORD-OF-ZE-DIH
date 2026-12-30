@@ -23,7 +23,7 @@
 
 Music: menu loop after unlock. Battle starts both the calm build-up bed and the combat bed together; `setBattleIntensity` crossfades them. Victory/defeat stingers play at match end.
 
-Announcer lines live in `public/audio/vo/en` and `public/audio/vo/ru`. `audio.apply(settings)` picks the language from settings. Lines are throttled.
+The game plays music and non-vocal sound effects only. There are no spoken lines.
 
 Stub cues the core can emit: `resource_attack`, `power_ready`, `fire_arrow`, `heavy_step`, `body_fling`, `building_collapse`. Fire shots also play if a cue detail `kind` is `fire`. Heavy hits play footstep and body-fling when `kind` is `heavy`.
 

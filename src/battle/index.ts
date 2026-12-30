@@ -54,10 +54,14 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
   const paintHud = () => {
     const player = sim.fighters.filter((unit) => unit.side === 'player' && unit.alive).length;
     const enemy = sim.fighters.filter((unit) => unit.side === 'enemy' && unit.alive).length;
+    const orc = config.hero.id === 'zazi-bazazi';
     const cards = sim.playerSquadIds().map((id, index) => {
       const live = sim.fighters.filter((unit) => unit.squadId === id && unit.alive);
-      const kind = live[0]?.kind ?? id;
-      return `<button data-squad="${id}" class="${sim.selected === id ? 'pick' : ''}">${index + 1} ${kind}<br>${live.length}</button>`;
+      const kind = live[0]?.kind ?? 'pawn';
+      const portrait = id === 'hero'
+        ? (orc ? 'card-boss' : 'card-hero')
+        : orc ? 'card-orc' : `card-${kind}`;
+      return `<button data-squad="${id}" class="${sim.selected === id ? 'pick' : ''}"><img src="./assets/portraits/${portrait}.png" alt="" /><span>${index + 1} ${kind}</span><span>${live.length}</span></button>`;
     }).join('');
     ui.innerHTML = `<div class="bt-top"><div class="bt-shield">${player}</div><b>${config.districtId.toUpperCase()}</b><div class="bt-shield enemy">${enemy}</div></div>
       <div class="bt-bottom"><div class="bt-hero">${config.hero.name}</div><div class="bt-cards">${cards}</div><button data-ability="1">Ability</button><canvas class="bt-minimap" width="160" height="96"></canvas></div>

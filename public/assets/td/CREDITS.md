@@ -1,6 +1,9 @@
 # Art credits
 
-Rizhon Farms and Telka Bib Farms battle maps, plus the troop, tower, and enemy sprites, use Larchrow 16x16 packs. Art is kept at 16 px and drawn at 2x on the Larchrow 32-color palette.
+Telka Bib Farms and the battle sprites use Tiny Swords by Pixel Frog. Rizhon Farms still uses the earlier Larchrow maps until the snow pass.
+
+- Tiny Swords by Pixel Frog - https://pixelfrog-assets.itch.io/tiny-swords
+- Wheat on Telka Bib Farms is a recolored gap fill from 16x16 Farm Crops by Larchrow - https://larchrow.itch.io/larchrow-16x16-farm-crops
 
 - 16x16 Overworld & World Map Tileset by Larchrow - https://larchrow.itch.io/larchrow-16x16-overworld
 - 16x16 Snow & Ice Tileset by Larchrow - https://larchrow.itch.io/larchrow-16x16-snow-ice-tileset

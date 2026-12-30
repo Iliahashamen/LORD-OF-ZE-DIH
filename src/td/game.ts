@@ -332,9 +332,22 @@ function townClick(x: number, y: number): void {
   if (spot && campaign && spotUnlocked(campaign, town.id, spot.battle)) openLoadout(spot.battle);
 }
 
+function battleView(map: { width: number; height: number }): { scale: number; x: number; y: number } {
+  const dpr = window.devicePixelRatio || 1;
+  const cover = Math.max(window.innerWidth / map.width, window.innerHeight / map.height);
+  const step = dpr >= 1.5 ? 0.5 : 1;
+  const scale = Math.max(step, Math.round(cover / step) * step);
+  return {
+    scale,
+    x: Math.round((window.innerWidth - map.width * scale) / 2),
+    y: Math.round((window.innerHeight - map.height * scale) / 2),
+  };
+}
+
 function battlePoint(x: number, y: number): { x: number; y: number } {
   const map = battle!.map;
-  return { x: (x / window.innerWidth) * map.width, y: (y / window.innerHeight) * map.height };
+  const view = battleView(map);
+  return { x: (x - view.x) / view.scale, y: (y - view.y) / view.scale };
 }
 
 canvas.addEventListener('pointerdown', (event) => {
@@ -563,9 +576,14 @@ function drawTown(time: number): void {
 function drawBattle(time: number): void {
   if (!battle) return;
   const shake = battle.shake > 0 ? (Math.random() - 0.5) * 8 : 0;
+  const view = battleView(battle.map);
   ctx.save();
-  ctx.translate(shake, shake);
-  drawBattleScene(ctx, battle, window.innerWidth, window.innerHeight, time, ghost, placing, !!targeting);
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#1b6f86';
+  ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+  ctx.translate(Math.round(view.x + shake), Math.round(view.y + shake));
+  ctx.scale(view.scale, view.scale);
+  drawBattleScene(ctx, battle, battle.map.width, battle.map.height, time, ghost, placing, !!targeting);
   ctx.restore();
 }
 

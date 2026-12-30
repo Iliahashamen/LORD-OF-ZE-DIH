@@ -438,19 +438,20 @@ export function drawBattleScene(
       y: tower.y,
       draw: () => {
         const art = `tower.${battle.faction}.${tower.line}.${Math.min(4, tower.level)}`;
-        shadow(ctx, tower.x * sx, tower.y * sy, 18);
+        shadow(ctx, tower.x * sx, tower.y * sy, 36);
         const rise = Math.min(1, (battle.time - tower.born) / 0.28);
         const scale = 0.55 + rise * 0.45;
         ctx.save();
         ctx.translate(tower.x * sx, tower.y * sy);
         ctx.scale(scale, scale);
         ctx.translate(-tower.x * sx, -tower.y * sy);
-        if (!drawSprite(ctx, art, tower.x * sx, tower.y * sy, 0.72, time)) paintTower(ctx, tower.x * sx, tower.y * sy, battle.faction, tower.line);
+        if (!drawSprite(ctx, art, tower.x * sx, tower.y * sy, 1, time)) paintTower(ctx, tower.x * sx, tower.y * sy, battle.faction, tower.line);
         ctx.restore();
+        if (rise < 1) drawSprite(ctx, 'fx.dust', tower.x * sx, tower.y * sy, 1, battle.time - tower.born);
         ctx.fillStyle = '#2a1c12';
-        ctx.fillRect(tower.x * sx - 16, tower.y * sy - 46, 32, 4);
+        ctx.fillRect(tower.x * sx - 28, tower.y * sy - 250, 56, 6);
         ctx.fillStyle = '#d4543c';
-        ctx.fillRect(tower.x * sx - 16, tower.y * sy - 46, 32 * Math.max(0, tower.hp / tower.maxHp), 4);
+        ctx.fillRect(tower.x * sx - 28, tower.y * sy - 250, 56 * Math.max(0, tower.hp / tower.maxHp), 6);
       },
     });
   }
@@ -458,7 +459,8 @@ export function drawBattleScene(
     items.push({
       y: blocker.y,
       draw: () => {
-        if (!drawSprite(ctx, `tower.${battle.faction}.barracks.soldier`, blocker.x * sx, blocker.y * sy, 0.7, time)) {
+        shadow(ctx, blocker.x * sx, blocker.y * sy, 22);
+        if (!drawSprite(ctx, `tower.${battle.faction}.barracks.soldier`, blocker.x * sx, blocker.y * sy, 1, time)) {
           paintUnit(ctx, blocker.x * sx, blocker.y * sy, 'infantry', battle.faction, time);
         }
       },
@@ -470,13 +472,35 @@ export function drawBattleScene(
     items.push({
       y: pos.y,
       draw: () => {
-        if (!drawSprite(ctx, `unit.${foe}.${creep.kind}.walk`, pos.x * sx, pos.y * sy, 0.72, time)) paintUnit(ctx, pos.x * sx, pos.y * sy, creep.kind, foe, time, creep.tier, creep.elite);
-        if (creep.flash > 0) {
-          ctx.fillStyle = `rgba(255, 236, 190, ${creep.flash * 4})`;
-          ctx.fillRect(pos.x * sx - 10, pos.y * sy - 34, 20, 28);
+        const band = creep.tier <= 1 ? 'yellow' : creep.tier === 2 ? 'purple' : 'enemy';
+        const boss = creep.kind === 'boss' || creep.kind === 'tyrant';
+        shadow(ctx, pos.x * sx, pos.y * sy, boss ? 34 : 22);
+        if (boss) {
+          ctx.save();
+          ctx.translate(pos.x * sx, pos.y * sy);
+          ctx.scale(creep.kind === 'tyrant' ? 2 : 1.5, creep.kind === 'tyrant' ? 2 : 1.5);
+          ctx.translate(-pos.x * sx, -pos.y * sy);
         }
-        const bar = creep.kind === 'tyrant' ? 42 : 24;
-        const barY = creep.kind === 'tyrant' ? 92 : 36;
+        if (creep.kind === 'tyrant') {
+          ctx.save();
+          ctx.globalAlpha = 0.35 + Math.sin(time * 4) * 0.1;
+          ctx.fillStyle = '#f0d27a';
+          ctx.beginPath();
+          ctx.arc(pos.x * sx, pos.y * sy - 40, 54, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        if (!drawSprite(ctx, `unit.${band}.${creep.kind}.walk`, pos.x * sx, pos.y * sy, 1, time)) {
+          if (!drawSprite(ctx, `unit.${foe}.${creep.kind}.walk`, pos.x * sx, pos.y * sy, 1, time)) paintUnit(ctx, pos.x * sx, pos.y * sy, creep.kind, foe, time, creep.tier, creep.elite);
+        }
+        if (boss) ctx.restore();
+        if (creep.flash > 0) {
+          drawSprite(ctx, 'fx.dust', pos.x * sx, pos.y * sy - 20, 1, time);
+          ctx.fillStyle = `rgba(255, 236, 190, ${creep.flash * 4})`;
+          ctx.fillRect(pos.x * sx - 16, pos.y * sy - 70, 32, 48);
+        }
+        const bar = creep.kind === 'tyrant' ? 56 : 32;
+        const barY = boss ? 150 : 78;
         ctx.fillStyle = '#2a1c12';
         ctx.fillRect(pos.x * sx - bar / 2, pos.y * sy - barY, bar, 4);
         ctx.fillStyle = '#d4543c';
@@ -489,7 +513,8 @@ export function drawBattleScene(
       y: battle.hero.y,
       draw: () => {
         const heroKey = battle.faction === 'humans' ? 'hero.humans.kingpupsik.idle' : 'hero.orcs.zazibazazi.idle';
-        if (!drawSprite(ctx, heroKey, battle.hero.x * sx, battle.hero.y * sy, 0.75, time)) paintHero(ctx, battle.hero.x * sx, battle.hero.y * sy, battle.faction, time);
+        shadow(ctx, battle.hero.x * sx, battle.hero.y * sy, 24);
+        if (!drawSprite(ctx, heroKey, battle.hero.x * sx, battle.hero.y * sy, 1, time)) paintHero(ctx, battle.hero.x * sx, battle.hero.y * sy, battle.faction, time);
       },
     });
   }
@@ -512,7 +537,10 @@ export function drawBattleScene(
   if (placing || targeting) {
     const check = placing ? placeCheck(map, ghost.x, ghost.y, battle.towers) : { ok: true };
     ctx.globalAlpha = 0.7;
-    if (placing) paintTower(ctx, ghost.x * sx, ghost.y * sy, battle.faction, placing);
+    if (placing) {
+      const art = `tower.${battle.faction}.${placing}.1`;
+      if (!drawSprite(ctx, art, ghost.x * sx, ghost.y * sy, 1, time)) paintTower(ctx, ghost.x * sx, ghost.y * sy, battle.faction, placing);
+    }
     else {
       ctx.strokeStyle = '#f0d27a';
       ctx.lineWidth = 3;
@@ -524,12 +552,22 @@ export function drawBattleScene(
     ctx.strokeRect(ghost.x * sx - 22, ghost.y * sy - 8, 44, 16);
   }
 
+  if (tiled && map.id === 'telka-farms') {
+    drawSprite(ctx, 'fx.sheep', 390, 560, 1, time);
+    drawSprite(ctx, 'fx.sheep', 455, 590, 1, time + 0.4);
+    ctx.save();
+    ctx.globalAlpha = 0.28;
+    const drift = (time * 18) % (viewW + 400);
+    drawSprite(ctx, 'fx.cloud', drift - 120, 150, 1, time);
+    drawSprite(ctx, 'fx.cloud', ((drift + 700) % (viewW + 400)) - 80, 420, 1, time);
+    ctx.restore();
+  }
   if (!tiled && !drawLayer(ctx, `${key}.fg`, viewW, viewH)) {
     paintTree(ctx, viewW * 0.04, viewH * 0.92, 1.8, time, biome);
     paintTree(ctx, viewW * 0.96, viewH * 0.88, 2, time, biome);
     paintTree(ctx, viewW * 0.9, viewH * 0.18, 1.5, time, biome);
   }
-  finishFrame(ctx, viewW, viewH);
+  if (!tiled) finishFrame(ctx, viewW, viewH);
 }
 
 export function layerKey(map: BattleMap): string {

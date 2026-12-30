@@ -6,6 +6,7 @@ import type { Match } from '../sim/match';
 import { buildingDesc, buildingName, unitDesc, unitName } from './labels';
 import { abilityIcon, buildingIcon, commandIcon, heroArt, itemIcon, stanceIcon, unitIcon, upgradeIcon } from './assets';
 import { clampPct, formatTime, gemWord } from './format';
+import { fortressKinds, isFortressPlot, plotButtonsHtml } from './plots';
 
 export interface HudView {
   selected: Iterable<number>;
@@ -47,7 +48,7 @@ export function hudHtml(match: Match, view: HudView): string {
     palantirArt = commandIcon('townhall');
     palantirKind = 'plot';
     palantirTip = `${t('hud.plot')}|${t('hud.plotHint')}|`;
-    commands = plotCommands(p.faction);
+    commands = plotCommands(p.faction, isFortressPlot(match, plotId), plotId);
   }
 
   if (builders.length) {
@@ -90,6 +91,7 @@ export function hudHtml(match: Match, view: HudView): string {
         ${heroAlive && unit?.kind === 'hero' ? `<i class="palantir-xp" data-xp-bar style="width:${clampPct(hero!.xp, xpForLevel(hero!.level))}%"></i>` : ''}
       </div>
     </div>
+    <div class="plot-layer">${plotButtonsHtml(match, view.selected)}</div>
     <div class="dock">${commands}</div>
     <div class="hero-stack">
       <button class="hero-slot ${heroAlive ? 'alive' : 'empty'}" data-act="${heroAlive ? 'hero-select' : 'hero'}" data-tip="${escapeAttr(heroTip)}">
@@ -100,12 +102,22 @@ export function hudHtml(match: Match, view: HudView): string {
     <div class="tooltip hidden" id="tooltip"></div>`;
 }
 
-function plotCommands(faction: 'humans' | 'orcs'): string {
-  const kinds: BuildingKind[] = ['house', 'sawmill', 'barracks', 'archery', 'heavy', 'tower'];
-  return kinds.map((kind) => {
+function plotCommands(faction: 'humans' | 'orcs', fortress: boolean, plotId: number): string {
+  const field: BuildingKind[] = ['house', 'sawmill', 'barracks', 'archery', 'heavy', 'tower'];
+  const fortressBtns = fortress
+    ? fortressKinds().map((kind) => {
+      const cost = BUILDING_COST[kind as 'tower'] ?? { gold: 0 };
+      const name = (kind as string) === 'catapult' ? t('building.catapult') : buildingName(kind, faction);
+      const desc = (kind as string) === 'catapult' ? t('building.catapult.desc') : buildingDesc(kind, faction);
+      const place = kind === 'wall' || kind === 'gate' ? `data-fortress="${kind}" data-plot="${plotId}"` : `data-build="${kind}"`;
+      return cmdIcon(place, buildingIcon(kind, faction), name, desc, String(cost.gold), hotkeyFor(kind));
+    }).join('')
+    : '';
+  const fieldBtns = field.filter((kind) => !fortress || !fortressKinds().includes(kind)).map((kind) => {
     const cost = BUILDING_COST[kind as 'house'];
     return cmdIcon(`data-build="${kind}"`, buildingIcon(kind, faction), buildingName(kind, faction), buildingDesc(kind, faction), String(cost.gold), hotkeyFor(kind));
   }).join('');
+  return fortressBtns + fieldBtns;
 }
 
 function abilityCmd(faction: 'humans' | 'orcs', slot: 0 | 1, cd: number, max: number): string {

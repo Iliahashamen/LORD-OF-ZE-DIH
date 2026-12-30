@@ -18,7 +18,7 @@
 html, body, #app { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #1a120e; color: var(--ink); font-family: 'Lozd Text', 'Times New Roman', serif; font-variant-numeric: lining-nums tabular-nums; }
 #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 #overlay, #ui { position: absolute; inset: 0; pointer-events: none; }
-#ui button, #ui input, #ui textarea, #ui .panel, #ui .hud-card, #ui .modal, #ui .menu-card, #ui .minimap-wrap, #ui .hint, #ui .tooltip, #ui .resbar, #ui .hud-menu, #ui .minimap-cluster, #ui .palantir, #ui .dock, #ui .hero-stack, #ui .hero-slot { pointer-events: auto; }
+#ui button, #ui input, #ui textarea, #ui .panel, #ui .hud-card, #ui .modal, #ui .menu-card, #ui .minimap-wrap, #ui .hint, #ui .tooltip, #ui .resbar, #ui .hud-menu, #ui .minimap-cluster, #ui .palantir, #ui .dock, #ui .hero-stack, #ui .hero-slot, #ui .plot-btn { pointer-events: auto; }
 
 .floater { position: absolute; transform: translate(-50%, -50%); font-family: 'Lozd Text', 'Times New Roman', serif; font-weight: 700; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; font-size: 15px; pointer-events: none; }
 .select-box { position: fixed; border: 1px solid var(--gold-lt); background: rgba(196, 161, 90, 0.14); pointer-events: none; z-index: 5; }
@@ -279,6 +279,18 @@ button.tiny { min-height: 38px; padding: 4px 10px; font-size: 13px; }
   border: 1px solid var(--gold); white-space: nowrap;
 }
 .toast.alert { color: #f3e6c8; background: rgba(90, 34, 28, 0.88); border-color: #e0c48a; box-shadow: 0 0 0 2px #a33b32, 0 8px 18px rgba(0,0,0,0.4); font-weight: 700; }
+
+.plot-layer { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.plot-btn {
+  position: absolute; width: 46px; height: 46px; min-height: 46px; padding: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%; border: 2px solid #c4a15a; border-image: none;
+  background: radial-gradient(circle at 50% 32%, #5a4030, #1a120e 74%);
+  box-shadow: 0 0 0 3px #2a1c12, 0 0 12px rgba(224,196,138,0.35);
+}
+.plot-btn img { width: 26px; height: 26px; display: block; margin: 0 auto; }
+.plot-btn.hot { box-shadow: 0 0 0 3px #2a1c12, 0 0 16px rgba(224,196,138,0.7); animation: plotpulse 1.4s ease-in-out infinite alternate; }
+@keyframes plotpulse { from { filter: brightness(1); } to { filter: brightness(1.18); } }
 
 .tooltip {
   position: fixed; z-index: 20; max-width: 280px; padding: 8px 10px;

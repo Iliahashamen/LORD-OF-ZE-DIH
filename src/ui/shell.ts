@@ -10,6 +10,7 @@ import { confirmHtml, endHtml, loadTipCount, loadTipKey, loadingHtml, menuHtml, 
 import { drawStatGraph } from './graph';
 import { drawMinimap } from './minimap';
 import { drawPalantir } from './palantir';
+import { placePlotButtons } from './plots';
 import { settingsHtml } from './settings';
 import { applyUiTheme } from './theme';
 import { timelineSamples } from './timeline';
@@ -32,6 +33,8 @@ export interface UiHost {
   onAct: (name: string) => void;
   onBuild: (kind: BuildingKind) => void;
   onFree: (kind: BuildingKind) => void;
+  onSelectPlot: (plotId: number) => void;
+  onFortress: (kind: BuildingKind, plotId: number) => void;
   onCommand: (cmd: Command) => void;
   onSettings: (next: Settings) => void;
   onLang: (lang: Lang) => void;
@@ -110,6 +113,7 @@ export class GameUi {
       else if (this.hintStep >= 0) this.host.root.insertAdjacentHTML('beforeend', hintHtml(this.hintStep));
       drawMinimap(this.host.root, match);
       drawPalantir(this.host.root);
+      placePlotButtons(this.host.root);
       this.startPalantir();
       this.bindTips();
     } else {
@@ -126,6 +130,7 @@ export class GameUi {
         return;
       }
       drawPalantir(this.host.root);
+      placePlotButtons(this.host.root);
       this.palantirRaf = window.requestAnimationFrame(loop);
     };
     this.palantirRaf = window.requestAnimationFrame(loop);
@@ -143,6 +148,7 @@ export class GameUi {
       patchHud(this.host.root, match);
       drawMinimap(this.host.root, match);
       drawPalantir(this.host.root);
+      placePlotButtons(this.host.root);
     }
   }
 
@@ -202,6 +208,16 @@ export class GameUi {
     });
     root.querySelectorAll<HTMLElement>('[data-build]').forEach((el) => {
       el.addEventListener('click', () => this.host.onBuild(el.dataset.build as BuildingKind));
+    });
+    root.querySelectorAll<HTMLElement>('[data-plot]').forEach((el) => {
+      if (el.dataset.fortress) return;
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        this.host.onSelectPlot(Number(el.dataset.plot));
+      });
+    });
+    root.querySelectorAll<HTMLElement>('[data-fortress]').forEach((el) => {
+      el.addEventListener('click', () => this.host.onFortress(el.dataset.fortress as BuildingKind, Number(el.dataset.plot)));
     });
     root.querySelectorAll<HTMLElement>('[data-free]').forEach((el) => {
       el.addEventListener('click', () => this.host.onFree(el.dataset.free as BuildingKind));

@@ -73,6 +73,24 @@ const ui = new GameUi({
     freeBuild = kind;
     toast(buildingName(kind, match?.players[0].faction ?? 'humans'));
   },
+  onSelectPlot: (plotId) => {
+    view.selected.clear();
+    view.selected.add(-plotId);
+    render();
+  },
+  onFortress: (kind, plotId) => {
+    const plot = match?.map.plots.find((p) => p.id === plotId);
+    if (!plot) return;
+    view.selected.clear();
+    view.selected.add(-plotId);
+    if (kind === 'wall' || kind === 'gate') {
+      freeBuild = kind;
+      placeAt(plot.x, plot.z);
+      return;
+    }
+    buildKind = kind;
+    placeAt(plot.x, plot.z);
+  },
   onCommand: (cmd) => issue(cmd),
   onSettings: (next) => {
     settings = next;

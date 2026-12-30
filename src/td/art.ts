@@ -1,3 +1,5 @@
+import { loadTilemap } from './tilemap';
+
 interface SpriteDef {
   file: string;
   w: number;
@@ -9,6 +11,7 @@ interface SheetDef extends SpriteDef {
   frameW: number;
   frameH: number;
   frames: number;
+  columns?: number;
   fps?: number;
 }
 
@@ -26,6 +29,7 @@ interface Manifest {
   sprites: Record<string, SpriteDef>;
   sheets: Record<string, SheetDef>;
   maps?: Record<string, MapLayers>;
+  tilemaps?: Record<string, string>;
 }
 
 const images = new Map<string, HTMLImageElement>();
@@ -59,7 +63,16 @@ export async function loadArt(): Promise<void> {
       if (file) jobs.push(loadImage(`${key}.${layer}`, file));
     }
   }
+  for (const [key, file] of Object.entries(manifest.tilemaps ?? {})) jobs.push(loadTilemap(key, file));
   await Promise.all(jobs);
+}
+
+export function integerScale(scale: number): number {
+  return Math.max(1, Math.round(scale));
+}
+
+function crisp(ctx: CanvasRenderingContext2D): void {
+  ctx.imageSmoothingEnabled = false;
 }
 
 export function hasArt(key: string): boolean {
@@ -75,15 +88,29 @@ export function drawSprite(ctx: CanvasRenderingContext2D, key: string, x: number
   const srcW = sheet ? sheet.frameW : sprite.w;
   const srcH = sheet ? sheet.frameH : sprite.h;
   const frame = sheet ? Math.floor(time * (sheet.fps ?? 8)) % sheet.frames : 0;
-  const w = srcW * scale;
-  const h = srcH * scale;
-  ctx.drawImage(image, frame * srcW, 0, srcW, srcH, x - w * anchor[0], y - h * anchor[1], w, h);
+  const columns = sheet ? Math.max(1, sheet.columns ?? sheet.frames) : 1;
+  const pixel = integerScale(scale);
+  const w = srcW * pixel;
+  const h = srcH * pixel;
+  crisp(ctx);
+  ctx.drawImage(
+    image,
+    (frame % columns) * srcW,
+    Math.floor(frame / columns) * srcH,
+    srcW,
+    srcH,
+    Math.round(x - w * anchor[0]),
+    Math.round(y - h * anchor[1]),
+    w,
+    h,
+  );
   return true;
 }
 
 export function drawMap(ctx: CanvasRenderingContext2D, key: string, w: number, h: number): boolean {
   const image = images.get(key) ?? images.get(`${key}.bg`);
   if (!image) return false;
+  crisp(ctx);
   ctx.drawImage(image, 0, 0, w, h);
   return true;
 }
@@ -92,8 +119,9 @@ export function drawLayer(ctx: CanvasRenderingContext2D, key: string, w: number,
   const image = images.get(key);
   if (!image) return false;
   ctx.save();
+  crisp(ctx);
   ctx.globalAlpha = alpha;
-  ctx.drawImage(image, dx, dy, w, h);
+  ctx.drawImage(image, Math.round(dx), Math.round(dy), w, h);
   ctx.restore();
   return true;
 }

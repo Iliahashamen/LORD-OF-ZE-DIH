@@ -14,6 +14,7 @@ import telkaTown from './towns/telka.json';
 import bomboklatTown from './towns/bomboklat.json';
 import rizhonFarms from './levels/rizhon-farms.json';
 import rizhonMarket from './levels/rizhon-market.json';
+import rizhonBarracks from './levels/rizhon-barracks.json';
 import rizhonHall from './levels/rizhon-hall.json';
 import telkaFarms from './levels/telka-farms.json';
 import telkaMarket from './levels/telka-market.json';
@@ -26,6 +27,7 @@ import bomboklatCastle from './levels/bomboklat-castle.json';
 const maps: Record<string, BattleMap> = {
   'rizhon-farms': rizhonFarms as BattleMap,
   'rizhon-market': rizhonMarket as BattleMap,
+  'rizhon-barracks': rizhonBarracks as BattleMap,
   'rizhon-hall': rizhonHall as BattleMap,
   'telka-farms': telkaFarms as BattleMap,
   'telka-market': telkaMarket as BattleMap,
@@ -121,7 +123,7 @@ function renderUi(): void {
   } else if (screen === 'world' || screen === 'town') {
     const bag = campaign?.bag.map((item) => `<button data-equip="${item}">${t(`td.item.${item}` as MsgKey)}</button>`).join('') ?? '';
     const worn = campaign?.equipped.map((item) => t(`td.item.${item}` as MsgKey)).join(', ') || '—';
-    ui.innerHTML = `<div class="td-bar"><b>${campaign?.faction === 'humans' ? t('town.rizhon') : t('town.bomboklat')}</b><span>${t('hud.gold')} ${gold}</span><span>${t('td.soldiers')} ${soldiers}</span><span>${t('hud.gems')} ${campaign?.gems ?? 0}</span><span>${t('td.income')} ${campaign ? incomeRate(campaign).toFixed(1) : '0'}</span><button data-act="menu">${t('hud.menu')}</button></div>
+    ui.innerHTML = `<div class="td-bar"><b>${screen === 'town' ? townLabel(townId) : campaign?.faction === 'humans' ? t('town.rizhon') : t('town.bomboklat')}</b><span>${t('hud.gold')} ${gold}</span><span>${t('td.soldiers')} ${soldiers}</span><span>${t('hud.gems')} ${campaign?.gems ?? 0}</span><span>${t('td.income')} ${campaign ? incomeRate(campaign).toFixed(1) : '0'}</span><button data-act="menu">${t('hud.menu')}</button></div>
       ${screen === 'town' ? `<button class="td-back" data-act="world">${t('menu.back')}</button><div class="td-town"><button data-act="town-recruit">${t('td.recruit')}</button><span>${t('td.items')}: ${worn}</span>${bag}</div>` : ''}
       ${incomeNote >= 1 ? `<div class="toast">${t('td.income')} +${Math.floor(incomeNote)}</div>` : ''}
       ${hintHtml()}`;

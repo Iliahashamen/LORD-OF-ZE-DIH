@@ -303,6 +303,7 @@ export const en = {
   'td.kind.siege': 'Siege',
   'td.kind.flyer': 'Flyer',
   'td.kind.boss': 'Boss',
+  'td.kind.tyrant': 'Tyrant',
   'td.tip.ranged': 'Shoots the road from beside it.',
   'td.tip.barracks': 'Sends three soldiers onto the road.',
   'td.tip.magic': 'Heavy shots. Slow, but they hurt.',

@@ -123,7 +123,7 @@ export function clearCampaign(): void {
 export const MARCH = ['rizhon', 'telka', 'batyah', 'amsterdam', 'bomboklat'] as const;
 
 export const TOWN_TARGETS: Record<string, string[]> = {
-  rizhon: ['rizhon-farms', 'rizhon-market', 'rizhon-hall'],
+  rizhon: ['rizhon-farms', 'rizhon-market', 'rizhon-barracks', 'rizhon-hall'],
   telka: ['telka-farms', 'telka-market', 'telka-barracks', 'telka-hall'],
 };
 

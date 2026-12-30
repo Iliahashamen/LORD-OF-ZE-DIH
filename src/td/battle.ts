@@ -2,7 +2,7 @@ import { pathLength, pointOnPath, type BattleMap, type Point } from './path';
 
 export type Faction = 'humans' | 'orcs';
 export type TowerLine = 'ranged' | 'barracks' | 'magic' | 'artillery';
-export type CreepKind = 'infantry' | 'runner' | 'brute' | 'siege' | 'flyer' | 'boss';
+export type CreepKind = 'infantry' | 'runner' | 'brute' | 'siege' | 'flyer' | 'boss' | 'tyrant';
 export type Priority = 'first' | 'strong' | 'close';
 export type ItemId = 'ring' | 'bracelet' | 'yablaka' | 'sword' | 'kokayina' | 'kipa';
 export type PowerId = 'rain' | 'reinforce';
@@ -93,7 +93,8 @@ export function wavePlan(wave: number, last: number, hall = false): CreepKind[] 
     else if (wave >= 4 && i % 4 === 0) plan.push('runner');
     else plan.push('infantry');
   }
-  if (wave === last || (hall && wave === 5)) plan.push('boss');
+  if (hall && wave === last) plan.push('tyrant');
+  else if (wave === last || (hall && wave === 5)) plan.push('boss');
   return plan;
 }
 
@@ -312,7 +313,7 @@ export class Battle {
       this.fightBlockers(creep, dt);
       if (creep.dist >= this.pathLen) {
         creep.hp = 0;
-        this.lives -= creep.kind === 'boss' ? 3 : 1;
+        this.lives -= creep.kind === 'tyrant' ? 5 : creep.kind === 'boss' ? 3 : 1;
       }
     }
     this.shoot(dt);
@@ -357,8 +358,8 @@ export class Battle {
   }
 
   private spawn(kind: CreepKind): void {
-    const hp = kind === 'boss' ? 420 : kind === 'brute' || kind === 'siege' ? 96 : kind === 'runner' ? 28 : kind === 'flyer' ? 34 : 42;
-    const hallBoss = this.map.spot === 'hall' && kind === 'boss' ? 1.45 : 1;
+    const hp = kind === 'tyrant' ? 780 : kind === 'boss' ? 420 : kind === 'brute' || kind === 'siege' ? 96 : kind === 'runner' ? 28 : kind === 'flyer' ? 34 : 42;
+    const hallBoss = this.map.spot === 'hall' && (kind === 'boss' || kind === 'tyrant') ? 1.2 : 1;
     const scale = (this.difficulty === 'easy' ? 0.82 : 1) * (1 + (this.tier - 1) * 0.12) * hallBoss;
     const elite = this.tier >= 3 && (kind === 'brute' || kind === 'boss' || this.wave >= 8);
     this.creeps.push({
@@ -367,10 +368,10 @@ export class Battle {
       hp: Math.round((hp + this.wave * 7) * scale * (elite ? 1.25 : 1)),
       maxHp: Math.round((hp + this.wave * 7) * scale * (elite ? 1.25 : 1)),
       dist: 0,
-      speed: kind === 'runner' ? 82 : kind === 'boss' ? 26 : kind === 'flyer' ? 64 : kind === 'siege' ? 30 : 42,
-      reward: kind === 'boss' ? 46 : kind === 'siege' || kind === 'brute' ? 14 : 6,
+      speed: kind === 'runner' ? 82 : kind === 'tyrant' ? 22 : kind === 'boss' ? 26 : kind === 'flyer' ? 64 : kind === 'siege' ? 30 : 42,
+      reward: kind === 'tyrant' ? 80 : kind === 'boss' ? 46 : kind === 'siege' || kind === 'brute' ? 14 : 6,
       flying: kind === 'flyer',
-      siege: kind === 'siege' || kind === 'brute' || kind === 'boss',
+      siege: kind === 'siege' || kind === 'brute' || kind === 'boss' || kind === 'tyrant',
       blocked: 0,
       flash: 0,
       tier: this.tier,
@@ -414,7 +415,7 @@ export class Battle {
     const blocker = this.blockers.find((item) => item.hp > 0 && Math.hypot(item.x - pos.x, item.y - pos.y) < 28);
     if (!blocker) return;
     creep.blocked = 0.05;
-    blocker.hp -= (creep.kind === 'boss' ? 22 : 10) * dt;
+    blocker.hp -= (creep.kind === 'tyrant' ? 30 : creep.kind === 'boss' ? 22 : 10) * dt;
     creep.hp -= 8 * dt;
   }
 
@@ -423,7 +424,7 @@ export class Battle {
     const tower = this.towers.find((item) => Math.hypot(item.x - at.x, item.y - at.y) < 78);
     if (!tower) return;
     const resist = this.items.includes('bracelet') ? 0.7 : 1;
-    tower.hp -= (creep.kind === 'boss' ? 20 : creep.kind === 'siege' ? 14 : 8) * dt * resist;
+    tower.hp -= (creep.kind === 'tyrant' ? 28 : creep.kind === 'boss' ? 20 : creep.kind === 'siege' ? 14 : 8) * dt * resist;
   }
 
   private shoot(dt: number): void {
@@ -503,7 +504,7 @@ export class Battle {
       const pos = pointOnPath(this.map.path, creep.dist);
       return Math.hypot(pos.x - this.hero.x, pos.y - this.hero.y) < 42;
     });
-    if (near.length) this.hero.hp -= (near[0].kind === 'boss' ? 16 : 7) * dt;
+    if (near.length) this.hero.hp -= (near[0].kind === 'tyrant' ? 22 : near[0].kind === 'boss' ? 16 : 7) * dt;
     if (this.items.includes('yablaka')) this.hero.hp = Math.min(this.hero.maxHp, this.hero.hp + 4 * dt);
     if (this.hero.hp <= 0) {
       this.hero.hp = 0;

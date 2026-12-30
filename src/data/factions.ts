@@ -8,7 +8,7 @@ export const FACTIONS: Record<FactionId, Faction> = {
     name: { en: 'Humans', ru: 'Люди' },
     blurb: {
       en: 'Blue banners of RIZHON. Steel, sermons, and horses that cost more than the riders.',
-      ru: 'Синие знамёна РИЖОНА. Сталь, проповеди и кони дороже всадников.',
+      ru: 'Синие знамёна РИЖОНА. Сталь, проповеди и кони дороже седоков.',
     },
     colors: { primary: '#2f5f9a', secondary: '#c9d7ea' },
     defaultHeroId: 'kingPupsik',
@@ -20,7 +20,7 @@ export const FACTIONS: Record<FactionId, Faction> = {
     name: { en: 'Orcs', ru: 'Орки' },
     blurb: {
       en: 'Red war paint, green hides. They hold RIZHON until someone meaner knocks.',
-      ru: 'Красная краска, зелёные шкуры. Держат РИЖОН, пока не постучит кто злее.',
+      ru: 'Красная краска и зелёные шкуры. Держат РИЖОН, пока не придёт кто злее.',
     },
     colors: { primary: '#8f2d2a', secondary: '#3f7a3a' },
     defaultHeroId: 'zaziBazazi',
@@ -32,7 +32,7 @@ export const FACTIONS: Record<FactionId, Faction> = {
     name: { en: 'Aliens', ru: 'Пришельцы' },
     blurb: {
       en: 'Coming soon. The saucer is still looking for parking over RIZHON.',
-      ru: 'Скоро. Тарелка ещё ищет парковку над РИЖОНОМ.',
+      ru: 'Скоро. Тарелка ещё ищет, куда сесть над РИЖОНОМ.',
     },
     colors: { primary: '#6a3a8a', secondary: '#c9a0e8' },
     defaultHeroId: null,
@@ -44,7 +44,7 @@ export const FACTIONS: Record<FactionId, Faction> = {
     name: { en: 'Cyborgs', ru: 'Киборги' },
     blurb: {
       en: 'Coming soon. Half iron, half grudge, zero patience for a demo town.',
-      ru: 'Скоро. Полжелеза, ползлобы, ноль терпения к демо-городу.',
+      ru: 'Скоро. Полжелеза, ползлобы и ноль терпения к этому городу.',
     },
     colors: { primary: '#5a6570', secondary: '#d0d6dc' },
     defaultHeroId: null,

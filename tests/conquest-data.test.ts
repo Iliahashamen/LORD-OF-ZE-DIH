@@ -115,6 +115,7 @@ describe('heroes', () => {
       'PRINCE AZAZA',
       'ILAM DVESTI',
     ]);
+    expect(HERO_IDS.every((id) => HEROES[id].nameRu === HEROES[id].name)).toBe(true);
     expect(defaultHeroId('humans')).toBe('kingPupsik');
     expect(defaultHeroId('orcs')).toBe('zaziBazazi');
     expect(heroById('kingPupsik').unlock).toBe('default');
@@ -157,8 +158,10 @@ describe('relics and currency', () => {
       'BRACELET OF SOFTEN',
     ]);
     for (const id of RELIC_IDS) {
+      expect(RELICS[id].nameRu).toBe(RELICS[id].name);
       expect(RELICS[id].flavor.en.length).toBeGreaterThan(20);
       expect(RELICS[id].flavor.ru.length).toBeGreaterThan(20);
+      expect(RELICS[id].flavor.ru.length).toBeLessThan(80);
       expect(RELICS[id].gems).toBeGreaterThan(0);
     }
   });

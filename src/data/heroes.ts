@@ -6,7 +6,7 @@ const rally = (id: string, en: string, ru: string): Ability => ({
   name: { en, ru },
   desc: {
     en: 'Nearby squads hit harder until the shout dies.',
-    ru: 'Свои рядом бьют злее, пока крик не сядет.',
+    ru: 'Соседние отряды бьют злее, пока крик не стихнет.',
   },
   cooldown: 18,
   duration: 6,
@@ -19,7 +19,7 @@ const charge = (id: string, en: string, ru: string): Ability => ({
   name: { en, ru },
   desc: {
     en: 'The hero and nearby horse slam a line and shove it back.',
-    ru: 'Герой и ближняя конница бьют линию и толкают её назад.',
+    ru: 'Герой и конница рядом бьют строй и отбрасывают его.',
   },
   cooldown: 16,
   duration: 2.4,
@@ -32,7 +32,7 @@ const arrowRain = (id: string, en: string, ru: string): Ability => ({
   name: { en, ru },
   desc: {
     en: 'A dirty rain of shafts on one patch of dirt.',
-    ru: 'Грязный дождь стрел на один клочок земли.',
+    ru: 'Грязный ливень стрел на один клочок земли.',
   },
   cooldown: 20,
   duration: 3.2,
@@ -45,7 +45,7 @@ const heal = (id: string, en: string, ru: string): Ability => ({
   name: { en, ru },
   desc: {
     en: 'Close wounds on the sorriest squad in earshot.',
-    ru: 'Штопает самую битую дружину в пределах ора.',
+    ru: 'Штопает самый битый отряд, который ещё слышно.',
   },
   cooldown: 14,
   duration: 0,
@@ -58,7 +58,7 @@ const warCry = (id: string, en: string, ru: string): Ability => ({
   name: { en, ru },
   desc: {
     en: 'Enemies nearby slow down and remember their mothers.',
-    ru: 'Враги рядом вязнут и вспоминают матерей.',
+    ru: 'Враги рядом вязнут и зовут маму.',
   },
   cooldown: 17,
   duration: 5,
@@ -79,18 +79,18 @@ export const HEROES: Record<HeroId, Hero> = {
   kingPupsik: {
     id: 'kingPupsik',
     name: 'KING PUPSIK',
-    nameRu: 'КИНГ ПУПСИК',
+    nameRu: 'KING PUPSIK',
     faction: 'humans',
     unlock: 'default',
     gemCost: 0,
     blurb: {
       en: 'Default Human hero. Wears the crown like a dare and the aura like a tax.',
-      ru: 'Герой людей по умолчанию. Корону носит как вызов, ауру — как налог.',
+      ru: 'Герой людей по умолчанию. Корону носит назло, ауру — как налог.',
     },
     aura: {
       id: 'royalPresence',
       name: { en: 'Royal Presence', ru: 'Королевская стать' },
-      desc: { en: 'Squads near the king take hits on thicker pride. +2 armor.', ru: 'Дружины у короля держат удар толще. +2 брони.' },
+      desc: { en: 'Squads near the king take hits on thicker pride. +2 armor.', ru: 'Отряды у короля держат удар крепче. +2 брони.' },
       armorAdd: 2,
     },
     abilities: [rally('pupsikRally', 'Royal Rally', 'Королевский сбор'), heal('pupsikHeal', 'Court Blessing', 'Придворное благословение')],
@@ -99,18 +99,18 @@ export const HEROES: Record<HeroId, Hero> = {
   zaziBazazi: {
     id: 'zaziBazazi',
     name: 'ZAZI BAZAZI',
-    nameRu: 'ЗАЗИ БАЗАЗИ',
+    nameRu: 'ZAZI BAZAZI',
     faction: 'orcs',
     unlock: 'default',
     gemCost: 0,
     blurb: {
       en: 'Default Orc hero. Two names, one appetite, zero indoor voice.',
-      ru: 'Герой орков по умолчанию. Два имени, один аппетит, ноль комнатного голоса.',
+      ru: 'Герой орков по умолчанию. Два имени, один жор и ноль тихого голоса.',
     },
     aura: {
       id: 'warlordHunger',
       name: { en: "Warlord's Hunger", ru: 'Голод вождя' },
-      desc: { en: 'The warband smells meat. +10% damage.', ru: 'Ватага чует мясо. +10% урона.' },
+      desc: { en: 'The warband smells meat. +10% damage.', ru: 'Отряды чуют мясо. +10% урона.' },
       damageMul: 1.1,
     },
     abilities: [warCry('zaziCry', 'Bazazi Howl', 'Вой Базази'), charge('zaziCharge', 'Tusk Charge', 'Клыкастый натиск')],
@@ -119,18 +119,18 @@ export const HEROES: Record<HeroId, Hero> = {
   dysonBell: {
     id: 'dysonBell',
     name: 'DYSON BELL',
-    nameRu: 'ДАЙСОН БЕЛЛ',
+    nameRu: 'DYSON BELL',
     faction: 'any',
     unlock: 'gems',
     gemCost: 8,
     blurb: {
       en: 'Rings the hour and the enemy skulls. Buy him with purple gems.',
-      ru: 'Звонит час и вражьи черепа. Покупается за лиловые самоцветы.',
+      ru: 'Звонит час и вражьи черепа. Берётся за фиолетовые камни.',
     },
     aura: {
       id: 'bellTempo',
       name: { en: 'Bell Tempo', ru: 'Темп колокола' },
-      desc: { en: 'Squads swing on the peal. +8% attack speed.', ru: 'Дружины машут в такт звону. +8% скорости атаки.' },
+      desc: { en: 'Squads swing on the peal. +8% attack speed.', ru: 'Отряды машут в такт звону. +8% скорости атаки.' },
       attackSpeedMul: 1.08,
     },
     abilities: [arrowRain('dysonRain', 'Bell Rain', 'Колокольный дождь')],
@@ -139,18 +139,18 @@ export const HEROES: Record<HeroId, Hero> = {
   kirkuDoo: {
     id: 'kirkuDoo',
     name: 'KIRKU DOO',
-    nameRu: 'КИРКУ ДУ',
+    nameRu: 'KIRKU DOO',
     faction: 'any',
     unlock: 'reward',
     gemCost: 7,
     blurb: {
       en: 'Unlocks after the Farms fight, or buy him if patience already died.',
-      ru: 'Открывается после Ферм, или купите, если терпение уже сдохло.',
+      ru: 'Откроется после района Фермы, или купите, если ждать невмоготу.',
     },
     aura: {
       id: 'dustKick',
       name: { en: 'Dust Kick', ru: 'Пыльный пинок' },
-      desc: { en: 'The march gets rude. +10% speed.', ru: 'Марш становится наглым. +10% скорости.' },
+      desc: { en: 'The march gets rude. +10% speed.', ru: 'Поход становится наглым. +10% скорости.' },
       speedMul: 1.1,
     },
     abilities: [charge('kirkuCharge', 'Doo Charge', 'Натиск Ду'), warCry('kirkuCry', 'Kirku Yell', 'Ор Кирку')],
@@ -159,18 +159,18 @@ export const HEROES: Record<HeroId, Hero> = {
   johnBlack: {
     id: 'johnBlack',
     name: 'JOHN BLACK',
-    nameRu: 'ДЖОН БЛЭК',
+    nameRu: 'JOHN BLACK',
     faction: 'any',
     unlock: 'gems',
     gemCost: 10,
     blurb: {
       en: 'A black coat, a blacker joke, and armor that does not laugh.',
-      ru: 'Чёрный плащ, ещё чернее шутка и броня, которая не смеётся.',
+      ru: 'Чёрный плащ, ещё чернее шутка и броня без чувства юмора.',
     },
     aura: {
       id: 'blackSteel',
       name: { en: 'Black Steel', ru: 'Чёрная сталь' },
-      desc: { en: 'Nearby squads wear the mood. +6 armor.', ru: 'Ближние дружины носят это настроение. +6 брони.' },
+      desc: { en: 'Nearby squads wear the mood. +6 armor.', ru: 'Соседние отряды носят это настроение. +6 брони.' },
       armorAdd: 6,
     },
     abilities: [rally('johnRally', 'Black Rally', 'Чёрный сбор'), charge('johnCharge', 'Widow Charge', 'Вдовий натиск')],
@@ -179,13 +179,13 @@ export const HEROES: Record<HeroId, Hero> = {
   princeAzaza: {
     id: 'princeAzaza',
     name: 'PRINCE AZAZA',
-    nameRu: 'ПРИНЦ АЗАЗА',
+    nameRu: 'PRINCE AZAZA',
     faction: 'any',
     unlock: 'reward',
     gemCost: 9,
     blurb: {
       en: 'Soft hands, sharp purse. Reward for taking the Castle gate, or a gem bribe.',
-      ru: 'Мягкие руки, острый кошель. Награда за ворота замка, или взятка самоцветами.',
+      ru: 'Мягкие руки, острый кошель. Награда за ворота или взятка камнями.',
     },
     aura: {
       id: 'softHands',
@@ -199,18 +199,18 @@ export const HEROES: Record<HeroId, Hero> = {
   ilamDvesti: {
     id: 'ilamDvesti',
     name: 'ILAM DVESTI',
-    nameRu: 'ИЛАМ ДВЕСТИ',
+    nameRu: 'ILAM DVESTI',
     faction: 'any',
     unlock: 'gems',
     gemCost: 12,
     blurb: {
       en: 'Counts to two hundred, then looses every shaft he owns.',
-      ru: 'Считает до двухсот, потом спускает все стрелы, что есть.',
+      ru: 'Считает до двухсот и спускает все стрелы, что есть.',
     },
     aura: {
       id: 'twoHundredShafts',
-      name: { en: 'Two Hundred Shafts', ru: 'Двести древков' },
-      desc: { en: 'Bows lean farther. +10% range.', ru: 'Луки тянутся дальше. +10% дальности.' },
+      name: { en: 'Two Hundred Shafts', ru: 'Двести стрел' },
+      desc: { en: 'Bows lean farther. +10% range.', ru: 'Луки бьют дальше. +10% дальности.' },
       rangeMul: 1.1,
     },
     abilities: [arrowRain('ilamRain', 'Dvesti Volley', 'Залп Двести'), warCry('ilamCry', 'Count Cry', 'Крик счёта')],

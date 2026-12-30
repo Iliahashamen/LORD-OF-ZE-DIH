@@ -12,7 +12,7 @@ export const BUILDINGS: Record<BuildingId, BuildingType> = {
     name: { en: 'Farm', ru: 'Ферма' },
     blurb: {
       en: 'Feeds the army. Squads inside the radius eat cheaper on the next march.',
-      ru: 'Кормит войско. Дружины в радиусе дешевле едят в следующем походе.',
+      ru: 'Кормит войско. Отряды в радиусе дешевле едят в походе.',
     },
     cost: 70,
     footprint: { w: 3, h: 3 },
@@ -26,7 +26,7 @@ export const BUILDINGS: Record<BuildingId, BuildingType> = {
     name: { en: 'Market', ru: 'Рынок' },
     blurb: {
       en: 'Turns surplus into gold. Stalls work harder when farms sit inside the radius.',
-      ru: 'Превращает излишек в золото. Лотки злее работают, если фермы стоят в радиусе.',
+      ru: 'Меняет излишек на золото. Лотки злее, если фермы стоят рядом.',
     },
     cost: 90,
     footprint: { w: 3, h: 2 },
@@ -40,7 +40,7 @@ export const BUILDINGS: Record<BuildingId, BuildingType> = {
     name: { en: 'Barracks', ru: 'Казармы' },
     blurb: {
       en: 'Raises squads. One recruit slot, faster if the yard is clear.',
-      ru: 'Растит дружины. Одно место найма, быстрее если двор пуст.',
+      ru: 'Готовит отряды. Одно место найма, быстрее при пустом дворе.',
     },
     cost: 120,
     footprint: { w: 3, h: 3 },
@@ -54,7 +54,7 @@ export const BUILDINGS: Record<BuildingId, BuildingType> = {
     name: { en: 'Tower', ru: 'Башня' },
     blurb: {
       en: 'A stone tooth. Shoots anyone rude enough to walk into the radius.',
-      ru: 'Каменный зуб. Стреляет во всякого, кто нагло вошёл в радиус.',
+      ru: 'Каменный зуб. Бьёт всякого, кто нагло вошёл в радиус.',
     },
     cost: 100,
     footprint: { w: 2, h: 2 },

@@ -207,9 +207,9 @@ def main() -> None:
     trim(keep).save(out / "keep.png")
 
     farms = canvas(248, 140)
-    paste(farms, wheat_patch, 86, 52)
-    paste(farms, farmhouse, 2, 36)
-    paste(farms, house_front, 128, 8)
+    paste(farms, house_front, 0, 10)
+    paste(farms, wheat_patch, 78, 54)
+    paste(farms, farmhouse, 118, 34)
     trim(farms).save(out / "district-farms.png")
 
     hall = canvas(200, 150)

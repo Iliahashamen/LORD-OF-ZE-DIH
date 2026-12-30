@@ -3,7 +3,7 @@ import type { BuildingKind, CampaignState, PlaceableKind, PlacedBuilding } from 
 
 export interface PlaceCheck {
   ok: boolean;
-  reason: 'ok' | 'radius' | 'overlap' | 'bounds' | 'cost' | 'kind';
+  reason: 'ok' | 'radius' | 'overlap' | 'bounds' | 'cost' | 'kind' | 'field';
 }
 
 function dist(ax: number, ay: number, bx: number, by: number): number {
@@ -32,12 +32,17 @@ export function nearField(x: number, y: number): boolean {
   return FIELDS.some((field) => dist(field.x, field.y, x, y) <= field.r + 0.4);
 }
 
+export function onField(x: number, y: number, footprint: number): boolean {
+  return FIELDS.some((field) => dist(field.x, field.y, x, y) < field.r + footprint * 0.12);
+}
+
 export function canPlace(state: CampaignState, kind: PlaceableKind, x: number, y: number): PlaceCheck {
   if (!BUILDINGS[kind] || kind === ('keep' as PlaceableKind)) return { ok: false, reason: 'kind' };
   const foot = footprintOf(kind);
   if (x < foot || y < foot || x > MAP.w - foot || y > MAP.h - foot) return { ok: false, reason: 'bounds' };
   if (!inBuildRadius(state, x, y)) return { ok: false, reason: 'radius' };
   if (state.buildings.some((building) => overlaps(building, x, y, kind))) return { ok: false, reason: 'overlap' };
+  if (onField(x, y, foot)) return { ok: false, reason: 'field' };
   const def = BUILDINGS[kind];
   if (state.resources.gold < def.gold || state.resources.food < def.food) return { ok: false, reason: 'cost' };
   return { ok: true, reason: 'ok' };

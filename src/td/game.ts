@@ -9,6 +9,7 @@ import { drawMap, drawSprite, loadArt } from './art';
 import { biomeForTown, drawBattleScene, drawOverview, finishFrame, paintGround, paintKeep, paintSpot, paintTree, paintWorldFallback } from './scene';
 import { Battle, towerCost, type Faction, type ItemId, type PowerId, type TowerLine } from './battle';
 import { applyIncome, battleTier, clearCampaign, comebackGold, equipItem, freshCampaign, grantDrop, incomeRate, loadCampaign, recruitInTown, spotUnlocked, storeCampaign, townUnlocked, type ConquestSave } from './campaign';
+import { clearCampaign as clearRizhonCampaign, loadCampaign as loadRizhonCampaign } from '../campaign/save';
 import { distanceToPath, placeCheck, type BattleMap } from './path';
 import { drawTilemap, drawTilemapWorld, rectsFromTilemap, roadFromTilemap, tilemapSize } from './tilemap';
 import { snapCamera, stepZoom, tweenZoom } from '../render/projection';
@@ -198,7 +199,8 @@ function renderUi(): void {
   const gold = campaign ? Math.floor(campaign.gold) : 0;
   const soldiers = campaign?.soldiers.filter((soldier) => soldier.alive).length ?? 0;
   if (screen === 'menu') {
-    ui.innerHTML = settingsOpen ? settingsHtml() : `<div class="screen menu-screen koh-menu"><div class="koh-card"><h1 class="koh-title">${t('game.title')}</h1><p class="koh-sub">${t('town.rizhon')}</p><div class="koh-stack">${campaign ? `<button data-act="continue">${t('menu.continue')}</button><div class="koh-row"><button class="ghost" data-act="new">${t('menu.newGame')}</button><button class="ghost" data-act="settings">${t('menu.settings')}</button><button class="ghost" data-act="lang">${getLang() === 'en' ? 'RU' : 'EN'}</button></div>` : `<button data-act="play">${t('menu.play')}</button><button class="ghost" data-act="settings">${t('menu.settings')}</button><button class="ghost" data-act="lang">${getLang() === 'en' ? 'RU' : 'EN'}</button>`}</div></div></div>${confirmNew ? `<div class="screen dim koh-menu"><div class="koh-card"><p>${t('menu.startOverBody')}</p><button data-act="confirm-new">${t('menu.confirm')}</button></div></div>` : ''}`;
+    const saved = campaign || loadRizhonCampaign();
+    ui.innerHTML = settingsOpen ? settingsHtml() : `<div class="screen menu-screen koh-menu"><div class="koh-card"><h1 class="koh-title">${t('game.title')}</h1><p class="koh-sub">${t('town.rizhon')}</p><div class="koh-stack">${saved ? `<button data-act="continue">${t('menu.continue')}</button><div class="koh-row"><button class="ghost" data-act="new">${t('menu.newGame')}</button><button class="ghost" data-act="settings">${t('menu.settings')}</button><button class="ghost" data-act="lang">${getLang() === 'en' ? 'RU' : 'EN'}</button></div>` : `<button data-act="play">${t('menu.play')}</button><button class="ghost" data-act="settings">${t('menu.settings')}</button><button class="ghost" data-act="lang">${getLang() === 'en' ? 'RU' : 'EN'}</button>`}</div></div></div>${confirmNew ? `<div class="screen dim koh-menu"><div class="koh-card"><p>${t('menu.startOverBody')}</p><button data-act="confirm-new">${t('menu.confirm')}</button></div></div>` : ''}`;
   } else if (screen === 'faction') {
     ui.innerHTML = `<div class="screen koh-menu"><div class="koh-card faction-card"><h1 class="koh-title">${t('setup.yourFaction')}</h1><div class="koh-stack"><button data-act="humans">${t('faction.humans')}</button><button data-act="orcs">${t('faction.orcs')}</button><button data-act="easy">${t('setup.easy')}</button><button data-act="normal">${t('setup.normal')}</button><button class="ghost" disabled>${t('faction.aliens')}</button><button class="ghost" disabled>${t('faction.cyborgs')}</button></div></div></div>`;
   } else if (screen === 'world' || screen === 'town') {
@@ -265,10 +267,20 @@ function act(name: string): void {
     if (name === 'new') screen = 'menu';
   } else if (name === 'confirm-new') {
     clearCampaign();
+    clearRizhonCampaign();
     campaign = null;
     confirmNew = false;
     screen = 'faction';
   } else if (name === 'continue') {
+    const rizhon = loadRizhonCampaign();
+    if (rizhon && !campaign) {
+      campaign = freshCampaign(rizhon.faction);
+      save();
+    }
+    if (campaign || rizhon) {
+      openRizhonCampaign();
+      return;
+    }
     collectIncome();
     fitWorldCamera();
     screen = 'world';
@@ -284,8 +296,8 @@ function act(name: string): void {
     campaign.difficulty = difficulty;
     hintStep = 0;
     save();
-    screen = 'world';
-    fitWorldCamera();
+    openRizhonCampaign();
+    return;
   } else if (name === 'menu') {
     collectIncome();
     screen = 'menu';
@@ -405,7 +417,13 @@ function openRizhonCampaign(): void {
   url.search = '';
   url.searchParams.set('campaign', '1');
   url.searchParams.set('town', '1');
-  if (campaign?.faction) url.searchParams.set('faction', campaign.faction);
+  const rizhon = loadRizhonCampaign();
+  const faction = rizhon?.faction ?? campaign?.faction;
+  if (faction) url.searchParams.set('faction', faction);
+  const fast = new URLSearchParams(location.search).get('fast');
+  const qa = new URLSearchParams(location.search).get('qa');
+  if (fast) url.searchParams.set('fast', fast);
+  if (qa) url.searchParams.set('qa', qa);
   location.assign(url.toString());
 }
 

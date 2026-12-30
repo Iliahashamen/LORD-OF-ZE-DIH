@@ -207,14 +207,17 @@ function selectedUnits(): number[] {
 
 function selectedBuilders(): number[] {
   if (!match) return [];
-  return selectedUnits().filter((id) => match!.unit(id)?.kind === 'builder');
+  return selectedUnits().filter((id) => {
+    const unit = match!.unit(id);
+    return unit?.kind === 'builder' && !unit.npc;
+  });
 }
 
 function buildersForBuild(): number[] {
   const selected = selectedBuilders();
   if (selected.length) return selected;
   if (!match) return [];
-  return match.units.filter((u) => u.alive && u.team === 0 && u.kind === 'builder').map((u) => u.id);
+  return match.units.filter((u) => u.alive && u.team === 0 && u.kind === 'builder' && !u.npc).map((u) => u.id);
 }
 
 function selectAt(cx: number, cy: number, additive: boolean): void {

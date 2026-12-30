@@ -204,10 +204,21 @@ function drawTown(): void {
   }
 }
 
+const ITEM_NAMES: Record<string, string> = {
+  ringOfJu: 'RING OF JU',
+  megaBihSword: 'MEGA BIH SWORD',
+  yablaka: 'YABLAKA',
+  braceletOfSoften: 'BRACELET OF SOFTEN',
+};
+
+function itemName(id: string): string {
+  return ITEM_NAMES[id] ?? id.toUpperCase();
+}
+
 function incomeLines(): string {
   if (!state) return '';
   return incomeTick(state).byBuilding
-    .map((row) => `${buildingName(row.kind)} +${row.gold}g +${row.food}f`)
+    .map((row) => `${buildingName(row.kind)} +${row.gold} ${t('camp.goldShort')} +${row.food} ${t('camp.foodShort')}`)
     .join('<br>');
 }
 
@@ -217,7 +228,7 @@ function renderUi(): void {
   } else if (screen === 'town' && state) {
     const camp = state;
     const next = nextDistrict(camp);
-    ui.innerHTML = `<div class="camp-bar"><b>${t('town.rizhon')}</b><span>${t('hud.gold')} ${Math.floor(camp.resources.gold)}</span><span>${t('camp.food')} ${Math.floor(camp.resources.food)}</span><span>${t('hud.gems')} ${camp.resources.gems}</span><span>${t('td.soldiers')} ${livingCount(camp)}</span><button data-act="menu">${t('hud.menu')}</button></div>
+    ui.innerHTML = `<div class="camp-bar"><b>${t('camp.town')}</b><span>${t('hud.gold')} ${Math.floor(camp.resources.gold)}</span><span>${t('camp.food')} ${Math.floor(camp.resources.food)}</span><span>${t('camp.gems')} ${camp.resources.gems}</span><span>${t('camp.squad')} ${livingCount(camp)}</span><button data-act="menu">${t('hud.menu')}</button></div>
       <div class="camp-panel">
         <b>${t('camp.manage')}</b>
         <p>${t('camp.income')}</p>
@@ -232,18 +243,18 @@ function renderUi(): void {
           ${(['infantry', 'archers', 'lancers', 'cavalry'] as SquadType[]).map((type) => `<button data-recruit="${type}">${t(`camp.u.${type}` as MsgKey)} ${recruitCost(camp, type)}</button>`).join('')}
         </div>
         <p>${t('camp.items')}</p>
-        <div class="row">${SHOP.map((item) => `<button data-buy="${item.id}">${item.id} ${item.gems}</button>`).join('')}</div>
-        <span>${camp.bag.join(', ') || t('td.noItems')}</span>
-        <div class="row">${camp.bag.map((item) => `<button data-equip="${item}">${t('td.equip')} ${item}</button>`).join('')}</div>
+        <div class="row">${SHOP.map((item) => `<button data-buy="${item.id}">${itemName(item.id)} ${item.gems}</button>`).join('')}</div>
+        <span>${camp.bag.map(itemName).join(', ') || t('td.noItems')}</span>
+        <div class="row">${camp.bag.map((item) => `<button data-equip="${item}">${t('td.equip')} ${itemName(item)}</button>`).join('')}</div>
         ${camp.won ? `<p>${t('camp.won')}</p>` : `<p>${t('camp.next')}: ${next ? districtName(next) : '—'}</p>`}
       </div>
-      <div class="camp-build">${PLACEABLE.map((kind) => `<button data-build="${kind}">${buildingName(kind)} ${BUILDINGS[kind].gold}g ${BUILDINGS[kind].food}f</button>`).join('')}<button data-act="cancel">${t('camp.cancel')}</button></div>
+      <div class="camp-build">${PLACEABLE.map((kind) => `<button data-build="${kind}">${buildingName(kind)} ${BUILDINGS[kind].gold} ${t('camp.goldShort')} ${BUILDINGS[kind].food} ${t('camp.foodShort')}</button>`).join('')}<button data-act="cancel">${t('camp.cancel')}</button></div>
       ${toast ? `<div class="camp-toast">${toast}</div>` : ''}
       <div class="camp-hint">${placing ? t('camp.placeHint') : t('camp.townHint')}</div>`;
   } else if (screen === 'prep' && state && pending) {
-    ui.innerHTML = `<div class="camp-modal"><div class="card"><h1 class="title">${districtName(pending)}</h1><p>${state.fed ? t('camp.fed') : t('camp.hungry')}</p><p>${t('td.soldiers')} ${livingCount(state)}</p><button data-act="fight">${t('td.fight')}</button><button class="ghost" data-act="town">${t('menu.back')}</button></div></div>`;
+    ui.innerHTML = `<div class="camp-modal"><div class="card"><h1 class="title">${districtName(pending)}</h1><p>${state.fed ? t('camp.fed') : t('camp.hungry')}</p><p>${t('camp.squad')} ${livingCount(state)}</p><button data-act="fight">${t('td.fight')}</button><button class="ghost" data-act="town">${t('menu.back')}</button></div></div>`;
   } else if (screen === 'result' && lastResult) {
-    ui.innerHTML = `<div class="camp-modal"><div class="card"><h1 class="title">${lastResult.won ? t('end.victory') : t('end.defeat')}</h1><p>${t('camp.lost')} ${lastResult.lostSoldiers}</p><p>${t('hud.gold')} +${lastResult.lootGold}</p><p>${t('camp.tick')} +${lastIncome.gold}g +${lastIncome.food}f</p><button data-act="town">${t('td.toTown')}</button></div></div>`;
+    ui.innerHTML = `<div class="camp-modal"><div class="card"><h1 class="title">${lastResult.won ? t('end.victory') : t('end.defeat')}</h1><p>${t('camp.lost')} ${lastResult.lostSoldiers}</p><p>${t('hud.gold')} +${lastResult.lootGold}</p><p>${t('camp.tick')} +${lastIncome.gold} ${t('camp.goldShort')} +${lastIncome.food} ${t('camp.foodShort')}</p><button data-act="town">${t('td.toTown')}</button></div></div>`;
   }
   paintUi(ui);
   bindUi();

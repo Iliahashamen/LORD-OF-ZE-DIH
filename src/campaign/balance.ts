@@ -36,7 +36,7 @@ export const FIELDS = [
 
 export const DISTRICT_POS: Record<DistrictId, { x: number; y: number }> = {
   farms: { x: 8.6, y: 4.2 },
-  hall: { x: 11.2, y: 2.4 },
+  hall: { x: 10.4, y: 2.8 },
 };
 
 export interface BuildingDef {

@@ -41,7 +41,7 @@ import { drawSprite, drawTile, loadCampaignSprites } from './sprites';
 import { freshCampaign } from './state';
 import type { BattleResult, CampaignState, DistrictId, PlaceableKind, SquadType } from './types';
 
-type Screen = 'menu' | 'town' | 'prep' | 'result';
+type Screen = 'menu' | 'faction' | 'town' | 'prep' | 'battle' | 'result';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const ui = document.querySelector<HTMLDivElement>('#ui')!;
@@ -265,7 +265,11 @@ function incomeLines(): string {
 
 function renderUi(): void {
   if (screen === 'menu') {
-    ui.innerHTML = `<div class="screen menu-screen"><div class="menu-card panel"><h1 class="title">${t('game.title')}</h1><div class="stack">${state ? `<button data-act="continue">${t('menu.continue')}</button><button class="ghost" data-act="new">${t('menu.newGame')}</button>` : `<button data-act="play">${t('menu.play')}</button>`}<button class="ghost" data-act="lang">${getLang() === 'en' ? 'RU' : 'EN'}</button></div></div></div>${confirmNew ? `<div class="camp-modal"><div class="card"><p>${t('menu.startOverBody')}</p><button data-act="confirm-new">${t('menu.confirm')}</button></div></div>` : ''}`;
+    ui.innerHTML = `<div class="screen menu-screen"><div class="menu-card panel"><h1 class="title">${t('game.title')}</h1><div class="stack">${state ? `<button data-act="continue">${t('menu.continue')}</button><button class="ghost" data-act="new">${t('menu.newGame')}</button>` : `<button data-act="play">${t('menu.play')}</button>`}<button class="ghost" data-act="credits">${t('menu.credits')}</button><button class="ghost" data-act="lang">${getLang() === 'en' ? 'RU' : 'EN'}</button></div></div></div>${confirmNew ? `<div class="camp-modal"><div class="card"><p>${t('menu.startOverBody')}</p><button data-act="confirm-new">${t('menu.confirm')}</button></div></div>` : ''}`;
+  } else if (screen === 'faction') {
+    ui.innerHTML = `<div class="screen"><div class="menu-card panel faction-card"><h1 class="title">${t('setup.yourFaction')}</h1><div class="stack"><button data-act="humans">${t('faction.humans')}</button><button data-act="orcs">${t('faction.orcs')}</button></div></div></div>`;
+  } else if (screen === 'battle') {
+    ui.innerHTML = '';
   } else if (screen === 'town' && state) {
     const camp = state;
     const next = nextDistrict(camp);
@@ -356,7 +360,9 @@ function equip(id: string): void {
 
 function act(name: string): void {
   if (name === 'play') {
-    state = freshCampaign();
+    screen = 'faction';
+  } else if (name === 'humans' || name === 'orcs') {
+    state = freshCampaign(name);
     save();
     screen = 'town';
     lookAtCamp();
@@ -366,11 +372,14 @@ function act(name: string): void {
   } else if (name === 'new') confirmNew = true;
   else if (name === 'confirm-new') {
     clearCampaign();
-    state = freshCampaign();
-    save();
+    state = null;
     confirmNew = false;
-    screen = 'town';
-    lookAtCamp();
+    screen = 'faction';
+  } else if (name === 'credits') {
+    ui.innerHTML = `<div class="screen menu-screen"><div class="menu-card panel"><h1 class="title">${t('menu.credits')}</h1><p>${t('credits.body')}</p><button data-act="menu">${t('menu.back')}</button></div></div>`;
+    paintUi(ui);
+    ui.querySelectorAll<HTMLElement>('[data-act]').forEach((el) => el.addEventListener('click', () => act(el.dataset.act!)));
+    return;
   } else if (name === 'lang') {
     settings.lang = getLang() === 'en' ? 'ru' : 'en';
     setLang(settings.lang);
@@ -580,7 +589,7 @@ export function bootCampaign(): void {
     }
     clampCamera(cam, { minX: 0, minY: 0, maxX: MAP.w, maxY: MAP.h }, view());
     if (screen === 'town' || screen === 'prep' || screen === 'result') drawTown();
-    else {
+    else if (screen !== 'battle') {
       ctx.fillStyle = '#1a120e';
       ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
     }
@@ -599,4 +608,22 @@ export function bootCampaign(): void {
       renderUi();
     },
   };
+}
+
+export function getCampaignState(): CampaignState | null {
+  return state;
+}
+
+export function enterBattleView(): void {
+  screen = 'battle';
+  placing = null;
+  ui.innerHTML = '';
+}
+
+export function showTown(): void {
+  if (!state) state = freshCampaign();
+  if (!state.faction) state.faction = 'humans';
+  screen = 'town';
+  lookAtCamp();
+  renderUi();
 }

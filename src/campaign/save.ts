@@ -38,11 +38,17 @@ export function loadCampaign(): CampaignState | null {
     const raw = readStore();
     if (raw) {
       const parsed = JSON.parse(raw) as CampaignState;
-      if (isCampaignState(parsed)) return parsed;
+      if (isCampaignState(parsed)) {
+        if (parsed.faction !== 'orcs') parsed.faction = 'humans';
+        return parsed;
+      }
     }
     const match = loadMatch();
     const nested = (match as MatchSave & { campaign?: CampaignState } | null)?.campaign;
-    if (nested && isCampaignState(nested)) return nested;
+    if (nested && isCampaignState(nested)) {
+      if (nested.faction !== 'orcs') nested.faction = 'humans';
+      return nested;
+    }
     return null;
   } catch {
     return null;

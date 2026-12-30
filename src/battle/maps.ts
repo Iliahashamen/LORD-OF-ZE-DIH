@@ -15,7 +15,15 @@ export function battleMapFor(districtId: DistrictId): BattleMap {
       id: 'hall',
       width: 32,
       height: 24,
-      obstacles: [...wall, { x: 24, y: 10, kind: 'building' }, { x: 8, y: 4, kind: 'rock' }, { x: 10, y: 18, kind: 'tree' }],
+      obstacles: [
+        ...wall,
+        { x: 24, y: 7, kind: 'building' },
+        { x: 26, y: 14, kind: 'building' },
+        { x: 22, y: 16, kind: 'building' },
+        { x: 8, y: 4, kind: 'tree' },
+        { x: 10, y: 18, kind: 'tree' },
+        { x: 6, y: 12, kind: 'tree' },
+      ],
     };
   }
   if (districtId === 'market') {

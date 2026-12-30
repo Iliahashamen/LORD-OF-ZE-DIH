@@ -25,6 +25,8 @@ export const ru: Record<MsgKey, string> = {
   'menu.confirm': 'Сжечь и начать',
   'menu.keep': 'Оставить как есть',
   'menu.back': 'Назад',
+  'menu.credits': 'Титры',
+  'credits.body': 'Тайлсеты Reiner Prokein, reinerstilesets.de. Портреты Wesnoth, GPL-2.0-or-later. Old Standard и Cormorant, SIL OFL. Three.js, MIT.',
   'menu.language': 'Язык',
   'setup.title': 'Схватка',
   'setup.map': 'Карта',

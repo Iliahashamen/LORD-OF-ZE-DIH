@@ -2,9 +2,10 @@ import { DISTRICTS, START, START_SQUADS } from './balance';
 import { startingKeep } from './buildings';
 import type { CampaignState } from './types';
 
-export function freshCampaign(): CampaignState {
+export function freshCampaign(faction: 'humans' | 'orcs' = 'humans'): CampaignState {
   return {
     v: 2,
+    faction,
     resources: { ...START },
     roster: { squads: START_SQUADS.map((squad) => ({ ...squad })) },
     districts: DISTRICTS.map((district) => ({

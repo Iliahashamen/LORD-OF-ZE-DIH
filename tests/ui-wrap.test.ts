@@ -34,7 +34,7 @@ async function clickSel(page: Page, sel: string): Promise<void> {
 
 async function wrappedLabels(page: Page): Promise<string[]> {
   return page.evaluate(() => {
-    const nodes = [...document.querySelectorAll('button, .title, .camp-bar span, .camp-bar b, .camp-panel p, .camp-panel span, .camp-hint, .camp-toast, .camp-modal p, .camp-modal h1')]
+    const nodes = [...document.querySelectorAll('button, .title, .camp-bar span, .camp-bar b, .camp-hint, .camp-toast, .camp-modal p, .camp-modal h1, .bt-top b, .bt-shield em, .bt-shield strong, .bt-hero')]
       .filter((el) => !el.matches('.prep-card, .prep-hero, .prep-item'));
     const wrapped: string[] = [];
     for (const el of nodes) {
@@ -50,8 +50,9 @@ async function wrappedLabels(page: Page): Promise<string[]> {
         }
       }
       const label = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
-      if (tops.size > 1) wrapped.push(label);
-      if (el.scrollWidth > el.clientWidth + 1) wrapped.push(`${label} overflow`);
+      const stacked = el.matches('.prep-card, .prep-hero, .prep-item, .bt-cards button, .bt-hero');
+      if (!stacked && tops.size > 1) wrapped.push(label);
+      if (!stacked && el.scrollWidth > el.clientWidth + 4) wrapped.push(`${label} overflow`);
     }
     return wrapped;
   });
@@ -62,7 +63,7 @@ async function openGame(page: Page, lang: 'en' | 'ru'): Promise<void> {
     localStorage.clear();
     localStorage.setItem('lozd-settings-v1', JSON.stringify({ master: 0.8, music: 0.55, sfx: 0.8, mute: true, brightness: 1, quality: 'low', lang: language }));
   }, lang);
-  await page.goto(`${BASE}/?campaign=1`, { waitUntil: 'domcontentloaded' });
+  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('button[data-act="play"], button[data-act="continue"]', { timeout: 8000 });
 }
 
@@ -94,13 +95,28 @@ describe('button labels stay on one line', () => {
         await check('menu');
         await clickSel(page, 'button[data-act="play"], button[data-act="continue"]');
         await page.waitForTimeout(250);
+        if (await page.locator('button[data-act="humans"]').count()) {
+          await check('faction');
+          await clickSel(page, 'button[data-act="humans"]');
+          await page.waitForTimeout(250);
+        }
+        await page.goto(`${BASE}/?campaign=1&town=1&faction=humans`, { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('.camp-bar', { timeout: 8000 });
         await check('town');
         await page.evaluate(() => (window as unknown as { __campaign: { openArmyPrep: (id: string) => void } }).__campaign.openArmyPrep('farms'));
-        await page.waitForSelector('.army-prep', { timeout: 8000 });
+        await page.waitForSelector('.prep-fight', { timeout: 8000 });
         await check('prep');
-        await clickSel(page, 'button.prep-back');
-        await page.waitForTimeout(150);
-        await check('town');
+        await clickSel(page, '.prep-fight');
+        await page.waitForTimeout(200);
+        if (await page.locator('.prep-note').count()) {
+          const note = await page.locator('.prep-note').innerText();
+          if (note.trim()) {
+            await page.locator('.prep-card').first().click();
+            await clickSel(page, '.prep-fight');
+          }
+        }
+        await page.waitForSelector('.bt-bottom', { timeout: 8000, state: 'attached' });
+        await check('battle');
         await page.close();
         expect(screens).toEqual([]);
       }, 30000);

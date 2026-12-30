@@ -23,6 +23,8 @@ export const en = {
   'menu.confirm': 'Start over',
   'menu.keep': 'Keep playing',
   'menu.back': 'Back',
+  'menu.credits': 'Credits',
+  'credits.body': "Reiner's Tilesets by Reiner Prokein, reinerstilesets.de. Wesnoth portraits, GPL-2.0-or-later. Old Standard and Cormorant, SIL OFL. Three.js, MIT.",
   'menu.language': 'Language',
   'setup.title': 'Skirmish',
   'setup.map': 'Map',

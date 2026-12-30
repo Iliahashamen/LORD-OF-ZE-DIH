@@ -14,8 +14,9 @@ Used files live under public/assets/craftpix/.
 Authored WebP sprites and ground tiles for the skirmish renderer live under public/assets/ground/, public/assets/world/, public/assets/buildings/, and public/assets/units/. The stump sprite is derived from the CraftPix summer tileset.
 
 Fonts, self-hosted subsets in public/fonts/
-- Press Start 2P, CodeMan38. Pixel body text for menus, HUD, hints, and buttons, with Latin and Cyrillic. SIL Open Font License 1.1. License text: public/fonts/OFL-PressStart2P.txt
-- Fantasy Warrior, Douglas Vautour (Burpy Fresh). Pixel display titles with Latin and Cyrillic. CC BY 4.0. License text: public/fonts/LICENSE-FantasyWarrior.txt
+- Old Standard TT, SIL Open Font License 1.1. Body text with Latin and Cyrillic. License text: public/fonts/licenses/OFL-OldStandardTT.txt
+- Cormorant, SIL Open Font License 1.1. Display titles with Latin and Cyrillic. License text: public/fonts/licenses/OFL-CormorantSC.txt
+- Press Start 2P and Fantasy Warrior remain in public/fonts/ from the earlier pixel interface and are no longer the active UI faces.
 
 Three.js
 MIT License
@@ -24,13 +25,14 @@ https://github.com/mrdoob/three.js
 All sound is generated in the browser with the Web Audio API. No audio files are bundled.
 
 Reiner's Tilesets
-Reiner "Tiles" Prokein. Free for non-commercial and commercial use; credit requested for commercial use.
-https://www.reinerstilesets.de/graphics/lizenz/
-Army prep and battle card portraits live under public/assets/portraits/.
-They are south-facing crops of the soldier, swordsman, archer, knight, cavalry, monk, orc, and barbarian king sheets, set on dark stone.
-RIZHON campaign town sprites live under public/assets/campaign/. License note: public/assets/campaign/licenses/reiner-tilesets.txt
+Reiner "Tiles" Prokein
+https://www.reinerstilesets.de/
+License: https://www.reinerstilesets.de/graphics/lizenz/
+Free for non-commercial and commercial use. Credit requested for commercial use. Modification allowed. Do not redistribute the raw assets on resource sites.
+Battle units, walls, gatehouse, houses, wheat field, ladder, and banners live under public/assets/battle/reiner/.
 
 The Battle for Wesnoth
-GPL-2.0-or-later item art from the Wesnoth project.
+GPL-2.0-or-later unit, hero, and item portraits from the Wesnoth project.
 Source: https://github.com/wesnoth/wesnoth
-Used files live under public/assets/wesnoth/. License text: public/assets/wesnoth/COPYING
+Used files live under public/assets/wesnoth/.
+Portraits use the Wesnoth top-down 3/4 view. Knights currently use the Heavy Infantry sprite because the loyalist set has no horse frame in that folder. Wolf riders use the Goblin Direwolf Rider. The Orc shaman uses the Troll Shaman.

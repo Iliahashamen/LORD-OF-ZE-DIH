@@ -16,6 +16,7 @@ import {
 import { demoBattle } from './demo';
 import { drawBattle, drawMinimap, worldToScreen } from './render';
 import { BattleSim } from './sim';
+import { loadBattleArt } from './sprites';
 import type { BattleConfig, BattleResultHandler } from './types';
 
 export type { BattleConfig, BattleResult, BattleResultHandler } from './types';
@@ -34,6 +35,7 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
   const sim = new BattleSim(config);
   const map = mapPixels(config.map.width, config.map.height);
   const cam: Camera = createCamera(map.w, map.h, window.innerWidth, window.innerHeight);
+  void loadBattleArt();
   const keys = new Set<string>();
   let pointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
   let drag: { x: number; y: number; cx: number; cy: number } | null = null;
@@ -48,7 +50,10 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
     canvas.style.width = `${window.innerWidth}px`;
     canvas.style.height = `${window.innerHeight}px`;
     ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    cam.goalX = cam.x;
+    cam.goalY = cam.y;
   };
 
   const paintHud = () => {
@@ -61,9 +66,9 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
       const portrait = id === 'hero'
         ? (orc ? 'card-boss' : 'card-hero')
         : orc ? 'card-orc' : `card-${kind}`;
-      return `<button data-squad="${id}" class="${sim.selected === id ? 'pick' : ''}"><img src="./assets/portraits/${portrait}.png" alt="" /><span>${index + 1} ${kind}</span><span>${live.length}</span></button>`;
+      return `<button data-squad="${id}" class="${sim.selected === id ? 'pick' : ''}"><img src="./assets/portraits/${portrait}.png" alt="" /><span>${index + 1} ${kind}</span><span data-live>${live.length}</span></button>`;
     }).join('');
-    ui.innerHTML = `<div class="bt-top"><div class="bt-shield">${player}</div><b>${config.districtId.toUpperCase()}</b><div class="bt-shield enemy">${enemy}</div></div>
+    ui.innerHTML = `<div class="bt-top"><div class="bt-shield"><em>Attacker</em><strong data-count="player">${player}</strong></div><b>${config.districtId === 'hall' ? 'CASTLE GATE' : config.districtId.toUpperCase()}</b><div class="bt-shield enemy"><em>Defender</em><strong data-count="enemy">${enemy}</strong></div></div>
       <div class="bt-bottom"><div class="bt-hero">${config.hero.name}</div><div class="bt-cards">${cards}</div><button data-ability="1">Ability</button><canvas class="bt-minimap" width="160" height="96"></canvas></div>
       ${sim.result ? `<div class="bt-end"><p>${sim.result.won ? 'Victory' : 'Defeat'}</p><button data-done="1">Continue</button></div>` : ''}`;
     ui.querySelectorAll<HTMLElement>('[data-squad]').forEach((el) => el.addEventListener('click', () => {
@@ -152,6 +157,17 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
     if (keys.has('s') || keys.has('arrowdown') || pointer.y > window.innerHeight - 18) panCamera(cam, 0, pan);
     tickCamera(cam, dt, map.w, map.h, window.innerWidth, window.innerHeight);
     drawBattle(ctx, sim, cam, window.innerWidth, window.innerHeight);
+    const playerCount = sim.fighters.filter((unit) => unit.side === 'player' && unit.alive).length;
+    const enemyCount = sim.fighters.filter((unit) => unit.side === 'enemy' && unit.alive).length;
+    const playerEl = ui.querySelector('[data-count="player"]');
+    const enemyEl = ui.querySelector('[data-count="enemy"]');
+    if (playerEl) playerEl.textContent = String(playerCount);
+    if (enemyEl) enemyEl.textContent = String(enemyCount);
+    ui.querySelectorAll<HTMLElement>('[data-squad]').forEach((el) => {
+      const live = sim.fighters.filter((unit) => unit.squadId === el.dataset.squad && unit.alive).length;
+      const count = el.querySelector('[data-live]');
+      if (count) count.textContent = String(live);
+    });
     const mini = ui.querySelector<HTMLCanvasElement>('.bt-minimap');
     if (mini) drawMinimap(mini.getContext('2d')!, sim, mini.width, mini.height, cam, window.innerWidth, window.innerHeight);
     if (sim.result && !ui.querySelector('.bt-end')) paintHud();
@@ -193,7 +209,7 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
 }
 
 export function bootBattlePreview(district: string): void {
-  const id = district === 'hall' ? 'hall' : 'farms';
+  const id = district === 'hall' || district === 'castle-gate' || district === 'castle' || district === 'gate' ? 'hall' : 'farms';
   startBattle(demoBattle(id), () => {
     bootBattlePreview(id);
   });

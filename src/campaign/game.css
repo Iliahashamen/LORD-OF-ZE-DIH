@@ -66,7 +66,13 @@
   font-size: 14px;
 }
 .camp-toast { top: 56px; }
-.camp-hint { bottom: 72px; }
+.camp-hint {
+  bottom: 72px;
+  max-width: min(560px, calc(100vw - 32px));
+  white-space: normal;
+  text-align: center;
+  line-height: 1.3;
+}
 .camp-panel p, .camp-panel span, .camp-income {
   display: block;
   margin: 4px 0;

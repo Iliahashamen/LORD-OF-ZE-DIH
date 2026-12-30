@@ -79,7 +79,7 @@ export function armyPrepContext(state: CampaignState, faction: PlayableFactionId
 function fieldSquad(squad: ConquestBattleConfig['playerSquads'][number]): BattleSquad {
   return {
     id: squad.id,
-    kind: squad.kind === 'hero' || squad.kind === 'boss' ? 'warrior' : squad.kind,
+    kind: squad.kind,
     soldiers: squad.soldiers.map((soldier) => ({ ...soldier })),
   };
 }

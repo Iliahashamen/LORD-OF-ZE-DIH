@@ -106,14 +106,14 @@ export class BattleSim {
     this.heroId = resolveHeroId(config.hero.id);
     this.relics = resolveRelics(config.items);
     this.abilityCooldowns = heroAbilities(this.heroId).map(() => 0);
-    this.spawn(config.playerSquads, 'player', 4);
+    this.spawn(config.playerSquads, 'player', 7);
     this.fighters.push({
       id: 'hero',
       squadId: 'hero',
       soldierId: config.hero.id,
       side: 'player',
       kind: 'hero',
-      x: 3.2,
+      x: 6.2,
       y: 12,
       hp: config.hero.hp,
       maxHp: config.hero.maxHp,
@@ -125,9 +125,9 @@ export class BattleSim {
       swing: 0,
       fade: 1,
     });
-    this.orders.set('hero', { x: 8, y: 12, target: null });
     this.spawn(config.enemySquads, 'enemy', 26);
     this.selected = config.playerSquads[0]?.id ?? 'hero';
+    this.advanceIdleSquads();
     this.applyYablaka();
   }
 
@@ -179,6 +179,7 @@ export class BattleSim {
     this.cryLeft = Math.max(0, this.cryLeft - dt);
     this.tickRain(dt);
     this.thinkEnemy();
+    this.advanceIdleSquads();
     for (const squadId of this.orders.keys()) this.steer(squadId, dt);
     for (const unit of this.fighters) {
       if (!unit.alive) {
@@ -202,6 +203,8 @@ export class BattleSim {
   private spawn(squads: BattleSquad[], side: Side, originX: number): void {
     squads.forEach((squad, squadIndex) => {
       const slots = formationSlots(squad.soldiers.length, formationOf(squad.kind, squad.formation), side === 'player' ? 0 : 4);
+      const midX = slots.reduce((sum, slot) => sum + slot.x, 0) / Math.max(1, slots.length);
+      const midY = slots.reduce((sum, slot) => sum + slot.y, 0) / Math.max(1, slots.length);
       squad.soldiers.forEach((soldier, index) => {
         const slot = slots[index] ?? { x: 0, y: 0 };
         this.fighters.push({
@@ -210,8 +213,8 @@ export class BattleSim {
           soldierId: soldier.id,
           side,
           kind: squad.kind,
-          x: originX + slot.x,
-          y: 6 + squadIndex * 2.4 + slot.y,
+          x: originX + slot.x - midX,
+          y: 8 + squadIndex * 2.4 + slot.y - midY,
           hp: soldier.hp,
           maxHp: soldier.maxHp,
           facing: side === 'player' ? 0 : 4,
@@ -223,12 +226,36 @@ export class BattleSim {
           fade: 1,
         });
       });
-      this.orders.set(squad.id, { x: originX + (side === 'player' ? 5 : -5), y: 6 + squadIndex * 2.4, target: null });
+      if (side === 'enemy') this.orders.set(squad.id, { x: originX - 6, y: 8 + squadIndex * 2.2, target: null });
     });
   }
 
   private aliveIn(squadId: string): boolean {
     return this.fighters.some((unit) => unit.squadId === squadId && unit.alive);
+  }
+
+  private advanceIdleSquads(): void {
+    const playerIds = [...new Set(this.fighters.filter((unit) => unit.side === 'player' && unit.alive).map((unit) => unit.squadId))];
+    for (const squadId of playerIds) {
+      const order = this.orders.get(squadId);
+      if (order && !order.target) continue;
+      if (order?.target && this.fighters.some((unit) => unit.squadId === order.target && unit.alive)) continue;
+      const members = this.fighters.filter((unit) => unit.squadId === squadId && unit.alive);
+      if (!members.length) continue;
+      const cx = members.reduce((sum, unit) => sum + unit.x, 0) / members.length;
+      const cy = members.reduce((sum, unit) => sum + unit.y, 0) / members.length;
+      let best: Fighter | null = null;
+      let bestDist = Infinity;
+      for (const unit of this.fighters) {
+        if (unit.side !== 'enemy' || !unit.alive) continue;
+        const dist = Math.hypot(unit.x - cx, unit.y - cy);
+        if (dist < bestDist) {
+          best = unit;
+          bestDist = dist;
+        }
+      }
+      if (best) this.orders.set(squadId, { x: best.x, y: best.y, target: best.squadId });
+    }
   }
 
   private thinkEnemy(): void {
@@ -275,18 +302,22 @@ export class BattleSim {
     const step = dist > hold ? Math.min(dist - hold, speed * dt) : 0;
     const nx = dist > 0 ? cx + (dx / dist) * step : cx;
     const ny = dist > 0 ? cy + (dy / dist) * step : cy;
+    const advanceX = nx - cx;
+    const advanceY = ny - cy;
     members.forEach((unit, index) => {
+      unit.x += advanceX;
+      unit.y += advanceY;
       const slot = slots[index] ?? { x: 0, y: 0 };
       const mx = nx + slot.x - unit.x;
       const my = ny + slot.y - unit.y;
       const md = Math.hypot(mx, my);
-      unit.moving = md > 0.04;
+      unit.moving = step > 0.01 || md > 0.04;
       if (md > 0.02) {
-        const walk = Math.min(md, this.moveSpeed(unit) * dt * 1.2);
+        const walk = Math.min(md, this.moveSpeed(unit) * dt * 0.45);
         unit.x += (mx / md) * walk;
         unit.y += (my / md) * walk;
-        unit.facing = facing8(mx, my, unit.facing);
       }
+      if (step > 0.01) unit.facing = facing;
       this.bump(unit);
     });
   }
@@ -314,8 +345,8 @@ export class BattleSim {
         unit.y += dy * push;
       }
     }
-    unit.x = Math.max(1, Math.min(this.config.map.width - 1, unit.x));
-    unit.y = Math.max(1, Math.min(this.config.map.height - 1, unit.y));
+    unit.x = Math.max(0.6, Math.min(this.config.map.width - 0.6, unit.x));
+    unit.y = Math.max(0.6, Math.min(this.config.map.height - 0.6, unit.y));
   }
 
   private act(unit: Fighter): void {

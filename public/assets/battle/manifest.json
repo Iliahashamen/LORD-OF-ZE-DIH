@@ -1,0 +1,42 @@
+{
+  "kit": "reiner",
+  "root": "reiner",
+  "filter": "linear",
+  "maxSourceScale": 1,
+  "atlas": "atlas.json",
+  "units": {
+    "player.warrior": "units/knight_blue_blue.json",
+    "player.archer": "units/archer_blue_blue.json",
+    "player.lancer": "units/cavalry_neutral.json",
+    "player.monk": "units/healer_monk_neutral.json",
+    "player.pawn": "units/soldier_blue.json",
+    "player.hero": "units/hero_barbarian_king_neutral.json",
+    "player.boss": "units/knight_blue_blue.json",
+    "enemy.warrior": "units/knight_red_red.json",
+    "enemy.archer": "units/archer_red_red.json",
+    "enemy.lancer": "units/cavalry_neutral.json",
+    "enemy.monk": "units/healer_monk_neutral.json",
+    "enemy.pawn": "units/orc_neutral.json",
+    "enemy.hero": "units/swordsman_red_neutral.json",
+    "enemy.boss": "units/orc_neutral.json"
+  },
+  "terrain": {
+    "grass": "grass",
+    "dirt": "dirt",
+    "wheat": "wheat"
+  },
+  "props": {
+    "wall": "wall",
+    "tower": "tower",
+    "gate": "gate",
+    "gateOpen": "gateOpen",
+    "house": "house",
+    "houseB": "houseB",
+    "houseC": "houseC",
+    "tree": "tree",
+    "treeSmall": "treeSmall",
+    "ladder": "ladder",
+    "banner": "banner",
+    "bannerEnemy": "bannerEnemy"
+  }
+}

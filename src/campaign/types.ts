@@ -56,6 +56,7 @@ export interface BattleResult {
 
 export interface CampaignState {
   v: 2;
+  faction: 'humans' | 'orcs';
   resources: Resources;
   roster: Roster;
   districts: District[];

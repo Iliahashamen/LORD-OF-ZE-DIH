@@ -21,6 +21,17 @@ describe('top-down battle', () => {
     expect(formationSlots(4, 'block', 2)).toHaveLength(4);
   });
 
+  it('advances warriors and pawns toward the enemy instead of the left edge', () => {
+    const sim = new BattleSim(demoBattle('farms'));
+    const start = sim.fighters.filter((unit) => unit.side === 'player' && (unit.kind === 'warrior' || unit.kind === 'pawn'));
+    const startX = start.reduce((sum, unit) => sum + unit.x, 0) / start.length;
+    for (let i = 0; i < 30; i++) sim.tick(0.05);
+    const later = sim.fighters.filter((unit) => unit.alive && unit.side === 'player' && (unit.kind === 'warrior' || unit.kind === 'pawn'));
+    const laterX = later.reduce((sum, unit) => sum + unit.x, 0) / later.length;
+    expect(laterX).toBeGreaterThan(startX + 1);
+    expect(Math.min(...later.map((unit) => unit.x))).toBeGreaterThan(3);
+  });
+
   it('ships a wall and gate on the Town Hall map', () => {
     const map = battleMapFor('hall');
     expect(map.obstacles.some((item) => item.kind === 'wall')).toBe(true);

@@ -20,8 +20,10 @@ export function applyUiTheme(): void {
     const style = document.createElement('style');
     style.id = 'lozd-fonts';
     style.textContent = `
-      @font-face { font-family: 'Lozd Pixel'; src: url('${href('press-start-2p.woff2')}') format('woff2'); font-weight: 400; font-style: normal; font-display: block; }
-      @font-face { font-family: 'Lozd Display'; src: url('${href('fantasy-warrior.woff2')}') format('woff2'); font-weight: 400; font-style: normal; font-display: block; }
+      @font-face { font-family: 'Lozd Text'; src: url('${href('text-latin-cyr-400.woff2')}') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+      @font-face { font-family: 'Lozd Text'; src: url('${href('text-latin-cyr-700.woff2')}') format('woff2'); font-weight: 700; font-style: normal; font-display: swap; }
+      @font-face { font-family: 'Lozd Display'; src: url('${href('display-latin-cyr.woff2')}') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+      @font-face { font-family: 'Lozd Pixel'; src: url('${href('press-start-2p.woff2')}') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
     `;
     document.head.appendChild(style);
   }

@@ -381,6 +381,7 @@ export const en = {
   'camp.why.bounds': 'Outside the map.',
   'camp.why.cost': 'Not enough gold or food.',
   'camp.why.kind': 'Cannot place that.',
+  'camp.why.field': 'Keep buildings off the wheat fields.',
   'camp.fx.farm': '+6 food, +10 by a field',
   'camp.fx.market': '+10 gold each fight',
   'camp.fx.barracks': 'Cheaper recruits, unlocks lances',

@@ -21,7 +21,7 @@ describe('campaign economy', () => {
     const keepOnly = incomeTick(state);
     expect(keepOnly.gold).toBe(8);
     expect(keepOnly.food).toBe(4);
-    expect(placeBuilding(state, 'farm', 1.4, 4.4)).toBe(true);
+    expect(placeBuilding(state, 'farm', 2.45, 3.15)).toBe(true);
     expect(START.gold).toBeGreaterThanOrEqual(150);
     const farm = state.buildings.find((building) => building.kind === 'farm')!;
     expect(farmFood(farm)).toBe(10);
@@ -43,6 +43,7 @@ describe('campaign economy', () => {
     expect(canPlace(state, 'farm', 3.2, 7.4).reason).toBe('overlap');
     expect(canPlace(state, 'tower', 12.5, 10.5).reason).toBe('radius');
     expect(canPlace(state, 'farm', 0.2, 0.2).reason).toBe('bounds');
+    expect(canPlace(state, 'tower', 1.25, 2.35).reason).toBe('field');
     expect(placeBuilding(state, 'farm', 5.7, 6.3)).toBe(true);
     expect(canPlace(state, 'market', 5.8, 6.4).ok).toBe(false);
     expect(canPlace(state, 'tower', 5.7, 7.9).reason).toBe('overlap');
@@ -120,7 +121,7 @@ describe('campaign economy', () => {
 
   it('supports a two-district run without stalling or flooding the treasury', () => {
     const state = freshCampaign();
-    expect(placeBuilding(state, 'farm', 1.4, 4.4)).toBe(true);
+    expect(placeBuilding(state, 'farm', 2.45, 3.15)).toBe(true);
     expect(placeBuilding(state, 'market', 6.0, 7.4)).toBe(true);
     expect(feedArmy(state)).toBe(true);
     applyBattleResult(state, {
@@ -134,7 +135,7 @@ describe('campaign economy', () => {
     expect(state.resources.gold).toBeGreaterThan(40);
     expect(state.resources.gold).toBeLessThan(280);
     expect(recruit(state, 'infantry')).toBe(true);
-    expect(placeBuilding(state, 'barracks', 5.0, 10.0)).toBe(true);
+    expect(placeBuilding(state, 'barracks', 8.4, 9.2)).toBe(true);
     expect(placeBuilding(state, 'tower', 1.6, 9.8)).toBe(true);
     expect(feedArmy(state)).toBe(true);
     applyBattleResult(state, {

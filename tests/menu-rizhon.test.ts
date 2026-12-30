@@ -58,18 +58,6 @@ describe('Play faction RIZHON opens the campaign town', () => {
     await clickSel(page, 'button[data-act="play"]');
     await page.waitForSelector('button[data-act="humans"]', { timeout: 8000 });
     await clickSel(page, 'button[data-act="humans"]');
-    await page.waitForTimeout(400);
-
-    const hit = await page.evaluate(() => {
-      const width = window.innerWidth;
-      const height = window.innerHeight;
-      const zoom = Math.min(width / 3200, Math.max(1, height - 120) / 2240);
-      return {
-        x: (1600 - 1600) * zoom + width / 2,
-        y: (280 - 1120) * zoom + height / 2,
-      };
-    });
-    await page.mouse.click(hit.x, hit.y);
     await page.waitForURL(/campaign=1/, { timeout: 8000 });
     await page.waitForSelector('.camp-bar', { timeout: 8000 });
     expect(await page.locator('.camp-bar').innerText()).toContain('RIZHON');

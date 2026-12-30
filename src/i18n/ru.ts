@@ -383,6 +383,7 @@ export const ru: Record<MsgKey, string> = {
   'camp.why.bounds': 'За краем карты.',
   'camp.why.cost': 'Мало золота или еды.',
   'camp.why.kind': 'Это сюда не поставить.',
+  'camp.why.field': 'На пшеничное поле строить нельзя.',
   'camp.fx.farm': '+6 еды, +10 у поля',
   'camp.fx.market': '+10 зол. за бой',
   'camp.fx.barracks': 'Дешевле найм, открывает копья',

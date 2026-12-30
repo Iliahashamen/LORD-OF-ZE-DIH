@@ -4,7 +4,7 @@ import { loadSettings, storeSettings, type Settings } from '../save/storage';
 import { getLang, setLang, t, type MsgKey } from '../i18n';
 import { applyUiTheme } from '../ui/theme';
 import { paintUi, watchUi } from '../ui/nine';
-import { BUILDINGS, DISTRICT_POS, FIELDS, MAP, PLACEABLE, SHOP } from './balance';
+import { BUILDINGS, DISTRICT_POS, FIELDS, MAP, PLACEABLE, ROADS, SHOP } from './balance';
 import { resolveBattle } from './battle';
 import { canPlace, placeBuilding } from './buildings';
 import { armyPrepHook, battleHook, itemsHook } from './bridges';
@@ -55,7 +55,7 @@ let settings: Settings = loadSettings();
 let screen: Screen = 'menu';
 let state: CampaignState | null = loadCampaign();
 let placing: PlaceableKind | null = null;
-let ghost = { x: 0, y: 0, ok: false, reason: 'ok' as 'ok' | 'radius' | 'overlap' | 'bounds' | 'cost' | 'kind' };
+let ghost = { x: 0, y: 0, ok: false, reason: 'ok' as 'ok' | 'radius' | 'overlap' | 'bounds' | 'cost' | 'kind' | 'field' };
 const rising = new Map<number, number>();
 let pending: DistrictId | null = null;
 let lastResult: BattleResult | null = null;
@@ -147,32 +147,41 @@ function project(x: number, y: number, z = 0): { x: number; y: number } {
 }
 
 const SCENERY = [
-  { key: 'scenery.tree', x: 4.6, y: 9.1 },
-  { key: 'scenery.treeB', x: 0.7, y: 3.6 },
-  { key: 'scenery.treeC', x: 6.4, y: 3.2 },
-  { key: 'scenery.tree', x: 9.8, y: 9.2 },
-  { key: 'scenery.treeB', x: 12.6, y: 6.6 },
-  { key: 'scenery.treeC', x: 0.8, y: 10.6 },
-  { key: 'scenery.tree', x: 12.9, y: 10.5 },
-  { key: 'scenery.house', x: 0.95, y: 9.35 },
-  { key: 'scenery.stone', x: 5.7, y: 5.85 },
-  { key: 'scenery.hut', x: 0.85, y: 5.15 },
-  { key: 'scenery.gable', x: 6.35, y: 8.55 },
-  { key: 'scenery.bush', x: 2.4, y: 4.1 },
-  { key: 'scenery.bush', x: 7.8, y: 9.6 },
-  { key: 'scenery.bush', x: 11.6, y: 8.3 },
+  { key: 'scenery.tree', x: 4.55, y: 8.85 },
+  { key: 'scenery.treeB', x: 0.55, y: 4.55 },
+  { key: 'scenery.treeC', x: 5.85, y: 3.55 },
+  { key: 'scenery.tree', x: 9.55, y: 9.35 },
+  { key: 'scenery.treeB', x: 12.85, y: 6.35 },
+  { key: 'scenery.treeC', x: 0.7, y: 10.85 },
+  { key: 'scenery.tree', x: 13.15, y: 4.55 },
+  { key: 'scenery.house', x: 1.15, y: 8.55 },
+  { key: 'scenery.stone', x: 5.55, y: 6.15 },
+  { key: 'scenery.hut', x: 0.95, y: 6.35 },
+  { key: 'scenery.gable', x: 6.15, y: 8.75 },
+  { key: 'scenery.bush', x: 2.55, y: 4.35 },
+  { key: 'scenery.bush', x: 8.35, y: 9.55 },
+  { key: 'scenery.bush', x: 10.35, y: 8.55 },
 ];
 
-function onRoad(x: number, y: number): boolean {
-  const campRoad = y === 7 && x >= 3 && x <= 10;
-  const farmRoad = x === 8 && y >= 5 && y <= 7;
-  const hallRoad = x === 10 && y >= 3 && y <= 7;
-  const yard = y === 8 && x >= 2 && x <= 5;
-  return campRoad || farmRoad || hallRoad || yard;
-}
-
-function onDirt(x: number, y: number): boolean {
-  return (x + y * 3) % 7 === 0 && !onRoad(x, y);
+function drawRoads(): void {
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const path of ROADS) {
+    const points = path.map((point) => project(point.x, point.y));
+    const stroke = (color: string, width: number) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width * cam.zoom;
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+      ctx.stroke();
+    };
+    stroke('#5a4630', 26);
+    stroke('#8a704c', 18);
+    stroke('#9a8160', 8);
+  }
+  ctx.restore();
 }
 
 function drawCell(x: number, y: number, fill: string, tile: string): void {
@@ -242,14 +251,10 @@ function drawTown(): void {
   for (let y = -8; y < MAP.h + 8; y++) {
     for (let x = -8; x < MAP.w + 8; x++) {
       const inside = x >= 0 && y >= 0 && x < MAP.w && y < MAP.h;
-      const tile = inside && onRoad(x, y)
-        ? 'tile.road'
-        : inside && onDirt(x, y)
-          ? 'tile.dirt'
-          : 'tile.grass';
-      drawCell(x, y, '#4a5a38', tile);
+      drawCell(x, y, '#4a5a38', 'tile.grass');
     }
   }
+  drawRoads();
   for (const spot of FIELDS) {
     const a = project(spot.x - spot.r, spot.y - spot.r);
     const b = project(spot.x + spot.r, spot.y + spot.r);
@@ -724,7 +729,8 @@ export function bootCampaign(): void {
     applyResult: onBattleResult,
   });
   if (fromMenu) {
-    if (!state) state = freshCampaign();
+    const wanted = new URLSearchParams(location.search).get('faction') === 'orcs' ? 'orcs' : 'humans';
+    if (!state || state.faction !== wanted) state = freshCampaign(wanted);
     save();
     screen = 'town';
   }

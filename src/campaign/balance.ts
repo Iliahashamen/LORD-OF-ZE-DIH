@@ -29,15 +29,21 @@ export const DISTRICTS: { id: DistrictId; reward: { gold: number; food: number; 
 export const DISTRICT_ORDER: DistrictId[] = ['farms', 'hall'];
 
 export const FIELDS = [
-  { x: 1.4, y: 5.2, r: 1.8 },
-  { x: 5.4, y: 9.1, r: 1.7 },
-  { x: 2.2, y: 9.6, r: 1.5 },
+  { x: 1.25, y: 2.35, r: 1.28 },
+  { x: 4.85, y: 10.55, r: 1.22 },
+  { x: 12.15, y: 9.15, r: 1.3 },
 ];
 
 export const DISTRICT_POS: Record<DistrictId, { x: number; y: number }> = {
-  farms: { x: 8.1, y: 4.6 },
-  hall: { x: 10.2, y: 3.3 },
+  farms: { x: 7.35, y: 5.15 },
+  hall: { x: 11.15, y: 2.85 },
 };
+
+/** Continuous cart roads from the Keep to Farms and the Castle. */
+export const ROADS: { x: number; y: number }[][] = [
+  [{ x: 3.2, y: 7.4 }, { x: 7.35, y: 7.4 }, { x: 7.35, y: 5.15 }],
+  [{ x: 7.35, y: 7.4 }, { x: 11.15, y: 7.4 }, { x: 11.15, y: 2.85 }],
+];
 
 export interface BuildingDef {
   kind: BuildingKind;

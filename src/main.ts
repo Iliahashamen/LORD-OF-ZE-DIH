@@ -16,7 +16,7 @@ import { resetTimeline, sampleTimeline } from './ui/timeline';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 canvas.tabIndex = 0;
-(window as unknown as { __lozdCamera: () => { x: number; z: number; dist: number } }).__lozdCamera = () => ({ x: view.target.x, z: view.target.z, dist: view.dist });
+(window as unknown as { __lozdCamera: () => { x: number; z: number; dist: number; yaw: number } }).__lozdCamera = () => ({ x: view.target.x, z: view.target.z, dist: view.dist, yaw: view.yaw });
 (window as unknown as { __lozdMatch: () => Match | null }).__lozdMatch = () => match;
 (window as unknown as { __lozdScreen: (x: number, z: number) => { x: number; y: number } }).__lozdScreen = (x, z) => view.screenPoint(x, z);
 const overlay = document.querySelector<HTMLDivElement>('#overlay')!;
@@ -385,6 +385,13 @@ function act(name: string): void {
   else if (name === 'load') { const save = loadMatch(); if (save) startMatch(save); }
   else if (name === 'menu' || name === 'again') { saveNow(); match = null; screen = name === 'again' ? 'setup' : 'menu'; paused = false; render(); }
   else if (name === 'hero') issue({ type: 'recruitHero' });
+  else if (name === 'hero-select') {
+    const id = match?.players[0].heroId;
+    if (id && match?.unit(id)?.alive) {
+      view.selected = new Set([id]);
+      render();
+    }
+  }
   else if (name === 'stance') issue({ type: 'stance' });
   else if (name === 'ab0') { abilityAim = 0; toast(t('hud.aim')); }
   else if (name === 'ab1') { abilityAim = 1; toast(t('hud.aim')); }

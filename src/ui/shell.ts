@@ -9,6 +9,7 @@ import { hintCount, hintHtml, hintsDone, markHintsDone } from './hints';
 import { confirmHtml, endHtml, loadTipCount, loadTipKey, loadingHtml, menuHtml, modesHtml, pauseHtml, saveDialogHtml, setupHtml, type SetupState } from './menus';
 import { drawStatGraph } from './graph';
 import { drawMinimap } from './minimap';
+import { drawPalantir } from './palantir';
 import { settingsHtml } from './settings';
 import { applyUiTheme } from './theme';
 import { timelineSamples } from './timeline';
@@ -49,6 +50,7 @@ export class GameUi {
   settingsReturn: Screen = 'menu';
   private loadTip = 0;
   private loadTimer = 0;
+  private palantirRaf = 0;
 
   constructor(private host: UiHost) {
     applyUiTheme();
@@ -107,9 +109,32 @@ export class GameUi {
       if (this.host.isPaused()) this.host.root.insertAdjacentHTML('beforeend', pauseHtml());
       else if (this.hintStep >= 0) this.host.root.insertAdjacentHTML('beforeend', hintHtml(this.hintStep));
       drawMinimap(this.host.root, match);
+      drawPalantir(this.host.root);
+      this.startPalantir();
       this.bindTips();
+    } else {
+      this.stopPalantir();
     }
     this.bind();
+  }
+
+  private startPalantir(): void {
+    if (this.palantirRaf) return;
+    const loop = () => {
+      if (this.host.getScreen() !== 'game' || this.settingsOpen || this.dialog) {
+        this.palantirRaf = 0;
+        return;
+      }
+      drawPalantir(this.host.root);
+      this.palantirRaf = window.requestAnimationFrame(loop);
+    };
+    this.palantirRaf = window.requestAnimationFrame(loop);
+  }
+
+  private stopPalantir(): void {
+    if (!this.palantirRaf) return;
+    window.cancelAnimationFrame(this.palantirRaf);
+    this.palantirRaf = 0;
   }
 
   tickHud(): void {
@@ -117,6 +142,7 @@ export class GameUi {
     if (match && this.host.getScreen() === 'game' && !this.settingsOpen && !this.dialog) {
       patchHud(this.host.root, match);
       drawMinimap(this.host.root, match);
+      drawPalantir(this.host.root);
     }
   }
 

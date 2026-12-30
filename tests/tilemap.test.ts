@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { integerScale } from '../src/td/art';
 import { biomeForTown } from '../src/td/scene';
-import { cleanGid, normalizeTilemap, rectsFromTilemap, rememberTilemap, roadFromTilemap, tileFrame } from '../src/td/tilemap';
+import { cleanGid, normalizeTilemap, rectsFromTilemap, rememberTilemap, roadFromTilemap, tileFrame, type TiledMap } from '../src/td/tilemap';
 
 describe('pixel art maps', () => {
   it('snaps sprite scale to a whole number', () => {
@@ -57,6 +58,22 @@ describe('pixel art maps', () => {
     expect(biomeForTown('rizhon')).toBe('snow');
     expect(biomeForTown('telka')).toBe('forest');
     expect(biomeForTown('bomboklat')).toBe('island');
+  });
+
+  it('ships the continuous world map at the default Tiled path', () => {
+    const manifest = JSON.parse(readFileSync('public/assets/td/manifest.json', 'utf8')) as {
+      tilemaps: Record<string, string>;
+    };
+    expect(manifest.tilemaps['map.world']).toBe('maps/world.json');
+    const map = JSON.parse(readFileSync('public/assets/td/maps/world.json', 'utf8')) as TiledMap;
+    expect(map.width).toBe(100);
+    expect(map.height).toBe(69);
+    expect(map.tilewidth).toBe(32);
+    expect(map.tileheight).toBe(32);
+    expect(map.layers[0]?.name).toBe('ground');
+    expect(Array.isArray(map.layers[0]?.data) ? map.layers[0].data.length : 0).toBe(6900);
+    expect(readFileSync(`public/assets/td/${map.tilesets[0].image}`).byteLength).toBeGreaterThan(100);
+    expect(readFileSync('public/assets/td/maps/world-overview.png').byteLength).toBeGreaterThan(100);
   });
 });
 

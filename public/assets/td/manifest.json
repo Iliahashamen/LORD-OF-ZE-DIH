@@ -3,5 +3,7 @@
   "sprites": {},
   "sheets": {},
   "maps": {},
-  "tilemaps": {}
+  "tilemaps": {
+    "map.world": "maps/world.json"
+  }
 }

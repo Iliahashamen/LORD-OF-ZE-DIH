@@ -22,3 +22,9 @@ MIT License
 https://github.com/mrdoob/three.js
 
 All sound is generated in the browser with the Web Audio API. No audio files are bundled.
+
+The Battle for Wesnoth
+GPL-2.0-or-later unit, hero, and item art from the Wesnoth project.
+Source: https://github.com/wesnoth/wesnoth
+Used files live under public/assets/wesnoth/.
+Portraits use the Wesnoth top-down 3/4 view. Knights currently use the Heavy Infantry sprite because the loyalist set has no horse frame in that folder. Wolf riders use the Goblin Direwolf Rider. The Orc shaman uses the Troll Shaman.

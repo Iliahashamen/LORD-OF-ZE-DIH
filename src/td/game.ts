@@ -5,29 +5,31 @@ import { drawMap, drawSprite, loadArt } from './art';
 import { creditsHtml, loadCredits, type CreditsFile } from './credits';
 import { drawBattleScene, finishFrame, paintGround, paintKeep, paintSpot, paintTree } from './scene';
 import { Battle, towerCost, type Faction, type ItemId, type PowerId, type TowerLine } from './battle';
-import { applyIncome, clearCampaign, equipItem, freshCampaign, grantDrop, homeTown, incomeRate, loadCampaign, recruitInTown, storeCampaign, type ConquestSave } from './campaign';
+import { applyIncome, battleTier, clearCampaign, comebackGold, equipItem, freshCampaign, grantDrop, incomeRate, loadCampaign, recruitInTown, spotUnlocked, storeCampaign, townUnlocked, type ConquestSave } from './campaign';
 import { placeCheck, type BattleMap } from './path';
 import world from './world.json';
 import rizhonTown from './towns/rizhon.json';
 import telkaTown from './towns/telka.json';
 import bomboklatTown from './towns/bomboklat.json';
-import rizhonGate from './levels/rizhon-gate.json';
+import rizhonFarms from './levels/rizhon-farms.json';
 import rizhonMarket from './levels/rizhon-market.json';
-import rizhonCastle from './levels/rizhon-castle.json';
-import telkaGate from './levels/telka-gate.json';
-import telkaMine from './levels/telka-mine.json';
-import telkaTemple from './levels/telka-temple.json';
+import rizhonHall from './levels/rizhon-hall.json';
+import telkaFarms from './levels/telka-farms.json';
+import telkaMarket from './levels/telka-market.json';
+import telkaBarracks from './levels/telka-barracks.json';
+import telkaHall from './levels/telka-hall.json';
 import bomboklatGate from './levels/bomboklat-gate.json';
 import bomboklatMarket from './levels/bomboklat-market.json';
 import bomboklatCastle from './levels/bomboklat-castle.json';
 
 const maps: Record<string, BattleMap> = {
-  'rizhon-gate': rizhonGate as BattleMap,
+  'rizhon-farms': rizhonFarms as BattleMap,
   'rizhon-market': rizhonMarket as BattleMap,
-  'rizhon-castle': rizhonCastle as BattleMap,
-  'telka-gate': telkaGate as BattleMap,
-  'telka-mine': telkaMine as BattleMap,
-  'telka-temple': telkaTemple as BattleMap,
+  'rizhon-hall': rizhonHall as BattleMap,
+  'telka-farms': telkaFarms as BattleMap,
+  'telka-market': telkaMarket as BattleMap,
+  'telka-barracks': telkaBarracks as BattleMap,
+  'telka-hall': telkaHall as BattleMap,
   'bomboklat-gate': bomboklatGate as BattleMap,
   'bomboklat-market': bomboklatMarket as BattleMap,
   'bomboklat-castle': bomboklatCastle as BattleMap,
@@ -36,7 +38,7 @@ const maps: Record<string, BattleMap> = {
 const towns = { rizhon: rizhonTown, telka: telkaTown, bomboklat: bomboklatTown };
 const HINTS: MsgKey[] = ['td.hint.1', 'td.hint.2', 'td.hint.3', 'td.hint.4'];
 
-type Screen = 'menu' | 'faction' | 'world' | 'town' | 'battle' | 'result' | 'credits';
+type Screen = 'menu' | 'faction' | 'world' | 'town' | 'loadout' | 'battle' | 'result' | 'credits';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 const ui = document.querySelector<HTMLDivElement>('#ui')!;
@@ -49,11 +51,15 @@ let campaign: ConquestSave | null = loadCampaign();
 let townId = 'rizhon';
 let battle: Battle | null = null;
 let battleId = '';
+let loadout: ItemId[] = [];
+let difficulty: 'easy' | 'normal' = 'normal';
 let placing: TowerLine | null = null;
 let targeting: PowerId | null = null;
 let selectedTower = 0;
 let ghost = { x: 0, y: 0 };
-let cam = { x: 1600, y: 1000, zoom: 0.42 };
+let cam = { x: 1600, y: 280, zoom: 0.72 };
+let zoomGoal = 0.72;
+let panVel = { x: 0, y: 0 };
 let drag: { x: number; y: number; cx: number; cy: number } | null = null;
 const touches = new Map<number, { x: number; y: number }>();
 let pinch = 0;
@@ -80,7 +86,7 @@ function save(): void {
 
 function townOpen(id: string): boolean {
   if (!campaign) return false;
-  return id === homeTown(campaign.faction) || id === 'telka';
+  return townUnlocked(campaign, id);
 }
 
 function collectIncome(): void {
@@ -113,7 +119,7 @@ function renderUi(): void {
   } else if (screen === 'credits') {
     ui.innerHTML = creditsHtml(credits, { title: t('credits.title'), lead: t('credits.lead'), empty: t('credits.empty'), back: t('menu.back') });
   } else if (screen === 'faction') {
-    ui.innerHTML = `<div class="screen"><div class="menu-card panel"><h1 class="title">${t('setup.yourFaction')}</h1><div class="stack"><button data-act="humans">${t('faction.humans')}</button><button data-act="orcs">${t('faction.orcs')}</button><button class="ghost" disabled>${t('faction.aliens')}</button><button class="ghost" disabled>${t('faction.cyborgs')}</button></div></div></div>`;
+    ui.innerHTML = `<div class="screen"><div class="menu-card panel"><h1 class="title">${t('setup.yourFaction')}</h1><div class="stack"><button data-act="humans">${t('faction.humans')}</button><button data-act="orcs">${t('faction.orcs')}</button><button data-act="easy">${t('setup.easy')}</button><button data-act="normal">${t('setup.normal')}</button><button class="ghost" disabled>${t('faction.aliens')}</button><button class="ghost" disabled>${t('faction.cyborgs')}</button></div></div></div>`;
   } else if (screen === 'world' || screen === 'town') {
     const bag = campaign?.bag.map((item) => `<button data-equip="${item}">${t(`td.item.${item}` as MsgKey)}</button>`).join('') ?? '';
     const worn = campaign?.equipped.map((item) => t(`td.item.${item}` as MsgKey)).join(', ') || '—';
@@ -121,6 +127,9 @@ function renderUi(): void {
       ${screen === 'town' ? `<button class="td-back" data-act="world">${t('menu.back')}</button><div class="td-town"><button data-act="town-recruit">${t('td.recruit')}</button><span>${t('td.items')}: ${worn}</span>${bag}</div>` : ''}
       ${incomeNote >= 1 ? `<div class="toast">${t('td.income')} +${Math.floor(incomeNote)}</div>` : ''}
       ${hintHtml()}`;
+  } else if (screen === 'loadout' && campaign) {
+    const pool = [...campaign.equipped, ...campaign.bag];
+    ui.innerHTML = `<div class="screen"><div class="menu-card panel td-loadout"><h1 class="title">${t('td.loadout')}</h1><p>${campaign.faction === 'humans' ? 'King Pupsik' : 'Zazibazazi'}</p><div class="stack">${pool.map((item) => `<button data-load="${item}">${loadout.includes(item) ? '✓ ' : ''}${t(`td.item.${item}` as MsgKey)}</button>`).join('') || `<p>${t('td.noItems')}</p>`}</div><button data-act="fight">${t('td.fight')}</button><button class="ghost" data-act="town-back">${t('menu.back')}</button></div></div>`;
   } else if (screen === 'battle' && battle) {
     const lines: TowerLine[] = ['ranged', 'barracks', 'magic', 'artillery'];
     const preview = waveSummary(battle.preview());
@@ -152,6 +161,12 @@ function renderUi(): void {
     if (campaign && equipItem(campaign, el.dataset.equip as ItemId)) save();
     renderUi();
   }));
+  ui.querySelectorAll<HTMLElement>('[data-load]').forEach((el) => el.addEventListener('click', () => {
+    const item = el.dataset.load as ItemId;
+    if (loadout.includes(item)) loadout = loadout.filter((entry) => entry !== item);
+    else if (loadout.length < 2) loadout = [...loadout, item];
+    renderUi();
+  }));
 }
 
 function act(name: string): void {
@@ -176,16 +191,21 @@ function act(name: string): void {
     settings = { ...settings, lang: getLang() === 'en' ? 'ru' : 'en' };
     setLang(settings.lang);
     storeSettings(settings);
-  } else if (name === 'humans' || name === 'orcs') {
+  } else if (name === 'easy' || name === 'normal') difficulty = name;
+  else if (name === 'humans' || name === 'orcs') {
     campaign = freshCampaign(name);
+    campaign.difficulty = difficulty;
     hintStep = 0;
     save();
     screen = 'world';
-    cam = { x: 1600, y: 1000, zoom: 0.42 };
+    cam = { x: 1600, y: 280, zoom: 0.72 };
+    zoomGoal = 0.72;
   } else if (name === 'menu') {
     collectIncome();
     screen = 'menu';
   } else if (name === 'world') screen = 'world';
+  else if (name === 'town-back') screen = 'town';
+  else if (name === 'fight') startBattle(battleId);
   else if (name === 'town') {
     settleBattle();
     screen = 'town';
@@ -233,13 +253,24 @@ function settleBattle(): void {
     const lost = campaign.equipped.pop()!;
     dropNote = t(`td.item.${lost}` as MsgKey);
   }
+  if (battle.result === 'lose') comebackGold(campaign);
   save();
+}
+
+function openLoadout(id: string): void {
+  if (!campaign) return;
+  battleId = id;
+  loadout = campaign.equipped.slice(0, 2);
+  screen = 'loadout';
+  renderUi();
 }
 
 function startBattle(id: string): void {
   if (!campaign) return;
   const map = maps[id];
-  battle = new Battle(map, campaign.faction, campaign.gold, campaign.gems, campaign.soldiers, campaign.equipped);
+  campaign.equipped = loadout.slice(0, 2);
+  campaign.bag = [...campaign.equipped, ...campaign.bag].filter((item, index, all) => all.indexOf(item) === index && !campaign!.equipped.includes(item));
+  battle = new Battle(map, campaign.faction, campaign.gold, campaign.gems, campaign.soldiers, campaign.equipped, battleTier(id), campaign.difficulty);
   battleId = id;
   placing = null;
   targeting = null;
@@ -267,7 +298,7 @@ function townClick(x: number, y: number): void {
   const sx = (x / window.innerWidth) * town.width;
   const sy = (y / window.innerHeight) * town.height;
   const spot = town.spots.find((item) => Math.hypot(item.x - sx, item.y - sy) < 48);
-  if (spot) startBattle(spot.battle);
+  if (spot && campaign && spotUnlocked(campaign, town.id, spot.battle)) openLoadout(spot.battle);
 }
 
 function battlePoint(x: number, y: number): { x: number; y: number } {
@@ -319,13 +350,17 @@ canvas.addEventListener('pointermove', (event) => {
   if (screen === 'world' && touches.size === 2) {
     const [a, b] = [...touches.values()];
     const dist = Math.hypot(a.x - b.x, a.y - b.y);
-    if (pinch > 0) cam.zoom = Math.max(0.28, Math.min(1.1, cam.zoom * (dist / pinch)));
+    if (pinch > 0) zoomGoal = Math.max(0.16, Math.min(2.4, zoomGoal * (dist / pinch)));
     pinch = dist;
     return;
   }
   if (drag && screen === 'world') {
-    cam.x = drag.cx - (event.clientX - drag.x) / cam.zoom;
-    cam.y = drag.cy - (event.clientY - drag.y) / cam.zoom;
+    const nextX = drag.cx - (event.clientX - drag.x) / cam.zoom;
+    const nextY = drag.cy - (event.clientY - drag.y) / cam.zoom;
+    panVel.x = (nextX - cam.x) * 12;
+    panVel.y = (nextY - cam.y) * 12;
+    cam.x = nextX;
+    cam.y = nextY;
   }
   if (screen === 'battle') ghost = battlePoint(event.clientX, event.clientY);
 });
@@ -339,7 +374,7 @@ canvas.addEventListener('pointerup', (event) => {
 canvas.addEventListener('wheel', (event) => {
   if (screen !== 'world') return;
   event.preventDefault();
-  cam.zoom = Math.max(0.28, Math.min(1.1, cam.zoom * (event.deltaY > 0 ? 0.92 : 1.08)));
+  zoomGoal = Math.max(0.16, Math.min(2.4, zoomGoal * (event.deltaY > 0 ? 0.9 : 1.11)));
 }, { passive: false });
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 window.addEventListener('keydown', (event) => {
@@ -362,6 +397,21 @@ function waveSummary(plan: string[]): string {
   return [...counts.entries()].map(([kind, count]) => `${count} ${t(`td.kind.${kind}` as MsgKey)}`).join(' · ');
 }
 
+function onWorldScreen(x: number, y: number): boolean {
+  const sx = (x - cam.x) * cam.zoom + window.innerWidth / 2;
+  const sy = (y - cam.y) * cam.zoom + window.innerHeight / 2;
+  return sx > -80 && sy > -80 && sx < window.innerWidth + 80 && sy < window.innerHeight + 80;
+}
+
+function townConqueredSafe(id: string): boolean {
+  return !!campaign && (id === 'rizhon' || id === 'telka') && ['farms', 'market', 'hall', 'barracks'].every((spot) => {
+    const battle = `${id}-${spot}`;
+    const town = towns[id as keyof typeof towns];
+    if (!town?.spots.some((item) => item.battle === battle)) return true;
+    return campaign!.owned.includes(battle);
+  });
+}
+
 function townLabel(id: string): string {
   const townKey = id === 'telka' ? 'town.telkaBib' : id === 'batyah' ? 'town.batYah' : id === 'amsterdam' ? 'town.newAmsterdam' : (`town.${id}` as MsgKey);
   return t(townKey);
@@ -374,30 +424,41 @@ function drawWorld(time: number): void {
   ctx.translate(window.innerWidth / 2, window.innerHeight / 2);
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(-cam.x, -cam.y);
-  if (!drawMap(ctx, 'map.world.bg', world.width, world.height)) paintGround(ctx, world.width, world.height, 3);
+  const near = cam.zoom >= 0.55;
+  ctx.imageSmoothingEnabled = !near;
+  if (!drawMap(ctx, near ? 'map.world.bg' : 'map.world.overview', world.width, world.height)) paintGround(ctx, world.width, world.height, 3);
   ctx.strokeStyle = '#c4a15a';
   ctx.lineWidth = 10;
   ctx.beginPath();
-  ctx.moveTo(620, 1180);
-  ctx.lineTo(1500, 980);
-  ctx.lineTo(2480, 760);
+  world.towns.forEach((town, index) => {
+    if (index === 0) ctx.moveTo(town.x, town.y);
+    else ctx.lineTo(town.x, town.y);
+  });
   ctx.stroke();
-  for (const spot of [[400, 900], [1100, 700], [1800, 1200], [2300, 500], [800, 1500], [2700, 1100]] as const) {
-    paintTree(ctx, spot[0], spot[1], 1.6, time);
+  if (near) {
+    for (const spot of [[900, 420], [2100, 640], [1100, 980], [2200, 1300], [980, 1680], [2100, 1880]] as const) {
+      if (!onWorldScreen(spot[0], spot[1])) continue;
+      paintTree(ctx, spot[0], spot[1], 1.6, time);
+    }
   }
+  const detail = Math.max(0, Math.min(1, (cam.zoom - 0.28) / 0.4));
   for (const town of world.towns) {
+    if (!onWorldScreen(town.x, town.y)) continue;
     const open = townOpen(town.id);
-    const owned = campaign?.owned.some((id) => id.startsWith(town.id === 'telka' ? 'telka-' : `${town.id}-`));
-    const color = owned ? '#c4a15a' : town.id === 'bomboklat' ? '#8d3a32' : town.id === 'rizhon' ? '#2f5f9a' : '#6a5430';
-    if (!drawSprite(ctx, `banner.${owned ? campaign?.faction : 'neutral'}`, town.x, town.y - 28, 1, time)) paintKeep(ctx, town.x, town.y, color);
-    else paintKeep(ctx, town.x, town.y, color);
-    ctx.fillStyle = '#f3e6c8';
-    ctx.font = '28px serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(townLabel(town.id), town.x, town.y + 78);
-    if (!open || town.locked) {
+    const owned = campaign ? townConqueredSafe(town.id) : false;
+    const color = !open ? '#6a675f' : owned ? '#c4a15a' : town.id === 'bomboklat' ? '#8d3a32' : town.id === 'rizhon' ? '#2f5f9a' : '#6a5430';
+    ctx.save();
+    ctx.globalAlpha = open ? 1 : 0.55;
+    paintKeep(ctx, town.x, town.y, color);
+    ctx.restore();
+    if (detail > 0.05) {
+      ctx.globalAlpha = detail;
       ctx.fillStyle = '#f3e6c8';
-      ctx.fillText(t('menu.comingSoon'), town.x, town.y + 108);
+      ctx.font = '28px serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(townLabel(town.id), town.x, town.y + 78);
+      if (!open) ctx.fillText(town.locked ? t('menu.comingSoon') : t('td.locked'), town.x, town.y + 108);
+      ctx.globalAlpha = 1;
     }
   }
   ctx.restore();
@@ -416,11 +477,15 @@ function drawTown(time: number): void {
     const x = (spot.x / town.width) * window.innerWidth;
     const y = (spot.y / town.height) * window.innerHeight;
     const owned = !!campaign?.owned.includes(spot.battle);
-    if (!drawSprite(ctx, `ui.spot.${spot.id}`, x, y, 1, time)) paintSpot(ctx, x, y, spot.id, owned);
+    const open = !!campaign && spotUnlocked(campaign, town.id, spot.battle);
+    ctx.save();
+    ctx.globalAlpha = open || owned ? 1 : 0.4;
+    if (!drawSprite(ctx, `ui.spot.${spot.id}`, x, y, 1, time)) paintSpot(ctx, x, y, spot.id === 'hall' ? 'castle' : spot.id, owned);
+    ctx.restore();
     ctx.fillStyle = '#f6ead0';
     ctx.font = '18px serif';
     ctx.textAlign = 'center';
-    ctx.fillText(spot.id, x, y + 48);
+    ctx.fillText(open || owned ? spot.id : t('td.locked'), x, y + 48);
   }
   finishFrame(ctx, window.innerWidth, window.innerHeight);
 }
@@ -437,6 +502,15 @@ function drawBattle(time: number): void {
 function frame(now: number): void {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  if (screen === 'world') {
+    cam.zoom += (zoomGoal - cam.zoom) * Math.min(1, dt * 8);
+    if (!drag) {
+      cam.x += panVel.x * dt;
+      cam.y += panVel.y * dt;
+      panVel.x *= Math.max(0, 1 - dt * 4);
+      panVel.y *= Math.max(0, 1 - dt * 4);
+    }
+  }
   if (screen === 'battle' && battle) {
     const wave = battle.wave;
     battle.tick(dt);

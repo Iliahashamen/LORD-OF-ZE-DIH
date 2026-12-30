@@ -162,11 +162,11 @@ export function paintTower(ctx: CanvasRenderingContext2D, x: number, y: number, 
   }
 }
 
-export function paintUnit(ctx: CanvasRenderingContext2D, x: number, y: number, kind: string, faction: Faction, time: number): void {
+export function paintUnit(ctx: CanvasRenderingContext2D, x: number, y: number, kind: string, faction: Faction, time: number, tier = 1, elite = false): void {
   const bob = Math.sin(time * 8 + x) * 1.4;
-  const tall = kind === 'boss' ? 1.7 : kind === 'brute' || kind === 'siege' ? 1.25 : kind === 'runner' ? 0.85 : 1;
+  const tall = (kind === 'boss' ? 1.7 : kind === 'brute' || kind === 'siege' ? 1.25 : kind === 'runner' ? 0.85 : 1) * (1 + (tier - 1) * 0.08);
   shadow(ctx, x, y, 10 * tall);
-  const cloth = faction === 'humans' ? '#8d3a32' : '#3d6498';
+  const cloth = tier >= 3 ? (faction === 'humans' ? '#5a2a62' : '#2f6a4a') : faction === 'humans' ? '#8d3a32' : '#3d6498';
   ctx.fillStyle = '#3a2a22';
   ctx.fillRect(x - 4 * tall, y - 10 * tall + bob, 3 * tall, 10 * tall);
   ctx.fillRect(x + 1 * tall, y - 10 * tall + bob, 3 * tall, 10 * tall);
@@ -174,6 +174,18 @@ export function paintUnit(ctx: CanvasRenderingContext2D, x: number, y: number, k
   ctx.fillRect(x - 7 * tall, y - 24 * tall + bob, 14 * tall, 14 * tall);
   ctx.fillStyle = '#e6c8a0';
   ctx.fillRect(x - 4 * tall, y - 32 * tall + bob, 8 * tall, 8 * tall);
+  if (tier >= 2) {
+    ctx.fillStyle = '#8a8478';
+    ctx.fillRect(x - 5 * tall, y - 34 * tall + bob, 10 * tall, 3 * tall);
+  }
+  if (elite) {
+    ctx.fillStyle = '#f0d27a';
+    ctx.fillRect(x - 3 * tall, y - 29 * tall + bob, 2 * tall, 2 * tall);
+    ctx.fillRect(x + 1 * tall, y - 29 * tall + bob, 2 * tall, 2 * tall);
+    ctx.strokeStyle = '#f0d27a';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - 8 * tall, y - 35 * tall + bob, 16 * tall, 26 * tall);
+  }
   if (kind === 'flyer') {
     ctx.fillStyle = 'rgba(230, 220, 190, 0.85)';
     ctx.beginPath();
@@ -219,6 +231,11 @@ export function paintSpot(ctx: CanvasRenderingContext2D, x: number, y: number, s
     ctx.fillRect(x - 18, y - 22, 10, 28);
     ctx.fillRect(x + 8, y - 22, 10, 28);
     ctx.fillRect(x - 18, y - 28, 36, 8);
+  } else if (spot === 'farms') {
+    ctx.fillStyle = '#c4a15a';
+    ctx.fillRect(x - 18, y - 6, 36, 14);
+    ctx.fillStyle = '#6f9a45';
+    ctx.fillRect(x - 22, y - 16, 44, 10);
   } else if (spot === 'market') {
     ctx.fillRect(x - 20, y - 8, 40, 16);
     ctx.fillStyle = '#a33b32';
@@ -369,7 +386,7 @@ export function drawBattleScene(
     items.push({
       y: pos.y,
       draw: () => {
-        if (!drawSprite(ctx, `unit.${foe}.${creep.kind}.walk`, pos.x * sx, pos.y * sy, 0.72, time)) paintUnit(ctx, pos.x * sx, pos.y * sy, creep.kind, foe, time);
+        if (!drawSprite(ctx, `unit.${foe}.${creep.kind}.walk`, pos.x * sx, pos.y * sy, 0.72, time)) paintUnit(ctx, pos.x * sx, pos.y * sy, creep.kind, foe, time, creep.tier, creep.elite);
         if (creep.flash > 0) {
           ctx.fillStyle = `rgba(255, 236, 190, ${creep.flash * 4})`;
           ctx.fillRect(pos.x * sx - 10, pos.y * sy - 34, 20, 28);

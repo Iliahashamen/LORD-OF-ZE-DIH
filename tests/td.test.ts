@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Battle, wavePlan } from '../src/td/battle';
-import { applyIncome, equipItem, freshCampaign, loadCampaign, recruitInTown, storeCampaign } from '../src/td/campaign';
+import { applyIncome, battleTier, comebackGold, equipItem, freshCampaign, loadCampaign, recruitInTown, spotUnlocked, storeCampaign, townUnlocked } from '../src/td/campaign';
 import { pathLength, placeCheck, pointOnPath, type BattleMap } from '../src/td/path';
 import gate from '../src/td/levels/telka-gate.json';
 import { en } from '../src/i18n/en';
@@ -43,6 +43,7 @@ describe('tower defense', () => {
     expect(loaded?.gold).toBe(333);
     expect(loaded?.owned).toEqual(['telka-gate']);
     expect(loaded?.soldiers).toHaveLength(3);
+    expect(freshCampaign('humans').bag).toEqual(['ring']);
   });
 
   it('keeps the new tower labels on one line in Russian', () => {
@@ -68,7 +69,7 @@ describe('tower defense', () => {
     const battle = new Battle(map, 'humans', 200, 2, freshCampaign('humans').soldiers, []);
     expect(battle.place('ranged', 160, map.path[0][1] - 50)).toBe(true);
     battle.creeps.push({
-      id: 99, kind: 'siege', hp: 400, maxHp: 400, dist: 120, speed: 0, reward: 1, flying: false, siege: true, blocked: 0, flash: 0,
+      id: 99, kind: 'siege', hp: 400, maxHp: 400, dist: 120, speed: 0, reward: 1, flying: false, siege: true, blocked: 0, flash: 0, tier: 1, elite: false,
     });
     for (let i = 0; i < 80; i++) battle.tick(0.05);
     expect(battle.towers[0]?.hp ?? 0).toBeLessThan(180);
@@ -79,7 +80,7 @@ describe('tower defense', () => {
     save.gold = 80;
     expect(recruitInTown(save)).toBe(true);
     expect(save.soldiers).toHaveLength(4);
-    save.owned = ['rizhon-gate', 'rizhon-market', 'rizhon-castle'];
+    save.owned = ['rizhon-farms', 'rizhon-market', 'rizhon-hall'];
     save.savedAt = 0;
     const gained = applyIncome(save, 10_000_000);
     expect(gained).toBe(120);
@@ -91,5 +92,34 @@ describe('tower defense', () => {
     battle.tick(0.01);
     expect(battle.result).toBe('win');
     expect(battle.soldiers.every((soldier) => soldier.rank === 2)).toBe(true);
+  });
+
+  it('raises town hall tiers and refills a broke purse', () => {
+    expect(battleTier('rizhon-farms')).toBe(1);
+    expect(battleTier('rizhon-hall')).toBe(2);
+    expect(battleTier('telka-hall')).toBe(4);
+    const save = freshCampaign('humans');
+    save.gold = 12;
+    comebackGold(save);
+    expect(save.gold).toBe(40);
+    const easy = new Battle(map, 'humans', 200, 2, save.soldiers, [], 1, 'easy');
+    easy.callWave();
+    easy.tick(0.2);
+    const normal = new Battle(map, 'humans', 200, 2, save.soldiers, [], 1, 'normal');
+    normal.callWave();
+    normal.tick(0.2);
+    expect(easy.creeps[0].maxHp).toBeLessThan(normal.creeps[0].maxHp);
+  });
+
+  it('unlocks the next town only after the previous town hall falls', () => {
+    const save = freshCampaign('humans');
+    expect(townUnlocked(save, 'rizhon')).toBe(true);
+    expect(townUnlocked(save, 'telka')).toBe(false);
+    expect(spotUnlocked(save, 'rizhon', 'rizhon-market')).toBe(false);
+    save.owned = ['rizhon-farms'];
+    expect(spotUnlocked(save, 'rizhon', 'rizhon-market')).toBe(true);
+    save.owned = ['rizhon-farms', 'rizhon-market', 'rizhon-hall'];
+    expect(townUnlocked(save, 'telka')).toBe(true);
+    expect(townUnlocked(save, 'batyah')).toBe(false);
   });
 });

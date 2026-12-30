@@ -50,6 +50,7 @@
 .td-town button, .td-hint button { background: #3a2818; color: #f3e6c8; border: 1px solid #c4a15a; padding: 6px 8px; white-space: nowrap; }
 .td-result { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .td-result p { margin: 0; white-space: nowrap; color: #f3e6c8; }
+.td-loadout, .td-loadout p, .td-loadout .title { color: #f3e6c8; white-space: nowrap; }
 .td-credits {
   background: rgba(42, 28, 18, 0.94);
   color: #f3e6c8;

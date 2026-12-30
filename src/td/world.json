@@ -1,13 +1,12 @@
 {
   "width": 3200,
-  "height": 2000,
+  "height": 2200,
   "background": "map.world.bg",
   "towns": [
-    { "id": "rizhon", "x": 620, "y": 1180, "locked": false },
-    { "id": "telka", "x": 1500, "y": 980, "locked": false },
-    { "id": "bomboklat", "x": 2480, "y": 760, "locked": false },
-    { "id": "batyah", "x": 1980, "y": 1420, "locked": true },
-    { "id": "amsterdam", "x": 980, "y": 520, "locked": true },
-    { "id": "yorkinshtak", "x": 2920, "y": 240, "locked": true }
+    { "id": "rizhon", "x": 1600, "y": 280, "locked": false },
+    { "id": "telka", "x": 1480, "y": 700, "locked": false },
+    { "id": "batyah", "x": 1720, "y": 1120, "locked": true },
+    { "id": "amsterdam", "x": 1460, "y": 1540, "locked": true },
+    { "id": "bomboklat", "x": 1640, "y": 1960, "locked": true }
   ]
 }

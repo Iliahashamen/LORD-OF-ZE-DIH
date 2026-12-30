@@ -178,9 +178,9 @@ export function paintTower(ctx: CanvasRenderingContext2D, x: number, y: number, 
 
 export function paintUnit(ctx: CanvasRenderingContext2D, x: number, y: number, kind: string, faction: Faction, time: number, tier = 1, elite = false): void {
   const bob = Math.sin(time * 8 + x) * 1.4;
-  const tall = (kind === 'boss' ? 1.7 : kind === 'brute' || kind === 'siege' ? 1.25 : kind === 'runner' ? 0.85 : 1) * (1 + (tier - 1) * 0.08);
+  const tall = (kind === 'tyrant' ? 3.1 : kind === 'boss' ? 1.7 : kind === 'brute' || kind === 'siege' ? 1.25 : kind === 'runner' ? 0.85 : 1) * (1 + (tier - 1) * 0.08);
   shadow(ctx, x, y, 10 * tall);
-  const cloth = tier >= 3 ? (faction === 'humans' ? '#5a2a62' : '#2f6a4a') : faction === 'humans' ? '#8d3a32' : '#3d6498';
+  const cloth = kind === 'tyrant' ? '#4a1830' : tier >= 3 ? (faction === 'humans' ? '#5a2a62' : '#2f6a4a') : faction === 'humans' ? '#8d3a32' : '#3d6498';
   ctx.fillStyle = '#3a2a22';
   ctx.fillRect(x - 4 * tall, y - 10 * tall + bob, 3 * tall, 10 * tall);
   ctx.fillRect(x + 1 * tall, y - 10 * tall + bob, 3 * tall, 10 * tall);
@@ -216,6 +216,15 @@ export function paintUnit(ctx: CanvasRenderingContext2D, x: number, y: number, k
   if (kind === 'siege') {
     ctx.fillStyle = '#5a4030';
     ctx.fillRect(x - 14, y - 16, 28, 8);
+  }
+  if (kind === 'tyrant') {
+    ctx.fillStyle = '#f0d27a';
+    ctx.fillRect(x - 16, y - 78, 32, 8);
+    ctx.fillRect(x - 16, y - 88, 6, 12);
+    ctx.fillRect(x - 3, y - 90, 6, 14);
+    ctx.fillRect(x + 10, y - 88, 6, 12);
+    ctx.fillStyle = '#2a0c18';
+    ctx.fillRect(x - 18, y - 46, 36, 12);
   }
 }
 
@@ -405,10 +414,12 @@ export function drawBattleScene(
           ctx.fillStyle = `rgba(255, 236, 190, ${creep.flash * 4})`;
           ctx.fillRect(pos.x * sx - 10, pos.y * sy - 34, 20, 28);
         }
+        const bar = creep.kind === 'tyrant' ? 42 : 24;
+        const barY = creep.kind === 'tyrant' ? 92 : 36;
         ctx.fillStyle = '#2a1c12';
-        ctx.fillRect(pos.x * sx - 12, pos.y * sy - 36, 24, 4);
+        ctx.fillRect(pos.x * sx - bar / 2, pos.y * sy - barY, bar, 4);
         ctx.fillStyle = '#d4543c';
-        ctx.fillRect(pos.x * sx - 12, pos.y * sy - 36, 24 * Math.max(0, creep.hp / creep.maxHp), 4);
+        ctx.fillRect(pos.x * sx - bar / 2, pos.y * sy - barY, bar * Math.max(0, creep.hp / creep.maxHp), 4);
       },
     });
   }

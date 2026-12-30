@@ -64,6 +64,7 @@ describe('tower defense', () => {
     expect(wavePlan(8, 10)).toContain('siege');
     expect(wavePlan(10, 10).at(-1)).toBe('boss');
     expect(wavePlan(5, 10, true).at(-1)).toBe('boss');
+    expect(wavePlan(10, 10, true).at(-1)).toBe('tyrant');
     expect(wavePlan(5, 10).includes('boss')).toBe(false);
   });
 
@@ -82,7 +83,7 @@ describe('tower defense', () => {
     save.gold = 80;
     expect(recruitInTown(save)).toBe(true);
     expect(save.soldiers).toHaveLength(4);
-    save.owned = ['rizhon-farms', 'rizhon-market', 'rizhon-hall'];
+    save.owned = ['rizhon-farms', 'rizhon-market', 'rizhon-barracks', 'rizhon-hall'];
     save.savedAt = 0;
     const gained = applyIncome(save, 10_000_000);
     expect(gained).toBe(120);
@@ -120,7 +121,7 @@ describe('tower defense', () => {
     expect(spotUnlocked(save, 'rizhon', 'rizhon-market')).toBe(false);
     save.owned = ['rizhon-farms'];
     expect(spotUnlocked(save, 'rizhon', 'rizhon-market')).toBe(true);
-    save.owned = ['rizhon-farms', 'rizhon-market', 'rizhon-hall'];
+    save.owned = ['rizhon-farms', 'rizhon-market', 'rizhon-barracks', 'rizhon-hall'];
     expect(townUnlocked(save, 'telka')).toBe(true);
     expect(townUnlocked(save, 'batyah')).toBe(false);
   });

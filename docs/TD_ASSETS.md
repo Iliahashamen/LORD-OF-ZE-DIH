@@ -49,17 +49,19 @@ Paths in the manifest are relative to `public/assets/td/`.
 | Key | Size | What it shows |
 | --- | --- | --- |
 | `map.world.bg` | 3200x2000 | One pannable world. Towns: Rizhon, Telka Bib, Bomboklat, Bat Yah, New Amsterdam. Yorkinshtak is a far locked region. |
-| `map.town.rizhon.bg` | 1600x900 | Human home town. Spots: Gate, Market, Castle. |
-| `map.town.telka.bg` | 1600x900 | Telka Bib. Spots: Gate, Mine, Temple. |
+| `map.town.rizhon.bg` | 1600x900 | Human home town. Spots: Farms, Market, Barracks, Town Hall. |
+| `map.town.telka.bg` | 1600x900 | Telka Bib. Spots: Farms, Market, Barracks, Town Hall. |
 | `map.town.bomboklat.bg` | 1600x900 | Orc home town. Spots: Gate, Market, Castle. |
 | `map.town.batyah.bg` | 1600x900 | Bat Yah, visible and locked in the demo. |
 | `map.town.amsterdam.bg` | 1600x900 | New Amsterdam, visible and locked in the demo. |
-| `map.battle.rizhon.gate.bg` | 1600x900 | Road painted in. |
+| `map.battle.rizhon.farms.bg` | 1600x900 | Road painted in. |
 | `map.battle.rizhon.market.bg` | 1600x900 | |
-| `map.battle.rizhon.castle.bg` | 1600x900 | |
-| `map.battle.telka.gate.bg` | 1600x900 | |
-| `map.battle.telka.mine.bg` | 1600x900 | |
-| `map.battle.telka.temple.bg` | 1600x900 | |
+| `map.battle.rizhon.barracks.bg` | 1600x900 | |
+| `map.battle.rizhon.hall.bg` | 1600x900 | Town Hall boss raid. |
+| `map.battle.telka.farms.bg` | 1600x900 | |
+| `map.battle.telka.market.bg` | 1600x900 | |
+| `map.battle.telka.barracks.bg` | 1600x900 | |
+| `map.battle.telka.hall.bg` | 1600x900 | Town Hall boss raid. |
 | `map.battle.bomboklat.gate.bg` | 1600x900 | |
 | `map.battle.bomboklat.market.bg` | 1600x900 | |
 | `map.battle.bomboklat.castle.bg` | 1600x900 | |
@@ -129,9 +131,10 @@ Wave preview icons reuse `unit.{faction}.{kind}.walk` frame 0.
   "width": 1600,
   "height": 900,
   "spots": [
-    { "id": "gate", "x": 280, "y": 520, "battle": "rizhon-gate" },
-    { "id": "market", "x": 760, "y": 430, "battle": "rizhon-market" },
-    { "id": "castle", "x": 1180, "y": 300, "battle": "rizhon-castle" }
+    { "id": "farms", "x": 280, "y": 560, "battle": "rizhon-farms" },
+    { "id": "market", "x": 700, "y": 430, "battle": "rizhon-market" },
+    { "id": "barracks", "x": 980, "y": 340, "battle": "rizhon-barracks" },
+    { "id": "hall", "x": 1260, "y": 250, "battle": "rizhon-hall" }
   ]
 }
 ```

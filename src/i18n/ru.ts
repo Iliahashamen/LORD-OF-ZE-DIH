@@ -305,6 +305,7 @@ export const ru: Record<MsgKey, string> = {
   'td.kind.siege': 'Осада',
   'td.kind.flyer': 'Летун',
   'td.kind.boss': 'Босс',
+  'td.kind.tyrant': 'Тиран',
   'td.tip.ranged': 'Бьёт по дороге с обочины.',
   'td.tip.barracks': 'Выводит трёх солдат на дорогу.',
   'td.tip.magic': 'Тяжёлые удары. Медленно, но больно.',

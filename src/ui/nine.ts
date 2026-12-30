@@ -112,7 +112,7 @@ function drawNine(
 
 function buttonSkin(button: HTMLButtonElement): Skin | null {
   if (button.closest('.td-dock') || button.closest('.td-hint')) return null;
-  if (button.closest('.camp-bar, .camp-panel, .camp-build, .camp-modal, .camp-hint, .camp-toast, .koh-menu')) return null;
+  if (button.closest('.camp-bar, .camp-panel, .camp-build, .camp-modal, .camp-hint, .camp-toast, .camp-place-tip, .camp-hover-tip, .koh-menu')) return null;
   const red = button.matches('.danger, .lose, .td-call');
   const pressed = button.matches(':active');
   const hover = button.matches(':hover');

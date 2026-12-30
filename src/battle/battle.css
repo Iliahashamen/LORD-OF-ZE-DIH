@@ -1,0 +1,74 @@
+.bt-top, .bt-bottom, .bt-end {
+  position: absolute;
+  z-index: 6;
+  pointer-events: auto;
+  color: #f7f1df;
+  font-family: 'Lozd Pixel', monospace;
+  text-shadow: -1px 0 #1b1b24, 1px 0 #1b1b24, 0 -1px #1b1b24, 0 1px #1b1b24, 1px 1px #1b1b24;
+}
+.bt-top {
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 8px 16px;
+  background: #3a342c;
+  border: 3px solid #8a8478;
+  white-space: nowrap;
+}
+.bt-shield {
+  min-width: 72px;
+  text-align: center;
+  padding: 6px 10px;
+  background: #2a4a6a;
+  border: 2px solid #d8d2c4;
+}
+.bt-shield.enemy { background: #6a2a28; }
+.bt-bottom {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 118px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  background: #4a453c;
+  border-top: 4px solid #8a8478;
+}
+.bt-hero {
+  width: 92px;
+  height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: #2a4a6a;
+  border: 3px solid #d8d2c4;
+  white-space: nowrap;
+  font-size: 8px;
+}
+.bt-cards { display: flex; gap: 6px; flex: 1; }
+.bt-cards button, .bt-bottom button {
+  min-width: 84px;
+  height: 84px;
+  background: #2f3a32;
+  color: #f7f1df;
+  border: 2px solid #8a8478;
+  white-space: nowrap;
+  font: 8px 'Lozd Pixel', monospace;
+  text-shadow: -1px 0 #1b1b24, 1px 0 #1b1b24, 0 -1px #1b1b24, 0 1px #1b1b24, 1px 1px #1b1b24;
+}
+.bt-cards button.pick { outline: 2px solid #f0d27a; }
+.bt-minimap { width: 160px; height: 96px; image-rendering: pixelated; background: #1a120e; border: 2px solid #8a8478; }
+.bt-end {
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  padding: 16px 20px;
+  background: #3a342c;
+  border: 3px solid #8a8478;
+  text-align: center;
+}

@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { demoBattle } from '../src/battle/demo';
+import { facing8, tileToWorld, worldToTile } from '../src/render/projection';
+import { battleMapFor } from '../src/battle/maps';
+import { BattleSim, formationSlots } from '../src/battle/sim';
+
+describe('top-down battle', () => {
+  it('round-trips the square camera and keeps eight facings', () => {
+    const view = tileToWorld(5, 2);
+    const world = worldToTile(view.x, view.y);
+    expect(view.x).toBe(5 * 48 + 24);
+    expect(view.y).toBe(2 * 48 + 24);
+    expect(world.x).toBeCloseTo(5);
+    expect(world.y).toBeCloseTo(2);
+    expect(facing8(1, 0)).toBe(0);
+    expect(facing8(-1, 0)).toBe(4);
+  });
+
+  it('forms a line and a block', () => {
+    expect(formationSlots(5, 'line', 0)).toHaveLength(5);
+    expect(formationSlots(4, 'block', 2)).toHaveLength(4);
+  });
+
+  it('ships a wall and gate on the Town Hall map', () => {
+    const map = battleMapFor('hall');
+    expect(map.obstacles.some((item) => item.kind === 'wall')).toBe(true);
+    expect(map.obstacles.some((item) => item.kind === 'gate')).toBe(true);
+  });
+
+  it('lets a scripted army win Farms and reports the result contract', () => {
+    const sim = new BattleSim(demoBattle('farms'));
+    sim.select('p1');
+    sim.orderAttack('e2');
+    sim.select('p2');
+    sim.orderAttack('e1');
+    sim.select('hero');
+    sim.orderAttack('e2');
+    for (let i = 0; i < 1600 && !sim.result; i++) sim.tick(0.05);
+    expect(sim.result?.won).toBe(true);
+    expect(sim.result?.districtId).toBe('farms');
+    expect(sim.result?.lootGold).toBe(24);
+    expect(sim.result?.survivors.length).toBeGreaterThan(0);
+    expect(Array.isArray(sim.result?.lostSoldiers)).toBe(true);
+    expect(sim.result?.itemsLost).toEqual([]);
+  });
+
+  it('does not advance the fight while paused', () => {
+    const sim = new BattleSim(demoBattle('farms'));
+    sim.paused = true;
+    sim.tick(1);
+    expect(sim.time).toBe(0);
+  });
+});

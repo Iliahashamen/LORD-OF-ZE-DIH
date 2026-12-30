@@ -30,9 +30,9 @@ import {
   lookAt,
   screenToWorldCam,
   snap,
-  stepZoom,
+  stepTownZoom,
   tweenZoom,
-  type Camera,
+  type TownCamera,
 } from '../render/projection';
 import { heal, healCost, livingCount, recruit, recruitCost } from './roster';
 import { clearCampaign, loadCampaign, storeCampaign } from './save';
@@ -56,7 +56,7 @@ let lastResult: BattleResult | null = null;
 let lastIncome = { gold: 0, food: 0 };
 let toast = '';
 let confirmNew = false;
-const cam: Camera = createCamera();
+const cam: TownCamera = createCamera();
 let pointer = { x: 0, y: 0, inside: false };
 let drag: { x: number; y: number; cx: number; cy: number; pan: boolean; button: number } | null = null;
 let zoomAnchor: { sx: number; sy: number; x: number; y: number } | null = null;
@@ -135,7 +135,7 @@ function drawWorldEllipse(x: number, y: number, radius: number, stroke: string, 
 
 function zoomAt(sx: number, sy: number, direction: 1 | -1): void {
   const world = screenToWorld(sx, sy);
-  cam.zoomGoal = stepZoom(cam.zoomGoal, direction);
+  cam.zoomGoal = stepTownZoom(cam.zoomGoal, direction);
   zoomAnchor = { sx, sy, x: world.x, y: world.y };
 }
 

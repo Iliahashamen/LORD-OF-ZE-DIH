@@ -22,8 +22,11 @@
   },
   "terrain": {
     "grass": "grass",
+    "grassB": "grassB",
+    "grassC": "grassC",
     "dirt": "dirt",
-    "wheat": "wheat"
+    "wheat": "wheat",
+    "wheatPatch": "wheatPatch"
   },
   "props": {
     "wall": "wall",
@@ -33,10 +36,18 @@
     "house": "house",
     "houseB": "houseB",
     "houseC": "houseC",
+    "farmhouse": "farmhouse",
+    "hut": "hut",
+    "storehouse": "storehouse",
     "tree": "tree",
+    "treeB": "treeB",
+    "treeC": "treeC",
     "treeSmall": "treeSmall",
+    "bush": "bush",
+    "fence": "fence",
     "ladder": "ladder",
     "banner": "banner",
-    "bannerEnemy": "bannerEnemy"
+    "bannerEnemy": "bannerEnemy",
+    "stone": "stone"
   }
 }

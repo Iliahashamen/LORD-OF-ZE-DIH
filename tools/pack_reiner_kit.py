@@ -41,12 +41,28 @@ PROPS = {
     "house": "buildings/house_halftimber_gable.png",
     "houseB": "buildings/house_halftimber_front_b.png",
     "houseC": "buildings/house_halftimber_front_c.png",
+    "farmhouse": "buildings/farmhouse.png",
+    "hut": "buildings/hut.png",
+    "storehouse": "buildings/storehouse_front.png",
     "tree": "buildings/tree_05.png",
+    "treeB": "buildings/tree_11.png",
+    "treeC": "buildings/tree_14.png",
     "treeSmall": "buildings/tree_08.png",
+    "bush": "buildings/tree_02.png",
     "ladder": "props/ladder.png",
     "banner": "props/banner_blue.png",
     "bannerEnemy": "props/banner_red.png",
     "wheat": "ground/wheat_field_tile.png",
+}
+
+PORTRAITS = {
+    "hero": ("units/hero_barbarian_king/hero_barbarian_king_neutral", "idle_s"),
+    "warrior": ("units/knight_blue/knight_blue_blue", "idle_s"),
+    "archer": ("units/archer_blue/archer_blue_blue", "idle_s"),
+    "lancer": ("units/cavalry/cavalry_neutral", "idle_s"),
+    "monk": ("units/healer_monk/healer_monk_neutral", "idle"),
+    "pawn": ("units/soldier/soldier_blue", "walk_s"),
+    "boss": ("units/orc/orc_neutral", "idle_s"),
 }
 
 
@@ -102,6 +118,20 @@ def compact_sheet(image: Image.Image, animations: dict, frame_w: int, frame_h: i
     return sheet, packed
 
 
+def knock_magenta(im: Image.Image) -> Image.Image:
+    im = im.convert("RGBA")
+    pixels = []
+    data = im.get_flattened_data() if hasattr(im, "get_flattened_data") else im.getdata()
+    for r, g, b, a in data:
+        if r > 180 and b > 180 and g < 90:
+            pixels.append((r, g, b, 0))
+        else:
+            pixels.append((r, g, b, a))
+    im.putdata(pixels)
+    bbox = im.getbbox()
+    return im.crop(bbox) if bbox else im
+
+
 def tint_gate_roof(im: Image.Image) -> Image.Image:
     """Pull the orange gatehouse tiles down toward muted brown."""
     im = im.convert("RGBA")
@@ -116,25 +146,103 @@ def tint_gate_roof(im: Image.Image) -> Image.Image:
     return im
 
 
-def grass_tile() -> Image.Image:
-    im = Image.new("RGBA", (128, 128), (78, 92, 52, 255))
+def _hash(x: int, y: int, seed: int) -> float:
+    n = (x * 374761393 + y * 668265263 + seed * 1442695041) & 0xFFFFFFFF
+    n = (n ^ (n >> 13)) * 1274126177 & 0xFFFFFFFF
+    return (n & 0xFFFFFF) / 0xFFFFFF
+
+
+def grass_tile(seed: int = 3, size: int = 128) -> Image.Image:
+    im = Image.new("RGBA", (size, size), (74, 86, 52, 255))
+    px = im.load()
+    for y in range(size):
+        for x in range(size):
+            n = 0.55 * _hash(x // 3, y // 3, seed) + 0.3 * _hash(x // 7, y // 7, seed + 9) + 0.15 * _hash(x, y, seed + 21)
+            r = int(62 + n * 28)
+            g = int(74 + n * 26)
+            b = int(42 + n * 16)
+            px[x, y] = (r, g, b, 255)
+    return im.filter(ImageFilter.GaussianBlur(radius=0.6))
+
+
+def dirt_tile(size: int = 128) -> Image.Image:
+    im = Image.new("RGBA", (size, size), (112, 92, 64, 255))
+    px = im.load()
+    for y in range(size):
+        for x in range(size):
+            n = _hash(x // 2, y // 2, 17)
+            px[x, y] = (int(98 + n * 28), int(80 + n * 22), int(54 + n * 16), 255)
+    return im.filter(ImageFilter.GaussianBlur(radius=0.7))
+
+
+def _feather(tile: Image.Image, radius: int = 14) -> Image.Image:
+    tile = tile.convert("RGBA")
+    mask = Image.new("L", tile.size, 0)
+    draw = ImageDraw.Draw(mask)
+    draw.rectangle((radius, radius, tile.width - radius, tile.height - radius), fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(radius=radius))
+    tile.putalpha(mask)
+    return tile
+
+
+def wheat_patch() -> Image.Image:
+    src = Image.open(KIT / "ground/wheat_field_tile.png").convert("RGBA")
+    canvas = Image.new("RGBA", (320, 240), (0, 0, 0, 0))
+    placements = [(18, 28, 118), (108, 10, 126), (196, 34, 112), (52, 108, 122), (148, 96, 130), (214, 118, 108)]
+    for ox, oy, size in placements:
+        tile = _feather(src.resize((size, size), Image.Resampling.LANCZOS), 18)
+        canvas.alpha_composite(tile, (ox, oy))
+    mask = Image.new("L", canvas.size, 0)
+    draw = ImageDraw.Draw(mask)
+    draw.ellipse((16, 18, 304, 224), fill=255)
+    draw.ellipse((4, 70, 90, 190), fill=220)
+    draw.ellipse((230, 40, 318, 170), fill=210)
+    mask = mask.filter(ImageFilter.GaussianBlur(radius=18))
+    alpha = canvas.getchannel("A")
+    canvas.putalpha(Image.fromarray(__import__("numpy").minimum(
+        __import__("numpy").array(alpha),
+        __import__("numpy").array(mask),
+    )))
+    return canvas
+
+
+def fence_sprite() -> Image.Image:
+    im = Image.new("RGBA", (96, 42), (0, 0, 0, 0))
     draw = ImageDraw.Draw(im)
-    for y in range(0, 128, 3):
-        shade = 70 + (y * 3) % 18
-        draw.line((0, y, 128, y + 1), fill=(shade, shade + 16, 46, 255))
-    for i in range(180):
-        x = (i * 37) % 128
-        y = (i * 53) % 128
-        draw.point((x, y), fill=(92, 108, 58, 255))
+    wood = (112, 86, 54, 255)
+    dark = (78, 58, 36, 255)
+    for x in (8, 46, 84):
+        draw.rectangle((x, 6, x + 6, 40), fill=dark)
+        draw.rectangle((x + 1, 7, x + 5, 39), fill=wood)
+    draw.rectangle((6, 14, 90, 19), fill=wood)
+    draw.rectangle((6, 26, 90, 31), fill=wood)
+    return im
+
+
+def stone_panel(size: int = 128) -> Image.Image:
+    im = Image.new("RGBA", (size, size), (62, 58, 52, 255))
+    px = im.load()
+    for y in range(size):
+        for x in range(size):
+            n = _hash(x // 2, y // 2, 41)
+            v = int(52 + n * 22)
+            px[x, y] = (v, v - 3, v - 8, 255)
     return im.filter(ImageFilter.GaussianBlur(radius=0.4))
 
 
-def dirt_tile() -> Image.Image:
-    im = Image.new("RGBA", (128, 128), (112, 92, 64, 255))
-    draw = ImageDraw.Draw(im)
-    for y in range(0, 128, 4):
-        draw.line((0, y, 128, y), fill=(124, 102, 70, 255))
-    return im.filter(ImageFilter.GaussianBlur(radius=0.5))
+def crop_portrait(stem: str, clip_name: str) -> Image.Image:
+    meta = json.loads((KIT / f"{stem}.json").read_text())
+    image = Image.open((KIT / stem).parent / meta["image"]).convert("RGBA")
+    clip = meta["animations"].get(clip_name) or next(iter(meta["animations"].values()))
+    frame = clip["frames"][0]
+    crop = image.crop((frame["x"], frame["y"], frame["x"] + frame["w"], frame["y"] + frame["h"]))
+    bbox = crop.getbbox() or (0, 0, crop.width, crop.height)
+    crop = crop.crop(bbox)
+    canvas = Image.new("RGBA", (160, 160), (36, 32, 28, 255))
+    scale = min(132 / crop.width, 140 / crop.height)
+    sized = crop.resize((max(1, int(crop.width * scale)), max(1, int(crop.height * scale))), Image.Resampling.LANCZOS)
+    canvas.alpha_composite(sized, ((160 - sized.width) // 2, 160 - sized.height - 8))
+    return canvas
 
 
 def pack_atlas(items: dict[str, Image.Image]) -> tuple[Image.Image, dict]:
@@ -142,7 +250,7 @@ def pack_atlas(items: dict[str, Image.Image]) -> tuple[Image.Image, dict]:
     x = pad
     y = pad
     row_h = 0
-    width = 1024
+    width = 2048
     placements: dict[str, dict] = {}
     for name, im in items.items():
         if x + im.width + pad > width:
@@ -192,12 +300,25 @@ def main() -> None:
         im = Image.open(KIT / rel).convert("RGBA")
         if name in {"gate", "gateOpen"}:
             im = tint_gate_roof(im)
+        if name in {"farmhouse", "hut", "storehouse", "house", "houseB", "houseC", "tree", "treeB", "treeC", "treeSmall", "bush", "wall", "tower"}:
+            im = knock_magenta(im)
         images[name] = im
-    images["grass"] = grass_tile()
+    images["grass"] = grass_tile(3)
+    images["grassB"] = grass_tile(19)
+    images["grassC"] = grass_tile(41)
     images["dirt"] = dirt_tile()
+    images["wheatPatch"] = wheat_patch()
+    images["fence"] = fence_sprite()
+    images["stone"] = stone_panel()
     atlas, placements = pack_atlas(images)
     save_webp(atlas, OUT / "atlas.webp", 84)
     (OUT / "atlas.json").write_text(json.dumps({"image": "atlas.webp", "frames": placements}, indent=2))
+
+    portrait_dir = ROOT / "public/assets/battle/portraits"
+    portrait_dir.mkdir(parents=True, exist_ok=True)
+    for name, (stem, clip) in PORTRAITS.items():
+        crop_portrait(stem, clip).save(portrait_dir / f"{name}.png")
+    stone_panel(192).save(ROOT / "public/assets/battle/ui-stone.png")
 
     manifest = {
         "kit": "reiner",
@@ -206,7 +327,7 @@ def main() -> None:
         "maxSourceScale": 1,
         "atlas": "atlas.json",
         "units": unit_manifest,
-        "terrain": {"grass": "grass", "dirt": "dirt", "wheat": "wheat"},
+        "terrain": {"grass": "grass", "grassB": "grassB", "grassC": "grassC", "dirt": "dirt", "wheat": "wheat", "wheatPatch": "wheatPatch"},
         "props": {
             "wall": "wall",
             "tower": "tower",
@@ -215,11 +336,19 @@ def main() -> None:
             "house": "house",
             "houseB": "houseB",
             "houseC": "houseC",
+            "farmhouse": "farmhouse",
+            "hut": "hut",
+            "storehouse": "storehouse",
             "tree": "tree",
+            "treeB": "treeB",
+            "treeC": "treeC",
             "treeSmall": "treeSmall",
+            "bush": "bush",
+            "fence": "fence",
             "ladder": "ladder",
             "banner": "banner",
             "bannerEnemy": "bannerEnemy",
+            "stone": "stone",
         },
     }
     (ROOT / "public/assets/battle/manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

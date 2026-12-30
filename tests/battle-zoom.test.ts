@@ -42,7 +42,7 @@ describe('battle zoom stays smooth', () => {
     await page.goto(`${BASE}/?battle=farms`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.bt-bottom', { timeout: 20000, state: 'attached' });
     await page.waitForTimeout(500);
-    const zooms = [0.62, 1, 1.37];
+    const zooms = [1, 1.2, 1.37];
     for (const zoom of zooms) {
       await page.evaluate((target) => {
         (window as unknown as { __battleSetZoom: (zoom: number) => void }).__battleSetZoom(target);

@@ -1,5 +1,6 @@
 import './battle.css';
 import { applyUiTheme } from '../ui/theme';
+import { getLang, t } from '../i18n';
 import {
   createCamera,
   drawZoom,
@@ -35,6 +36,13 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
   const sim = new BattleSim(config);
   const map = mapPixels(config.map.width, config.map.height);
   const cam: Camera = createCamera(map.w, map.h, window.innerWidth, window.innerHeight);
+  const coverZoom = () => Math.max(window.innerWidth / map.w, window.innerHeight / map.h) * 1.04;
+  const keepCovered = () => {
+    const minZoom = coverZoom();
+    if (cam.zoom < minZoom) cam.zoom = minZoom;
+    if (cam.zoomGoal < minZoom) cam.zoomGoal = minZoom;
+  };
+  keepCovered();
   void loadBattleArt();
   const keys = new Set<string>();
   let pointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
@@ -54,6 +62,7 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
     ctx.imageSmoothingQuality = 'high';
     cam.goalX = cam.x;
     cam.goalY = cam.y;
+    keepCovered();
   };
 
   const paintHud = () => {
@@ -63,14 +72,14 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
     const cards = sim.playerSquadIds().map((id, index) => {
       const live = sim.fighters.filter((unit) => unit.squadId === id && unit.alive);
       const kind = live[0]?.kind ?? 'pawn';
-      const portrait = id === 'hero'
-        ? (orc ? 'card-boss' : 'card-hero')
-        : orc ? 'card-orc' : `card-${kind}`;
-      return `<button data-squad="${id}" class="${sim.selected === id ? 'pick' : ''}"><img src="./assets/portraits/${portrait}.png" alt="" /><span>${index + 1} ${kind}</span><span data-live>${live.length}</span></button>`;
+      const portrait = id === 'hero' ? 'hero' : kind;
+      return `<button data-squad="${id}" class="${sim.selected === id ? 'pick' : ''}"><img src="./assets/battle/portraits/${portrait}.png" alt="" /><span>${index + 1} ${kind}</span><span data-live>${live.length}</span></button>`;
     }).join('');
-    ui.innerHTML = `<div class="bt-top"><div class="bt-shield"><em>Attacker</em><strong data-count="player">${player}</strong></div><b>${config.districtId === 'hall' ? 'CASTLE GATE' : config.districtId.toUpperCase()}</b><div class="bt-shield enemy"><em>Defender</em><strong data-count="enemy">${enemy}</strong></div></div>
-      <div class="bt-bottom"><div class="bt-hero">${config.hero.name}</div><div class="bt-cards">${cards}</div><button data-ability="1">Ability</button><canvas class="bt-minimap" width="160" height="96"></canvas></div>
-      ${sim.result ? `<div class="bt-end"><p>${sim.result.won ? 'Victory' : 'Defeat'}</p><button data-done="1">Continue</button></div>` : ''}`;
+    const heroPortrait = config.hero.id === 'zazi-bazazi' ? 'boss' : 'hero';
+    const district = getLang() === 'ru' ? 'РИЖОН' : 'RIZHON';
+    ui.innerHTML = `<div class="bt-top"><div class="bt-shield"><em>${getLang() === 'ru' ? 'Атака' : 'Attacker'}</em><strong data-count="player">${player}</strong></div><b>${district}</b><div class="bt-shield enemy"><em>${getLang() === 'ru' ? 'Защита' : 'Defender'}</em><strong data-count="enemy">${enemy}</strong></div></div>
+      <div class="bt-bottom"><div class="bt-hero"><img src="./assets/battle/portraits/${heroPortrait}.png" alt="" /><span>${config.hero.name}</span></div><div class="bt-cards">${cards}</div><button data-ability="1">${t('hud.ability')}</button><canvas class="bt-minimap" width="160" height="96"></canvas></div>
+      ${sim.result ? `<div class="bt-end"><p>${sim.result.won ? t('end.victory') : t('end.defeat')}</p><button data-done="1">${t('menu.continue')}</button></div>` : ''}`;
     ui.querySelectorAll<HTMLElement>('[data-squad]').forEach((el) => el.addEventListener('click', () => {
       sim.select(el.dataset.squad!);
       paintHud();
@@ -155,7 +164,9 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
     if (keys.has('d') || keys.has('arrowright') || pointer.x > window.innerWidth - 18) panCamera(cam, pan, 0);
     if (keys.has('w') || keys.has('arrowup') || pointer.y < 18) panCamera(cam, 0, -pan);
     if (keys.has('s') || keys.has('arrowdown') || pointer.y > window.innerHeight - 18) panCamera(cam, 0, pan);
+    keepCovered();
     tickCamera(cam, dt, map.w, map.h, window.innerWidth, window.innerHeight);
+    keepCovered();
     drawBattle(ctx, sim, cam, window.innerWidth, window.innerHeight);
     const playerCount = sim.fighters.filter((unit) => unit.side === 'player' && unit.alive).length;
     const enemyCount = sim.fighters.filter((unit) => unit.side === 'enemy' && unit.alive).length;
@@ -202,8 +213,8 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
     (window as unknown as { __battle?: BattleSim; __battleZoom?: () => number }).__battle = sim;
     (window as unknown as { __battleZoom?: () => number }).__battleZoom = () => cam.zoom;
     (window as unknown as { __battleSetZoom?: (zoom: number) => void }).__battleSetZoom = (zoom) => {
-      cam.zoomGoal = zoom;
-      cam.zoom = zoom;
+      cam.zoomGoal = Math.max(zoom, coverZoom());
+      cam.zoom = Math.max(zoom, coverZoom());
     };
   }
 }

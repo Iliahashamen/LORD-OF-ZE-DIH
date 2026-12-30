@@ -4,25 +4,31 @@ function scatter(kind: BattleObstacle['kind'], spots: [number, number][]): Battl
   return spots.map(([x, y]) => ({ x, y, kind }));
 }
 
+export const CASTLE_WALL_Y = 8;
+export const CASTLE_GATE_X = [15, 16] as const;
+export const CASTLE_TOWER_X = [2, 6, 10, 21, 25, 29] as const;
+
+function castleWall(): BattleObstacle[] {
+  const wall: BattleObstacle[] = [];
+  for (let x = 0; x < 32; x++) {
+    if (x === CASTLE_GATE_X[0] || x === CASTLE_GATE_X[1]) wall.push({ x, y: CASTLE_WALL_Y, kind: 'gate' });
+    else if ((CASTLE_TOWER_X as readonly number[]).includes(x)) wall.push({ x, y: CASTLE_WALL_Y, kind: 'tower' });
+    else wall.push({ x, y: CASTLE_WALL_Y, kind: 'wall' });
+  }
+  return wall;
+}
+
 export function battleMapFor(districtId: DistrictId): BattleMap {
   if (districtId === 'hall') {
-    const wall: BattleObstacle[] = [];
-    for (let y = 2; y <= 20; y++) {
-      if (y === 10 || y === 11) wall.push({ x: 18, y, kind: 'gate' });
-      else wall.push({ x: 18, y, kind: 'wall' });
-    }
     return {
       id: 'hall',
       width: 32,
       height: 24,
       obstacles: [
-        ...wall,
-        { x: 24, y: 7, kind: 'building' },
-        { x: 26, y: 14, kind: 'building' },
-        { x: 22, y: 16, kind: 'building' },
-        { x: 8, y: 4, kind: 'tree' },
-        { x: 10, y: 18, kind: 'tree' },
-        { x: 6, y: 12, kind: 'tree' },
+        ...castleWall(),
+        ...scatter('building', [[4, 4], [8, 5], [11, 3], [13, 5], [19, 4], [22, 5], [26, 3], [29, 5], [4, 11], [7, 12], [10, 11], [22, 11], [25, 12], [28, 11], [5, 16], [27, 17]]),
+        ...scatter('tree', [[1, 2], [2, 5], [30, 2], [29, 5], [1, 20], [3, 22], [29, 21], [30, 19], [0, 12], [31, 13]]),
+        ...scatter('fence', [[3, 13], [4, 13], [27, 14], [28, 14]]),
       ],
     };
   }
@@ -46,7 +52,11 @@ export function battleMapFor(districtId: DistrictId): BattleMap {
     id: 'farms',
     width: 32,
     height: 24,
-    obstacles: scatter('tree', [[9, 5], [11, 17], [20, 6], [22, 16]]).concat(scatter('rock', [[14, 12], [18, 19]])),
+    obstacles: [
+      ...scatter('building', [[5, 4], [9, 5], [22, 4], [26, 5], [4, 16], [8, 18], [24, 17], [28, 15]]),
+      ...scatter('tree', [[1, 2], [2, 4], [3, 7], [29, 3], [30, 6], [28, 2], [1, 20], [3, 22], [29, 21], [30, 18], [0, 11], [31, 12]]),
+      ...scatter('fence', [[3, 8], [4, 8], [5, 8], [6, 8], [25, 9], [26, 9], [27, 9], [28, 9], [3, 14], [4, 14], [5, 14], [26, 15], [27, 15], [28, 15]]),
+    ],
   };
 }
 
@@ -55,4 +65,12 @@ export function lootFor(districtId: DistrictId): number {
   if (districtId === 'market') return 48;
   if (districtId === 'barracks') return 36;
   return 24;
+}
+
+export function onBattleRoad(mapId: DistrictId, x: number, y: number): boolean {
+  const cx = 15.5;
+  if (Math.abs(x - cx) <= 1.05) return true;
+  if (mapId === 'hall' && y >= 8 && y <= 9 && Math.abs(x - cx) <= 2.4) return true;
+  void mapId;
+  return false;
 }

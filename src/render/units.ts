@@ -33,6 +33,8 @@ export class UnitRenderer {
   private seen = new Map<number, Unit>();
   private dying: Dying[] = [];
   hoverId: number | null = null;
+  private flings = new Map<number, { until: number; height: number }>();
+  private lastPos = new Map<number, { x: number; z: number }>();
 
   constructor(scene: THREE.Scene, overlay: HTMLDivElement) {
     this.scene = scene;
@@ -90,7 +92,9 @@ export class UnitRenderer {
       const members = pose === 'die' || formed ? 1 : Math.max(1, Math.min(preset.squadCap, UNIT_STATS[u.faction][u.kind].members));
       const x = u.px + (u.x - u.px) * alpha;
       const z = u.pz + (u.z - u.pz) * alpha;
-      const y = map ? heightAt(map, x, z) : 1;
+      const ground = map ? heightAt(map, x, z) : 1;
+      const flingY = hordeField<number>(u, 'flingY') ?? this.visualFling(u, clock);
+      const y = ground + flingY;
       const moving = pose === 'walk';
       const attacking = pose === 'atk';
       const veteran = (hordeField<number>(u, 'armorTier') ?? 1) > 1;
@@ -109,9 +113,9 @@ export class UnitRenderer {
         const ox = members === 1 ? 0 : ((i % 4) - 1.5) * 0.62;
         const oz = members === 1 ? 0 : (Math.floor(i / 4) - 0.5) * 0.62;
         const bob = moving ? Math.abs(Math.sin(clock * 10 + u.id + i)) * 0.11 : 0;
-        const lean = attacking ? 0.12 : 0;
+        const lean = attacking ? 0.12 : flingY > 0.05 ? 0.55 : 0;
         this.dummy.position.set(x + ox, y + bob, z + oz);
-        this.dummy.rotation.set(lean, faceCam, 0);
+        this.dummy.rotation.set(lean, faceCam, flingY > 0.05 ? 0.35 : 0);
         this.dummy.scale.set(facingLeft ? -height * aspect : height * aspect, height, 1);
         this.dummy.updateMatrix();
         batch.mesh.setMatrixAt(idx, this.dummy.matrix);
@@ -253,6 +257,22 @@ export class UnitRenderer {
     const batch = { mesh };
     this.batches.set(key, batch);
     return batch;
+  }
+
+  private visualFling(unit: Unit, clock: number): number {
+    const prev = this.lastPos.get(unit.id);
+    this.lastPos.set(unit.id, { x: unit.x, z: unit.z });
+    const jump = prev ? Math.hypot(unit.x - prev.x, unit.z - prev.z) : 0;
+    if (jump > 0.85) this.flings.set(unit.id, { until: clock + 0.46, height: Math.min(2.4, 0.8 + jump * 0.35) });
+    const fling = this.flings.get(unit.id);
+    if (!fling || fling.until <= clock) {
+      this.flings.delete(unit.id);
+      return 0;
+    }
+    const t = 1 - (fling.until - clock) / 0.46;
+    const arc = Math.sin(Math.min(1, t) * Math.PI) * fling.height;
+    const bounce = t > 0.72 ? Math.sin((t - 0.72) / 0.28 * Math.PI) * fling.height * 0.28 : 0;
+    return arc + bounce;
   }
 }
 

@@ -30,6 +30,8 @@ export function buildWorld(map: ValleyMap, preset: QualityPreset): WorldBuild {
   root.add(water.mesh);
   root.add(makeBridges(map));
   root.add(makeFords(map));
+  const border = makeBorder(map, preset);
+  root.add(border.group);
 
   const trees = makeTrees(map, preset);
   for (const mesh of trees.meshes) root.add(mesh);
@@ -47,7 +49,7 @@ export function buildWorld(map: ValleyMap, preset: QualityPreset): WorldBuild {
     treeIndex: trees.index,
     treeScale: trees.scale,
     stumps: trees.stumps,
-    sway: [...trees.sway, ...props.sway],
+    sway: [...trees.sway, ...props.sway, ...border.sway],
     ambient: ambient.group,
     birds: ambient.birds,
     leaves: ambient.leaves,
@@ -279,6 +281,19 @@ async function bakeTerrain(map: ValleyMap, size: number): Promise<HTMLCanvasElem
         cr = cr * (1 - plot) + 214 * plot;
         cg = cg * (1 - plot) + 176 * plot;
         cb = cb * (1 - plot) + 92 * plot;
+      }
+
+      const rim = Math.min(x, z, WORLD - x, WORLD - z);
+      if (rim < 16) {
+        sampleNearest(rock, x * TILE * 0.7, z * TILE * 0.7, rC);
+        sampleNearest(forest, x * TILE * 1.05, z * TILE * 1.05, fC);
+        const t = 1 - rim / 16;
+        const mixR = rC[0] * 0.55 + fC[0] * 0.45;
+        const mixG = rC[1] * 0.55 + fC[1] * 0.45;
+        const mixB = rC[2] * 0.55 + fC[2] * 0.45;
+        cr = cr * (1 - t * 0.82) + mixR * t * 0.82;
+        cg = cg * (1 - t * 0.82) + mixG * t * 0.82;
+        cb = cb * (1 - t * 0.82) + mixB * t * 0.82;
       }
 
       const i = (py * size + px) * 4;
@@ -813,6 +828,150 @@ function makeBridges(map: ValleyMap): THREE.Group {
     }
   }
   return g;
+}
+
+const BORDER_PAD = 22;
+
+function skirtHeight(map: ValleyMap, x: number, z: number): number {
+  const cx = THREE.MathUtils.clamp(x, 0.2, WORLD - 0.2);
+  const cz = THREE.MathUtils.clamp(z, 0.2, WORLD - 0.2);
+  const edgeH = heightAt(map, cx, cz);
+  const dx = x < 0 ? -x : x > WORLD ? x - WORLD : 0;
+  const dz = z < 0 ? -z : z > WORLD ? z - WORLD : 0;
+  const d = Math.hypot(dx, dz);
+  if (d <= 0.001) return edgeH;
+  const t = Math.min(1, d / BORDER_PAD);
+  const ridge = Math.sin(x * 0.19 + z * 0.13) * 0.85 + Math.cos(x * 0.07 - z * 0.11) * 0.45;
+  return edgeH * (1 - t * 0.42) + ridge * (1 - t * 0.3) - t * 3.1;
+}
+
+function makeBorder(map: ValleyMap, preset: QualityPreset): { group: THREE.Group; sway: WorldBuild['sway'] } {
+  const group = new THREE.Group();
+  const size = WORLD + BORDER_PAD * 2;
+  const segs = preset.id === 'low' ? 36 : 56;
+  const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) + WORLD / 2;
+    const z = pos.getZ(i) + WORLD / 2;
+    const inside = x > 0.4 && x < WORLD - 0.4 && z > 0.4 && z < WORLD - 0.4;
+    const y = inside
+      ? heightAt(map, THREE.MathUtils.clamp(x, 0.2, WORLD - 0.2), THREE.MathUtils.clamp(z, 0.2, WORLD - 0.2)) - 0.45
+      : skirtHeight(map, x, z);
+    pos.setY(i, y);
+    const dx = x < 0 ? -x : x > WORLD ? x - WORLD : 0;
+    const dz = z < 0 ? -z : z > WORLD ? z - WORLD : 0;
+    const fade = inside ? 0 : Math.min(1, Math.hypot(dx, dz) / BORDER_PAD);
+    const shade = 0.62 - fade * 0.28;
+    colors[i * 3] = shade * 0.78;
+    colors[i * 3 + 1] = shade * 0.92;
+    colors[i * 3 + 2] = shade * 0.62;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const forest = repeatTex('./assets/ground/forest.webp', preset.anisotropy);
+  forest.repeat.set(18, 18);
+  const skirt = new THREE.Mesh(
+    geo,
+    new THREE.MeshStandardMaterial({
+      map: forest,
+      vertexColors: true,
+      roughness: 0.96,
+      metalness: 0.02,
+    }),
+  );
+  skirt.position.set(WORLD / 2, 0, WORLD / 2);
+  skirt.receiveShadow = true;
+  group.add(skirt);
+
+  const treeCount = preset.id === 'low' ? 160 : 260;
+  const treeSprite = billboard(treeArt(1), 1);
+  const treeGeo = new THREE.PlaneGeometry(1, 1);
+  treeGeo.translate(0, 0.5, 0);
+  const trees = new THREE.InstancedMesh(
+    treeGeo,
+    new THREE.MeshBasicMaterial({
+      map: (treeSprite.material as THREE.SpriteMaterial).map,
+      transparent: true,
+      alphaTest: 0.2,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+    treeCount,
+  );
+  const dummy = new THREE.Object3D();
+  const phases = new Float32Array(treeCount);
+  const bases = new Float32Array(treeCount * 3);
+  const scales = new Float32Array(treeCount * 2);
+  let n = 0;
+  for (let i = 0; i < treeCount; i++) {
+    const side = i % 4;
+    const along = ((i * 17 + (i % 7) * 9) % 1000) / 1000;
+    const outward = i % 5 === 0;
+    const depth = outward ? 0.8 + (i % 5) * 1.7 + hash2(i, side) * 1.6 : 1.6 + (i % 7) * 1.35;
+    const x = side === 0 ? (outward ? -depth : depth) : side === 1 ? (outward ? WORLD + depth : WORLD - depth) : along * WORLD;
+    const z = side === 2 ? (outward ? -depth : depth) : side === 3 ? (outward ? WORLD + depth : WORLD - depth) : along * WORLD;
+    const px = side <= 1 ? x : THREE.MathUtils.clamp(x + (hash2(i, 3) - 0.5) * 3.2, -BORDER_PAD + 1, WORLD + BORDER_PAD - 1);
+    const pz = side >= 2 ? z : THREE.MathUtils.clamp(z + (hash2(i, 5) - 0.5) * 3.2, -BORDER_PAD + 1, WORLD + BORDER_PAD - 1);
+    const h = 5.4 + (i % 6) * 0.42;
+    const y = px < 0 || pz < 0 || px > WORLD || pz > WORLD
+      ? skirtHeight(map, px, pz)
+      : heightAt(map, THREE.MathUtils.clamp(px, 0.3, WORLD - 0.3), THREE.MathUtils.clamp(pz, 0.3, WORLD - 0.3));
+    dummy.position.set(px, y, pz);
+    dummy.scale.set(h * 0.82, h, 1);
+    dummy.rotation.set(0, 0.4, 0);
+    dummy.updateMatrix();
+    trees.setMatrixAt(n, dummy.matrix);
+    phases[n] = px * 0.3 + pz;
+    bases[n * 3] = px;
+    bases[n * 3 + 1] = y;
+    bases[n * 3 + 2] = pz;
+    scales[n * 2] = h * 0.82;
+    scales[n * 2 + 1] = h;
+    n += 1;
+  }
+  trees.count = n;
+  trees.frustumCulled = false;
+  group.add(trees);
+
+  const rockSprite = billboard(propArt('rock', 0), 1);
+  const rockGeo = new THREE.PlaneGeometry(1, 1);
+  rockGeo.translate(0, 0.5, 0);
+  const rocks = new THREE.InstancedMesh(
+    rockGeo,
+    new THREE.MeshBasicMaterial({
+      map: (rockSprite.material as THREE.SpriteMaterial).map,
+      transparent: true,
+      alphaTest: 0.18,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+    48,
+  );
+  let r = 0;
+  for (let i = 0; i < 48; i++) {
+    const side = i % 4;
+    const along = ((i * 23) % 100) / 100;
+    const depth = 1.4 + (i % 4) * 1.8;
+    const x = side === 0 ? -depth : side === 1 ? WORLD + depth : along * WORLD;
+    const z = side === 2 ? -depth : side === 3 ? WORLD + depth : along * WORLD;
+    const h = 1.3 + (i % 3) * 0.35;
+    dummy.position.set(x, skirtHeight(map, x, z), z);
+    dummy.scale.set(h * 1.15, h, 1);
+    dummy.rotation.set(0, i * 0.4, 0);
+    dummy.updateMatrix();
+    rocks.setMatrixAt(r++, dummy.matrix);
+  }
+  rocks.count = r;
+  rocks.frustumCulled = false;
+  group.add(rocks);
+
+  return {
+    group,
+    sway: [{ mesh: trees, phases, bases, scales }],
+  };
 }
 
 function makeFords(map: ValleyMap): THREE.Group {

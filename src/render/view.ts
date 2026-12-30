@@ -4,13 +4,14 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { CELL, MAP_CELLS, WORLD } from '../data/balance';
+import { WORLD } from '../data/balance';
 import { heightAt, type ValleyMap } from '../data/map';
 import type { Match } from '../sim/match';
 import type { Settings } from '../save/storage';
 import { makePlotMarker, makeScaffold, teamColor } from './models';
 import { exposeQualityApi, QUALITY_PRESETS, QualityController, type QualityLevel } from './quality';
 import { bannerArt, billboard, buildingArt, preloadArt, setBillboard, textureReady } from './sprites';
+import { FogShroud, fogState } from './fog';
 import { buildWorld, swayInstances, syncTrees, tickAmbient, type WorldBuild } from './terrain';
 import { UnitRenderer } from './units';
 import { VfxPool } from './vfx';
@@ -64,6 +65,11 @@ export class View {
   private worldBooted = false;
   private pendingWorld: Promise<void> = Promise.resolve();
   private baking = false;
+  private fog: FogShroud | null = null;
+  private seenHeroes = new Set<number>();
+  private summonsPrimed = false;
+  private seenLevels = new Map<number, number>();
+  private burstShots = new Set<number>();
 
   constructor(canvas: HTMLCanvasElement, overlay: HTMLDivElement) {
     this.canvas = canvas;
@@ -76,8 +82,8 @@ export class View {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.setClearColor(0xc98458, 1);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.5, 460);
-    this.scene.fog = new THREE.FogExp2(0xd7a06a, 0.0072);
-    this.sun = new THREE.DirectionalLight(0xffd2a1, 2.55);
+    this.scene.fog = new THREE.FogExp2(0xe0a56a, 0.0064);
+    this.sun = new THREE.DirectionalLight(0xffc98a, 2.7);
     this.sun.position.set(-40, 48, 24);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
@@ -147,6 +153,8 @@ export class View {
     });
     this.worldRoot.add(this.world.root);
     this.waterMat = this.world.waterMat;
+    this.fog = new FogShroud(map);
+    this.scene.add(this.fog.mesh);
     this.updateCamera();
     swayInstances(this.world.sway, 0, this.qualityCtl.preset().sway, this.camera);
     for (const plot of map.plots) {
@@ -219,6 +227,8 @@ export class View {
     this.syncBuildings(match);
     this.syncProjectiles(match);
     this.syncRally(match);
+    this.syncSummons(match);
+    this.fog?.update(match, dt);
 
     this.vfx.step(dt, this.camera, this.canvas);
     this.updateCamera();
@@ -235,7 +245,10 @@ export class View {
     if (color === 0xff7a32 || color === 0xff8a3a) this.vfx.fire(x, yy, z);
     else if (color === 0xffe08a) this.vfx.levelGlow(x, yy, z);
     else if (color === 0xc2a27a) this.vfx.collapse(x, yy, z);
-    else {
+    else if (color === 0xffe0a0) {
+      this.vfx.blood(x, yy, z);
+      this.vfx.burst(x, yy, z, color, Math.max(2, count - 2), life);
+    } else {
       this.vfx.burst(x, yy, z, color, count, life);
       this.vfx.dust(x, yy - 0.6, z);
     }
@@ -291,7 +304,7 @@ export class View {
     const seenB = new Set<number>();
     for (const b of match.buildings) {
       if (!b.alive) continue;
-      if (b.team === 1 && !match.fogExplored[cellIndex(b.x, b.z)]) continue;
+      if (b.team === 1 && fogState(match, b.x, b.z) === 'hidden') continue;
       seenB.add(b.id);
       let g = this.buildings.get(b.id);
       const faction = b.team === 1 ? match.players[1].faction : match.players[0].faction;
@@ -339,9 +352,23 @@ export class View {
       if (scaffold) scaffold.visible = b.progress < 1;
       const y = this.map ? heightAt(this.map, b.x, b.z) : 1;
       g.position.set(b.x, y, b.z);
-      if (b.hp / b.maxHp < 0.55 && b.progress >= 1 && this.quality !== 'low' && Math.random() < 0.18) {
-        this.vfx.fire(b.x, y + 1.8, b.z);
+      this.dressUpgrade(g, b.kind, b.team, b.level, b.progress);
+      if (b.progress < 1) {
+        const lastDust = (g.userData.dustAt as number | undefined) ?? 0;
+        if (this.clock - lastDust > (this.quality === 'low' ? 0.28 : 0.16)) {
+          g.userData.dustAt = this.clock;
+          this.vfx.smoke(b.x, y + 0.8, b.z);
+          this.vfx.dust(b.x + 0.4, y + 0.25, b.z);
+        }
       }
+      const burning = b.burn > 0 || b.state === 'burning' || (b.hp / b.maxHp < 0.55 && b.progress >= 1);
+      if (burning && this.quality !== 'low' && Math.random() < 0.28) {
+        this.vfx.fire(b.x, y + 1.8, b.z);
+        this.vfx.smoke(b.x + 0.3, y + 2.4, b.z);
+      }
+      const prevLevel = this.seenLevels.get(b.id) ?? b.level;
+      if (b.level > prevLevel) this.vfx.levelGlow(b.x, y + 1.6, b.z);
+      this.seenLevels.set(b.id, b.level);
       const selected = this.selected.has(b.id) || this.hoverBuilding === b.id;
       this.placeRing(b.id, b.x, y, b.z, selected, b.team >= 0 ? teamColor(b.team) : 0xf0d7a2);
     }
@@ -356,13 +383,66 @@ export class View {
     }
   }
 
+  private dressUpgrade(group: THREE.Group, kind: string, team: number, level: number, progress: number): void {
+    let kit = group.getObjectByName('upgrade') as THREE.Group | undefined;
+    if (!kit) {
+      kit = new THREE.Group();
+      kit.name = 'upgrade';
+      group.add(kit);
+    }
+    const want = progress >= 1 ? Math.max(0, level - 1) : 0;
+    if (kit.userData.level === want && kit.userData.kind === kind) return;
+    kit.userData.level = want;
+    kit.userData.kind = kind;
+    while (kit.children.length) kit.remove(kit.children[0]);
+    if (want <= 0) return;
+    const banner = billboard(bannerArt(team === 1 ? 1 : 0), 1.6 + want * 0.25);
+    banner.position.set(-1.3, 0, 0.2);
+    kit.add(banner);
+    const spikeMat = new THREE.MeshStandardMaterial({ color: kind === 'mine' ? 0x8d8478 : 0x6a4324, roughness: 0.7 });
+    const plateMat = new THREE.MeshStandardMaterial({ color: 0x8a8174, roughness: 0.78 });
+    for (let i = 0; i < want; i++) {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.7 + i * 0.12, 5), spikeMat);
+      spike.position.set(-0.8 + i * 0.55, 1.1 + i * 0.15, 0.7);
+      spike.castShadow = true;
+      kit.add(spike);
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 0.08), plateMat);
+      plate.position.set(-0.7 + i * 0.5, 0.85, -0.55);
+      kit.add(plate);
+    }
+  }
+
+  private syncSummons(match: Match): void {
+    if (!this.summonsPrimed) {
+      for (const unit of match.units) {
+        if (unit.alive && (unit.kind === 'hero' || (unit.kind as string) === 'giant')) this.seenHeroes.add(unit.id);
+      }
+      this.summonsPrimed = true;
+      return;
+    }
+    for (const unit of match.units) {
+      if (!unit.alive || this.seenHeroes.has(unit.id)) continue;
+      if (unit.kind !== 'hero' && (unit.kind as string) !== 'giant') continue;
+      this.seenHeroes.add(unit.id);
+      const y = this.map ? heightAt(this.map, unit.x, unit.z) : 1;
+      this.vfx.summon(unit.x, y, unit.z);
+    }
+  }
+
   private syncProjectiles(match: Match): void {
     const seen = new Set<number>();
     for (const p of match.projectiles) {
       seen.add(p.id);
       const ground = this.map ? heightAt(this.map, p.x, p.z) : 1;
-      this.vfx.syncArrow(p.id, p.x, ground + p.y, p.z, p.tx, p.tz, p.kind === 'fire', this.clock);
+      const fire = p.fire || p.kind === 'fire';
+      this.vfx.syncArrow(p.id, p.x, ground + p.y, p.z, p.tx, p.tz, fire, this.clock);
+      const catapult = fire && (p.kind === 'tower' || (p as { kind?: string }).kind === 'catapult');
+      if (catapult && Math.hypot(p.x - p.tx, p.z - p.tz) < 1.4 && !this.burstShots.has(p.id)) {
+        this.burstShots.add(p.id);
+        this.vfx.explosion(p.tx, ground + 0.4, p.tz);
+      }
     }
+    for (const id of this.burstShots) if (!seen.has(id)) this.burstShots.delete(id);
     this.vfx.dropMissingArrows(seen);
   }
 
@@ -439,13 +519,13 @@ export class View {
     this.worldRoot.clear();
     this.world = null;
     this.waterMat = null;
+    this.summonsPrimed = false;
+    this.seenHeroes.clear();
+    if (this.fog) {
+      this.scene.remove(this.fog.mesh);
+      this.fog = null;
+    }
   }
-}
-
-function cellIndex(x: number, z: number): number {
-  const cx = Math.max(0, Math.min(MAP_CELLS - 1, Math.floor(x / CELL)));
-  const cz = Math.max(0, Math.min(MAP_CELLS - 1, Math.floor(z / CELL)));
-  return cz * MAP_CELLS + cx;
 }
 
 export type { QualityLevel };

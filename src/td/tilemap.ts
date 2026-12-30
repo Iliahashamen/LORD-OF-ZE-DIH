@@ -56,6 +56,7 @@ const GID_MASK = 0x1fffffff;
 
 const maps = new Map<string, TiledMap>();
 const images = new Map<string, HTMLImageElement>();
+const sheets = new Map<string, HTMLCanvasElement>();
 
 export function cleanGid(gid: number): number {
   return (gid >>> 0) & GID_MASK;
@@ -198,49 +199,91 @@ function layerImage(key: string, image: string): HTMLImageElement | null {
   return images.get(`${key}:${image}`) ?? images.get(`${key.replace(/\.bg$/, '')}:${image}`) ?? null;
 }
 
+function mapKey(key: string): string {
+  return maps.has(key) ? key : key.replace(/\.bg$/, '');
+}
+
+function paintLayer(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  map: TiledMap,
+  layer: TiledLayer,
+  scaleX: number,
+  scaleY: number,
+): number {
+  if (layer.visible === false) return 0;
+  if (layer.type === 'imagelayer' && layer.image) {
+    const image = layerImage(key, layer.image);
+    if (!image) return 0;
+    ctx.save();
+    ctx.globalAlpha = layer.opacity ?? 1;
+    ctx.drawImage(image, (layer.x ?? 0) * scaleX, (layer.y ?? 0) * scaleY, image.width * scaleX, image.height * scaleY);
+    ctx.restore();
+    return 1;
+  }
+  if (layer.type !== 'tilelayer' || !Array.isArray(layer.data)) return 0;
+  ctx.save();
+  ctx.globalAlpha = layer.opacity ?? 1;
+  let painted = 0;
+  for (let i = 0; i < layer.data.length; i++) {
+    const gid = layer.data[i];
+    if (!gid) continue;
+    const tileset = tilesetFor(map, gid);
+    const image = tileset ? layerImage(key, tileset.image) : null;
+    if (!tileset || !image) continue;
+    const frame = tileFrame(gid, tileset);
+    const x = (i % map.width) * map.tilewidth * scaleX;
+    const y = Math.floor(i / map.width) * map.tileheight * scaleY;
+    const w = map.tilewidth * scaleX;
+    const h = map.tileheight * scaleY;
+    ctx.save();
+    ctx.translate(x + w / 2, y + h / 2);
+    ctx.scale(frame.flipH ? -1 : 1, frame.flipV ? -1 : 1);
+    if (frame.flipD) ctx.rotate(Math.PI / 2);
+    ctx.drawImage(image, frame.sx, frame.sy, tileset.tilewidth, tileset.tileheight, -w / 2, -h / 2, w, h);
+    ctx.restore();
+    painted += 1;
+  }
+  ctx.restore();
+  return painted;
+}
+
+function composedSheet(key: string): HTMLCanvasElement | null {
+  const resolved = mapKey(key);
+  const map = maps.get(resolved);
+  if (!map) return null;
+  const cached = sheets.get(resolved);
+  if (cached) return cached;
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, map.width * map.tilewidth);
+  canvas.height = Math.max(1, map.height * map.tileheight);
+  const paint = canvas.getContext('2d');
+  if (!paint) return null;
+  paint.imageSmoothingEnabled = false;
+  let painted = 0;
+  for (const layer of map.layers) painted += paintLayer(paint, resolved, map, layer, 1, 1);
+  if (!painted) return null;
+  sheets.set(resolved, canvas);
+  return canvas;
+}
+
 export function drawTilemap(ctx: CanvasRenderingContext2D, key: string, viewW: number, viewH: number, layerName?: string): boolean {
   const map = maps.get(key) ?? maps.get(key.replace(/\.bg$/, ''));
   if (!map) return false;
+  ctx.imageSmoothingEnabled = false;
+  if (!layerName) {
+    const sheet = composedSheet(key);
+    if (!sheet) return false;
+    ctx.drawImage(sheet, 0, 0, viewW, viewH);
+    return true;
+  }
   const sx = viewW / (map.width * map.tilewidth);
   const sy = viewH / (map.height * map.tileheight);
-  ctx.imageSmoothingEnabled = false;
   let painted = 0;
   for (const layer of map.layers) {
-    if (layer.visible === false) continue;
-    if (layerName && layer.name !== layerName) continue;
-    if (layer.type === 'imagelayer' && layer.image) {
-      const image = layerImage(key, layer.image);
-      if (!image) continue;
-      ctx.save();
-      ctx.globalAlpha = layer.opacity ?? 1;
-      ctx.drawImage(image, (layer.x ?? 0) * sx, (layer.y ?? 0) * sy, image.width * sx, image.height * sy);
-      ctx.restore();
-      painted += 1;
-      continue;
-    }
-    if (layer.type !== 'tilelayer' || !Array.isArray(layer.data)) continue;
-    ctx.save();
-    ctx.globalAlpha = layer.opacity ?? 1;
-    for (let i = 0; i < layer.data.length; i++) {
-      const gid = layer.data[i];
-      if (!gid) continue;
-      const tileset = tilesetFor(map, gid);
-      const image = tileset ? layerImage(key, tileset.image) : null;
-      if (!tileset || !image) continue;
-      const frame = tileFrame(gid, tileset);
-      const x = (i % map.width) * map.tilewidth * sx;
-      const y = Math.floor(i / map.width) * map.tileheight * sy;
-      const w = map.tilewidth * sx;
-      const h = map.tileheight * sy;
-      ctx.save();
-      ctx.translate(x + w / 2, y + h / 2);
-      ctx.scale(frame.flipH ? -1 : 1, frame.flipV ? -1 : 1);
-      if (frame.flipD) ctx.rotate(Math.PI / 2);
-      ctx.drawImage(image, frame.sx, frame.sy, tileset.tilewidth, tileset.tileheight, -w / 2, -h / 2, w, h);
-      ctx.restore();
-      painted += 1;
-    }
-    ctx.restore();
+    if (layer.name !== layerName) continue;
+    painted += paintLayer(ctx, key, map, layer, sx, sy);
   }
   return painted > 0;
 }
@@ -253,36 +296,8 @@ export function drawTilemapWorld(
   const map = maps.get(key) ?? maps.get(key.replace(/\.bg$/, ''));
   if (!map) return false;
   ctx.imageSmoothingEnabled = false;
-  const x0 = Math.max(0, Math.floor(view.x / map.tilewidth));
-  const y0 = Math.max(0, Math.floor(view.y / map.tileheight));
-  const x1 = Math.min(map.width - 1, Math.ceil((view.x + view.w) / map.tilewidth));
-  const y1 = Math.min(map.height - 1, Math.ceil((view.y + view.h) / map.tileheight));
-  let painted = 0;
-  for (const layer of map.layers) {
-    if (layer.visible === false) continue;
-    if (layer.type === 'imagelayer' && layer.image) {
-      const image = layerImage(key, layer.image);
-      if (!image) continue;
-      ctx.save();
-      ctx.globalAlpha = layer.opacity ?? 1;
-      ctx.drawImage(image, layer.x ?? 0, layer.y ?? 0);
-      ctx.restore();
-      painted += 1;
-      continue;
-    }
-    if (layer.type !== 'tilelayer' || !Array.isArray(layer.data)) continue;
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        const gid = layer.data[y * map.width + x];
-        if (!gid) continue;
-        const tileset = tilesetFor(map, gid);
-        const image = tileset ? layerImage(key, tileset.image) : null;
-        if (!tileset || !image) continue;
-        const frame = tileFrame(gid, tileset);
-        ctx.drawImage(image, frame.sx, frame.sy, tileset.tilewidth, tileset.tileheight, x * map.tilewidth, y * map.tileheight, map.tilewidth, map.tileheight);
-        painted += 1;
-      }
-    }
-  }
-  return painted > 0;
+  const sheet = composedSheet(key);
+  if (!sheet) return false;
+  ctx.drawImage(sheet, view.x, view.y, view.w, view.h, view.x, view.y, view.w, view.h);
+  return true;
 }

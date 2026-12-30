@@ -410,6 +410,15 @@ export function drawBattleScene(
     })), biome);
     paintRoad(ctx, map.path, map.roadWidth, sx, sy, biome);
   }
+  if (placing) {
+    ctx.fillStyle = 'rgba(125, 206, 106, 0.22)';
+    for (let y = 24; y < map.height; y += 28) {
+      for (let x = 24; x < map.width; x += 28) {
+        if (!placeCheck(map, x, y, battle.towers).ok) continue;
+        ctx.fillRect(x * sx - 8, y * sy - 8, 16, 16);
+      }
+    }
+  }
   overlays(ctx, key, viewW, viewH, time);
   for (let i = 0; i < 14; i++) {
     const tx = (i * 173 + 60) % map.width;

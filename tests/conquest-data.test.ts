@@ -251,7 +251,7 @@ describe('town buildings', () => {
 
 describe('sprite manifest', () => {
   it('points every unit, hero, item, and building at placeholder art', () => {
-    expect(spriteByKey('unit.humans.militia').placeholder).toContain('placeholders');
+    expect(spriteByKey('unit.humans.militia').placeholder).toContain('/assets/wesnoth/');
     expect(spriteByKey('hero.kingPupsik').iso).toContain('/assets/iso/');
     expect(spriteByKey('item.kokayina').kind).toBe('item');
     expect(spriteByKey('building.tower').key).toBe('building.tower');

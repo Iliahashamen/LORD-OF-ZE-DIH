@@ -137,3 +137,16 @@ export {
 } from './army';
 
 export { SPRITE_MANIFEST, allSpriteKeys, spriteByKey, spriteUrl } from './sprites';
+
+export {
+  battleDistrictId,
+  battleHeroKey,
+  buildBattleConfig,
+  kokayinaAttackSpeed,
+  type BattleDistrictId,
+  type BattleHeroConfig,
+  type BattleItemConfig,
+  type BattleSquadConfig,
+  type BattleUnitKind,
+  type ConquestBattleConfig,
+} from './battleConfig';

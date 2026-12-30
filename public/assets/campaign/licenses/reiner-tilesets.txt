@@ -1,0 +1,11 @@
+Reiner's Tilesets
+Author: Reiner "Tiles" Prokein
+https://www.reinerstilesets.de/
+License: https://www.reinerstilesets.de/graphics/lizenz/
+
+The tileset graphics may be used in commercial and non-commercial projects.
+Modification is allowed. Credit is requested for commercial use.
+Do not redistribute the raw assets on resource sites.
+
+RIZHON campaign town sprites under public/assets/campaign/ are graded and
+composited from this set for the game.

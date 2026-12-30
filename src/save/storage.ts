@@ -20,6 +20,7 @@ export interface MatchSave {
   enemyFaction: FactionId;
   difficulty: Difficulty;
   savedAt: number;
+  campaign?: unknown;
 }
 
 export class SaveError extends Error {

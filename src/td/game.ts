@@ -38,7 +38,7 @@ const maps: Record<string, BattleMap> = {
 };
 
 const towns = { rizhon: rizhonTown, telka: telkaTown, bomboklat: bomboklatTown };
-const HINTS: MsgKey[] = ['td.hint.1', 'td.hint.2', 'td.hint.3', 'td.hint.4'];
+let battleSettled = false;
 
 type Screen = 'menu' | 'faction' | 'world' | 'town' | 'loadout' | 'battle' | 'result';
 
@@ -106,10 +106,23 @@ function settingsHtml(): string {
   </div></div></div>`;
 }
 
+function currentHint(): MsgKey | null {
+  if (!campaign || campaign.hintsDone) return null;
+  if (screen === 'world') return 'td.hint.world';
+  if (screen === 'town') return 'td.hint.town';
+  if (screen === 'loadout') return 'td.hint.loadout';
+  if (screen === 'battle' && battle) {
+    if (battle.towers.length === 0) return 'td.hint.place';
+    if (battle.wave === 0) return 'td.hint.wave';
+    return 'td.hint.hold';
+  }
+  return null;
+}
+
 function hintHtml(): string {
-  if (!campaign || campaign.hintsDone || screen === 'menu' || screen === 'faction' || screen === 'result') return '';
-  const key = HINTS[Math.min(hintStep, HINTS.length - 1)];
-  return `<div class="td-hint"><b>${t('hint.title')}</b><span>${t(key)}</span><button data-act="hint-next">${hintStep >= HINTS.length - 1 ? t('hint.done') : t('hint.next')}</button><button data-act="hint-skip">${t('hint.skip')}</button></div>`;
+  const key = currentHint();
+  if (!key) return '';
+  return `<div class="td-hint"><b>${t('hint.title')}</b><span>${t(key)}</span><button data-act="hint-skip">${t('hint.skip')}</button></div>`;
 }
 
 function renderUi(): void {
@@ -122,24 +135,26 @@ function renderUi(): void {
   } else if (screen === 'world' || screen === 'town') {
     const bag = campaign?.bag.map((item) => `<button data-equip="${item}">${t(`td.item.${item}` as MsgKey)}</button>`).join('') ?? '';
     const worn = campaign?.equipped.map((item) => t(`td.item.${item}` as MsgKey)).join(', ') || '—';
-    ui.innerHTML = `<div class="td-bar"><b>${screen === 'town' ? townLabel(townId) : campaign?.faction === 'humans' ? t('town.rizhon') : t('town.bomboklat')}</b><span>${t('hud.gold')} ${gold}</span><span>${t('td.soldiers')} ${soldiers}</span><span>${t('hud.gems')} ${campaign?.gems ?? 0}</span><span>${t('td.income')} ${campaign ? incomeRate(campaign).toFixed(1) : '0'}</span><button data-act="menu">${t('hud.menu')}</button></div>
+    ui.innerHTML = `<div class="td-bar"><b>${screen === 'town' ? townLabel(townId) : campaign?.faction === 'humans' ? t('town.rizhon') : t('town.bomboklat')}</b><span class="td-gold">${t('hud.gold')} ${gold}</span><span>${t('td.soldiers')} ${soldiers}</span><span class="td-gems">${t('hud.gems')} ${campaign?.gems ?? 0}</span><span>${t('td.income')} ${campaign ? incomeRate(campaign).toFixed(1) : '0'}</span><button data-act="menu">${t('hud.menu')}</button></div>
       ${screen === 'town' ? `<button class="td-back" data-act="world">${t('menu.back')}</button><div class="td-town"><button data-act="town-recruit">${t('td.recruit')}</button><span>${t('td.items')}: ${worn}</span>${bag}</div>` : ''}
       ${incomeNote >= 1 ? `<div class="toast">${t('td.income')} +${Math.floor(incomeNote)}</div>` : ''}
       ${hintHtml()}`;
   } else if (screen === 'loadout' && campaign) {
     const pool = [...campaign.equipped, ...campaign.bag];
-    ui.innerHTML = `<div class="screen"><div class="menu-card panel td-loadout"><h1 class="title">${t('td.loadout')}</h1><p>${campaign.faction === 'humans' ? 'King Pupsik' : 'Zazibazazi'}</p><div class="stack">${pool.map((item) => `<button data-load="${item}">${loadout.includes(item) ? '✓ ' : ''}${t(`td.item.${item}` as MsgKey)}</button>`).join('') || `<p>${t('td.noItems')}</p>`}</div><button data-act="fight">${t('td.fight')}</button><button class="ghost" data-act="town-back">${t('menu.back')}</button></div></div>`;
+    ui.innerHTML = `<div class="screen"><div class="menu-card panel td-loadout"><h1 class="title">${t('td.loadout')}</h1><p>${campaign.faction === 'humans' ? 'King Pupsik' : 'Zazibazazi'}</p><div class="stack">${pool.map((item) => `<button data-load="${item}">${loadout.includes(item) ? '✓ ' : ''}${t(`td.item.${item}` as MsgKey)}</button>`).join('') || `<p>${t('td.noItems')}</p>`}</div><button data-act="fight">${t('td.fight')}</button><button class="ghost" data-act="town-back">${t('menu.back')}</button></div>${hintHtml()}</div>`;
   } else if (screen === 'battle' && battle) {
     const lines: TowerLine[] = ['ranged', 'barracks', 'magic', 'artillery'];
     const preview = waveSummary(battle.preview());
-    ui.innerHTML = `<div class="td-bar"><span>${t('hud.gold')} ${Math.floor(battle.gold)}</span><span>${t('td.lives')} ${battle.lives}</span><span>${t('td.wave')} ${battle.wave}/${battle.map.waves}</span><span>${t('td.soldiers')} ${battle.freeSoldiers().length}</span><span>${t('hud.gems')} ${battle.gems}</span><button data-act="wave">${t('td.callWave')}</button><button data-act="recruit">${t('td.recruit')}</button></div>
+    const waveReady = battle.between > 0 && battle.wave < battle.map.waves;
+    ui.innerHTML = `<div class="td-bar"><span class="td-gold">${t('hud.gold')} ${Math.floor(battle.gold)}</span><span>${t('td.lives')} ${battle.lives}</span><span>${t('td.wave')} ${battle.wave}/${battle.map.waves}</span><span>${t('td.soldiers')} ${battle.freeSoldiers().length}</span><span class="td-gems">${t('hud.gems')} ${battle.gems}</span><button class="${waveReady ? 'td-call' : ''}" data-act="wave">${t('td.callWave')}</button><button data-act="recruit">${t('td.recruit')}</button></div>
       <div class="td-preview">${t('td.nextWave')}: ${preview || '—'}</div>
-      <div class="td-dock">${lines.map((line) => `<button data-tower="${line}" title="${t(`td.tip.${line}` as MsgKey)}">${t(`td.tower.${battle!.faction}.${line}` as MsgKey)}<small>${towerCost(line)}</small></button>`).join('')}<button data-act="ability" title="${t('td.tip.ability')}">${t('td.ability')}</button><button data-act="rain" title="${t('td.tip.rain')}">${t('td.rain')}</button><button data-act="reinforce" title="${t('td.tip.reinforce')}">${t('td.reinforce')}</button></div>
+      <div class="td-dock">${lines.map((line) => `<button class="${battle!.towers.length === 0 && line === 'ranged' ? 'td-pick' : ''}" data-tower="${line}" title="${t(`td.tip.${line}` as MsgKey)}">${t(`td.tower.${battle!.faction}.${line}` as MsgKey)}<small>${towerCost(line)}</small></button>`).join('')}<button data-act="ability" title="${t('td.tip.ability')}">${t('td.ability')}</button><button data-act="rain" title="${t('td.tip.rain')}">${t('td.rain')}</button><button data-act="reinforce" title="${t('td.tip.reinforce')}">${t('td.reinforce')}</button></div>
       ${selectedTower ? `<div class="td-ring"><button data-act="upgrade">${t('td.upgrade')}</button><button data-act="sell">${t('td.sell')}</button><button data-act="priority">${t('td.priority')}</button></div>` : ''}
       ${hintHtml()}`;
   } else if (screen === 'result' && battle) {
     const stars = battle.result === 'win' ? (battle.lives >= 18 ? 3 : battle.lives >= 10 ? 2 : 1) : 0;
-    ui.innerHTML = `<div class="screen"><div class="menu-card panel td-result"><div class="result-ring ${battle.result === 'win' ? '' : 'lose'}"><div class="result-word">${battle.result === 'win' ? t('end.victorious') : t('end.defeated')}</div></div><p>${battle.result === 'win' ? t('td.announceWin') : t('td.announceLose')}</p><p>${t('td.lives')} ${battle.lives} · ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p>${dropNote ? `<p>${dropNote}</p>` : ''}<button data-act="town">${t('menu.back')}</button></div></div>`;
+    const soldiers = battle.soldiers.filter((soldier) => soldier.alive).length;
+    ui.innerHTML = `<div class="screen"><div class="menu-card panel td-result"><div class="result-ring ${battle.result === 'win' ? '' : 'lose'}"><div class="result-word">${battle.result === 'win' ? t('end.victorious') : t('end.defeated')}</div></div><p>${battle.result === 'win' ? t('td.announceWin') : t('td.announceLose')}</p><p>${t('td.lives')} ${battle.lives} · ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p><p>${t('hud.gold')} ${Math.floor(battle.gold)} · ${t('hud.gems')} ${battle.gems} · ${t('td.soldiers')} ${soldiers}</p>${dropNote ? `<p>${dropNote}</p>` : ''}<button data-act="town">${t('td.toTown')}</button></div></div>`;
   }
   ui.querySelectorAll<HTMLElement>('[data-act]').forEach((el) => el.addEventListener('click', () => act(el.dataset.act!)));
   ui.querySelectorAll<HTMLInputElement>('[data-set]').forEach((el) => el.addEventListener('input', () => {
@@ -227,11 +242,7 @@ function act(name: string): void {
     if (tower) tower.priority = tower.priority === 'first' ? 'strong' : tower.priority === 'strong' ? 'close' : 'first';
   } else if (name === 'ability') battle?.castAbility();
   else if (name === 'rain' || name === 'reinforce') targeting = name;
-  else if (name === 'hint-next' && campaign) {
-    hintStep += 1;
-    if (hintStep >= HINTS.length) campaign.hintsDone = true;
-    save();
-  } else if (name === 'hint-skip' && campaign) {
+  else if (name === 'hint-skip' && campaign) {
     campaign.hintsDone = true;
     save();
   }
@@ -239,7 +250,8 @@ function act(name: string): void {
 }
 
 function settleBattle(): void {
-  if (!battle || !campaign) return;
+  if (!battle || !campaign || battleSettled) return;
+  battleSettled = true;
   campaign.gold = Math.floor(battle.gold);
   campaign.gems = battle.gems;
   campaign.soldiers = battle.soldiers.filter((soldier) => soldier.alive);
@@ -289,6 +301,7 @@ function startBattle(id: string): void {
   campaign.equipped = loadout.slice(0, 2);
   campaign.bag = [...campaign.equipped, ...campaign.bag].filter((item, index, all) => all.indexOf(item) === index && !campaign!.equipped.includes(item));
   battle = new Battle(map, campaign.faction, campaign.gold, campaign.gems, campaign.soldiers, campaign.equipped, battleTier(id), campaign.difficulty);
+  battleSettled = false;
   battleId = id;
   placing = null;
   targeting = null;
@@ -490,6 +503,13 @@ function drawWorld(time: number): void {
     ctx.globalAlpha = open ? 1 : 0.55;
     paintKeep(ctx, town.x, town.y, color);
     ctx.restore();
+    if (open && campaign && !campaign.hintsDone && town.id === 'rizhon') {
+      ctx.strokeStyle = '#f0d27a';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(town.x, town.y, 78 + Math.sin(time * 4) * 4, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     if (detail > 0.05) {
       ctx.globalAlpha = detail;
       ctx.fillStyle = '#f3e6c8';
@@ -523,6 +543,13 @@ function drawTown(time: number): void {
     ctx.globalAlpha = open || owned ? 1 : 0.4;
     if (!drawSprite(ctx, `ui.spot.${spot.id}`, x, y, 1, time)) paintSpot(ctx, x, y, spot.id === 'hall' ? 'castle' : spot.id, owned);
     ctx.restore();
+    if (open && !owned && campaign && !campaign.hintsDone) {
+      ctx.strokeStyle = '#f0d27a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, y, 36 + Math.sin(time * 4) * 3, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.fillStyle = '#f6ead0';
     ctx.font = '18px serif';
     ctx.textAlign = 'center';
@@ -558,6 +585,7 @@ function frame(now: number): void {
     battle.tick(dt);
     if (battle.wave !== wave) renderUi();
     if (battle.result) {
+      settleBattle();
       screen = 'result';
       audio.play(battle.result === 'win' ? 'victory' : 'defeat');
       renderUi();

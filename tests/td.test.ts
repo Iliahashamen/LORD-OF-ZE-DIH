@@ -43,7 +43,13 @@ describe('tower defense', () => {
     expect(loaded?.gold).toBe(333);
     expect(loaded?.owned).toEqual(['telka-gate']);
     expect(loaded?.soldiers).toHaveLength(3);
+    expect(loaded?.difficulty).toBe('normal');
     expect(freshCampaign('humans').bag).toEqual(['ring']);
+    save.hintsDone = true;
+    save.difficulty = 'easy';
+    storeCampaign(save);
+    expect(loadCampaign()?.hintsDone).toBe(true);
+    expect(loadCampaign()?.difficulty).toBe('easy');
   });
 
   it('keeps the new tower labels on one line in Russian', () => {
@@ -51,6 +57,9 @@ describe('tower defense', () => {
     expect(en['td.tower.orcs.artillery'].length).toBeGreaterThan(0);
     expect(ru['td.callWave'].includes('\n')).toBe(false);
     expect(ru['td.announceWin'].includes('\n')).toBe(false);
+    expect(ru['td.hint.place'].includes('\n')).toBe(false);
+    expect(ru['td.hint.place'].length).toBeLessThan(36);
+    expect(en['td.hint.world']).toBe('Click RIZHON.');
   });
 
   it('speeds creeps up on a short road and slows them on a long one', () => {

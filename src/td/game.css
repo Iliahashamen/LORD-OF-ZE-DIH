@@ -18,6 +18,10 @@
   font-size: 18px;
 }
 .td-bar span, .td-bar b { font-variant-numeric: tabular-nums; }
+.td-gold { color: #ffe08a; font-weight: 700; }
+.td-gems { color: #9ad7ff; font-weight: 700; }
+.td-call { background: #6a4a18 !important; box-shadow: 0 0 0 2px #f0d27a; }
+.td-pick { outline: 2px solid #f0d27a; }
 .td-dock {
   left: 50%;
   bottom: 16px;
@@ -43,7 +47,7 @@
   white-space: nowrap;
 }
 .td-preview { top: 58px; left: 50%; transform: translateX(-50%); }
-.td-hint { left: 16px; bottom: 16px; display: flex; gap: 8px; align-items: center; max-width: min(720px, calc(100vw - 32px)); }
+.td-hint { left: 16px; bottom: 78px; display: flex; gap: 8px; align-items: center; max-width: min(720px, calc(100vw - 32px)); }
 .td-hint span { white-space: nowrap; }
 .td-town { left: 16px; bottom: 16px; display: flex; gap: 8px; align-items: center; }
 .toast { top: 96px; left: 50%; transform: translateX(-50%); }

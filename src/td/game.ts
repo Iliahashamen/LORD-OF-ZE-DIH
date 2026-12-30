@@ -10,6 +10,7 @@ import { Battle, towerCost, type Faction, type ItemId, type PowerId, type TowerL
 import { applyIncome, battleTier, clearCampaign, comebackGold, equipItem, freshCampaign, grantDrop, incomeRate, loadCampaign, recruitInTown, spotUnlocked, storeCampaign, townUnlocked, type ConquestSave } from './campaign';
 import { distanceToPath, placeCheck, type BattleMap } from './path';
 import { drawTilemap, drawTilemapWorld, rectsFromTilemap, roadFromTilemap, tilemapSize } from './tilemap';
+import { fitPlayfield, viewPoint } from './view';
 import world from './world.json';
 import rizhonTown from './towns/rizhon.json';
 import telkaTown from './towns/telka.json';
@@ -265,6 +266,7 @@ function act(name: string): void {
     screen = 'faction';
   } else if (name === 'continue') {
     collectIncome();
+    fitWorldCamera();
     screen = 'world';
   } else if (name === 'settings') settingsOpen = true;
   else if (name === 'close-settings') settingsOpen = false;
@@ -279,8 +281,7 @@ function act(name: string): void {
     hintStep = 0;
     save();
     screen = 'world';
-    cam = { x: 1600, y: 280, zoom: 0.72 };
-    zoomGoal = 0.72;
+    fitWorldCamera();
   } else if (name === 'menu') {
     collectIncome();
     screen = 'menu';
@@ -391,31 +392,32 @@ function worldClick(x: number, y: number): void {
   renderUi();
 }
 
+function townView(town: { width: number; height: number }) {
+  return fitPlayfield(town.width, town.height, window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, 56, 72);
+}
+
 function townClick(x: number, y: number): void {
   const town = towns[townId as keyof typeof towns];
   if (!town) return;
-  const sx = (x / window.innerWidth) * town.width;
-  const sy = (y / window.innerHeight) * town.height;
-  const spot = town.spots.find((item) => Math.hypot(item.x - sx, item.y - sy) < 48);
+  const point = viewPoint(townView(town), x, y);
+  const spot = town.spots.find((item) => Math.hypot(item.x - point.x, item.y - point.y) < 48);
   if (spot && campaign && spotUnlocked(campaign, town.id, spot.battle)) openLoadout(spot.battle);
 }
 
-function battleView(map: { width: number; height: number }): { scale: number; x: number; y: number } {
-  const dpr = window.devicePixelRatio || 1;
-  const cover = Math.max(window.innerWidth / map.width, window.innerHeight / map.height);
-  const step = dpr >= 1.5 ? 0.5 : 1;
-  const scale = Math.max(step, Math.round(cover / step) * step);
-  return {
-    scale,
-    x: Math.round((window.innerWidth - map.width * scale) / 2),
-    y: Math.round((window.innerHeight - map.height * scale) / 2),
-  };
+function battleView(map: { width: number; height: number }) {
+  return fitPlayfield(map.width, map.height, window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, 56, 78);
 }
 
 function battlePoint(x: number, y: number): { x: number; y: number } {
-  const map = battle!.map;
-  const view = battleView(map);
-  return { x: (x - view.x) / view.scale, y: (y - view.y) / view.scale };
+  return viewPoint(battleView(battle!.map), x, y);
+}
+
+function fitWorldCamera(): void {
+  cam.x = world.width / 2;
+  cam.y = world.height / 2;
+  const zoom = Math.min(window.innerWidth / world.width, Math.max(1, window.innerHeight - 120) / world.height);
+  cam.zoom = zoom;
+  zoomGoal = zoom;
 }
 
 canvas.addEventListener('pointerdown', (event) => {
@@ -463,7 +465,8 @@ canvas.addEventListener('pointermove', (event) => {
     const [a, b] = [...touches.values()];
     const dist = Math.hypot(a.x - b.x, a.y - b.y);
     if (pinch > 0) {
-      zoomGoal = Math.max(0.12, Math.min(3, zoomGoal * (dist / pinch)));
+      const fit = Math.min(window.innerWidth / world.width, window.innerHeight / world.height);
+      zoomGoal = Math.max(fit, Math.min(3, zoomGoal * (dist / pinch)));
       if (zoomGoal >= 1) zoomGoal = Math.round(zoomGoal);
     }
     pinch = dist;
@@ -490,7 +493,8 @@ canvas.addEventListener('pointerup', (event) => {
 canvas.addEventListener('wheel', (event) => {
   if (screen !== 'world') return;
   event.preventDefault();
-  zoomGoal = Math.max(0.12, Math.min(3, zoomGoal * (event.deltaY > 0 ? 0.88 : 1.14)));
+  const fit = Math.min(window.innerWidth / world.width, window.innerHeight / world.height);
+  zoomGoal = Math.max(fit, Math.min(3, zoomGoal * (event.deltaY > 0 ? 0.88 : 1.14)));
   if (zoomGoal >= 1) zoomGoal = Math.round(zoomGoal);
 }, { passive: false });
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
@@ -624,18 +628,22 @@ function drawWorld(time: number): void {
 
 function drawTown(time: number): void {
   const town = towns[townId as keyof typeof towns];
-  ctx.fillStyle = '#243828';
+  ctx.fillStyle = '#1a120e';
   ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
   if (!town) return;
   const biome = biomeForTown(town.id);
-  if (!drawTilemap(ctx, town.background, window.innerWidth, window.innerHeight) && !drawMap(ctx, town.background, window.innerWidth, window.innerHeight)) {
-    paintGround(ctx, window.innerWidth, window.innerHeight, town.id.length, [], biome);
+  const view = townView(town);
+  ctx.save();
+  ctx.translate(view.x, view.y);
+  ctx.scale(view.scale, view.scale);
+  if (!drawTilemap(ctx, town.background, town.width, town.height) && !drawMap(ctx, town.background, town.width, town.height)) {
+    paintGround(ctx, town.width, town.height, town.id.length, [], biome);
   }
-  paintTree(ctx, window.innerWidth * 0.08, window.innerHeight * 0.8, 1.5, time, biome);
-  paintTree(ctx, window.innerWidth * 0.92, window.innerHeight * 0.7, 1.7, time, biome);
+  paintTree(ctx, town.width * 0.08, town.height * 0.8, 1.5, time, biome);
+  paintTree(ctx, town.width * 0.92, town.height * 0.7, 1.7, time, biome);
   for (const spot of town.spots) {
-    const x = (spot.x / town.width) * window.innerWidth;
-    const y = (spot.y / town.height) * window.innerHeight;
+    const x = spot.x;
+    const y = spot.y;
     const owned = !!campaign?.owned.includes(spot.battle);
     const open = !!campaign && spotUnlocked(campaign, town.id, spot.battle);
     ctx.save();
@@ -653,6 +661,7 @@ function drawTown(time: number): void {
     const spotLabel = open || owned ? `${order} ${t(`td.spot.${spot.id}` as MsgKey)}` : t('td.locked');
     drawFittedText(ctx, spotLabel, x - 120, y + 28, 240, 28, 'light', 'Lozd Pixel', 16, 4);
   }
+  ctx.restore();
   finishFrame(ctx, window.innerWidth, window.innerHeight);
 }
 
@@ -678,7 +687,7 @@ function drawBattle(time: number): void {
   const view = battleView(battle.map);
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = '#1b6f86';
+  ctx.fillStyle = '#1a120e';
   ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
   ctx.translate(Math.round(view.x + shake), Math.round(view.y + shake));
   ctx.scale(view.scale, view.scale);
@@ -723,6 +732,7 @@ export function bootTd(): void {
   watchUi(ui);
   setLang(settings.lang);
   document.body.style.filter = `brightness(${settings.brightness})`;
+  fitWorldCamera();
   resize();
   renderUi();
   void document.fonts.ready.then(() => renderUi());

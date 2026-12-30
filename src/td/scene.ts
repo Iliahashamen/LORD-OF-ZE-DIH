@@ -1,5 +1,5 @@
 import { drawLayer, drawMap, drawSprite, hasArt } from './art';
-import { drawTilemap } from './tilemap';
+import { drawTilemap, hasTilemap } from './tilemap';
 import type { Battle, Faction } from './battle';
 import { distanceToPath, placeCheck, pointOnPath, type BattleMap } from './path';
 
@@ -355,19 +355,22 @@ export function drawBattleScene(
   const sy = viewH / map.height;
   const key = map.background;
   ctx.imageSmoothingEnabled = false;
-  if (!drawTilemap(ctx, key, viewW, viewH) && !drawMap(ctx, key, viewW, viewH)) {
+  const painted = drawTilemap(ctx, key, viewW, viewH) || drawMap(ctx, key, viewW, viewH);
+  if (!painted) {
     paintGround(ctx, viewW, viewH, map.id.length, map.water.map((rect) => ({
       x: rect.x * sx, y: rect.y * sy, w: rect.w * sx, h: rect.h * sy,
     })));
     paintRoad(ctx, map.path, map.roadWidth, sx, sy);
   }
-  overlays(ctx, key, viewW, viewH, time);
-  for (let i = 0; i < 14; i++) {
-    const tx = (i * 173 + 60) % map.width;
-    const ty = (i * 131 + 70) % map.height;
-    if (distanceToPath(map.path, tx, ty) < map.roadWidth + 28) continue;
-    if (map.water.some((rect) => tx > rect.x && tx < rect.x + rect.w && ty > rect.y && ty < rect.y + rect.h)) continue;
-    paintTree(ctx, tx * sx, ty * sy, 1, time);
+  if (!painted && !hasTilemap(key)) {
+    overlays(ctx, key, viewW, viewH, time);
+    for (let i = 0; i < 14; i++) {
+      const tx = (i * 173 + 60) % map.width;
+      const ty = (i * 131 + 70) % map.height;
+      if (distanceToPath(map.path, tx, ty) < map.roadWidth + 28) continue;
+      if (map.water.some((rect) => tx > rect.x && tx < rect.x + rect.w && ty > rect.y && ty < rect.y + rect.h)) continue;
+      paintTree(ctx, tx * sx, ty * sy, 1, time);
+    }
   }
 
   type Item = { y: number; draw: () => void };
@@ -463,7 +466,7 @@ export function drawBattleScene(
     ctx.strokeRect(ghost.x * sx - 22, ghost.y * sy - 8, 44, 16);
   }
 
-  if (!drawLayer(ctx, `${key}.fg`, viewW, viewH)) {
+  if (!painted && !hasTilemap(key) && !drawLayer(ctx, `${key}.fg`, viewW, viewH)) {
     paintTree(ctx, viewW * 0.04, viewH * 0.92, 1.8, time);
     paintTree(ctx, viewW * 0.96, viewH * 0.88, 2, time);
     paintTree(ctx, viewW * 0.9, viewH * 0.18, 1.5, time);

@@ -2,6 +2,15 @@
   "version": 1,
   "sprites": {},
   "sheets": {},
-  "maps": {},
-  "tilemaps": {}
+  "maps": {
+    "map.world.bg": { "bg": "maps/world-bg.png" },
+    "map.world.overview": { "bg": "maps/world-overview.png" },
+    "map.world.mip1": { "bg": "maps/world-mip1.png" },
+    "map.world.mip3": { "bg": "maps/world-mip3.png" }
+  },
+  "tilemaps": {
+    "map.battle.rizhon.farms.bg": "maps/rizhon-farms.json",
+    "map.battle.telka.farms.bg": "maps/telka-farms.json",
+    "map.world": "maps/world.json"
+  }
 }

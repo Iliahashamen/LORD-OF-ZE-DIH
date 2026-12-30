@@ -90,6 +90,10 @@ export async function loadTilemap(key: string, file: string): Promise<void> {
   }
 }
 
+export function hasTilemap(key: string): boolean {
+  return maps.has(key) || maps.has(key.replace(/\.bg$/, ''));
+}
+
 export function tilemapSize(key: string): { width: number; height: number } | null {
   const map = maps.get(key) ?? maps.get(key.replace(/\.bg$/, ''));
   if (!map) return null;

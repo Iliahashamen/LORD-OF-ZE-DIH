@@ -3,7 +3,7 @@ import { getLang, setLang, t, type MsgKey } from '../i18n';
 import { AudioEngine } from '../audio/engine';
 import { drawMap, drawSprite, loadArt } from './art';
 import { drawBattleScene, drawOverview, finishFrame, paintGround, paintKeep, paintSpot, paintTree } from './scene';
-import { drawTilemapWorld } from './tilemap';
+import { drawTilemapWorld, hasTilemap } from './tilemap';
 import { Battle, towerCost, type Faction, type ItemId, type PowerId, type TowerLine } from './battle';
 import { applyIncome, battleTier, clearCampaign, comebackGold, equipItem, freshCampaign, grantDrop, incomeRate, loadCampaign, recruitInTown, spotUnlocked, storeCampaign, townUnlocked, type ConquestSave } from './campaign';
 import { placeCheck, type BattleMap } from './path';
@@ -461,22 +461,25 @@ function drawWorld(time: number): void {
     h: window.innerHeight / zoom,
   };
   const tiled = near && drawTilemapWorld(ctx, 'map.world', view);
-  if (!tiled && !drawMap(ctx, near ? 'map.world.bg' : 'map.world.overview', world.width, world.height)) {
+  const painted = tiled || drawMap(ctx, near ? 'map.world.bg' : 'map.world.overview', world.width, world.height);
+  if (!painted) {
     if (near) paintGround(ctx, world.width, world.height, 3);
     else drawOverview(ctx, world.width, world.height);
   }
-  ctx.strokeStyle = '#c4a15a';
-  ctx.lineWidth = 10;
-  ctx.beginPath();
-  world.towns.forEach((town, index) => {
-    if (index === 0) ctx.moveTo(town.x, town.y);
-    else ctx.lineTo(town.x, town.y);
-  });
-  ctx.stroke();
-  if (near) {
-    for (const spot of [[900, 420], [2100, 640], [1100, 980], [2200, 1300], [980, 1680], [2100, 1880]] as const) {
-      if (!onWorldScreen(spot[0], spot[1])) continue;
-      paintTree(ctx, spot[0], spot[1], 1.6, time);
+  if (!painted && !hasTilemap('map.world')) {
+    ctx.strokeStyle = '#c4a15a';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    world.towns.forEach((town, index) => {
+      if (index === 0) ctx.moveTo(town.x, town.y);
+      else ctx.lineTo(town.x, town.y);
+    });
+    ctx.stroke();
+    if (near) {
+      for (const spot of [[900, 420], [2100, 640], [1100, 980], [2200, 1300], [980, 1680], [2100, 1880]] as const) {
+        if (!onWorldScreen(spot[0], spot[1])) continue;
+        paintTree(ctx, spot[0], spot[1], 1.6, time);
+      }
     }
   }
   const detail = Math.max(0, Math.min(1, (cam.zoom - 0.28) / 0.4));
@@ -485,10 +488,12 @@ function drawWorld(time: number): void {
     const open = townOpen(town.id);
     const owned = campaign ? townConqueredSafe(town.id) : false;
     const color = !open ? '#6a675f' : owned ? '#c4a15a' : town.id === 'bomboklat' ? '#8d3a32' : town.id === 'rizhon' ? '#2f5f9a' : '#6a5430';
-    ctx.save();
-    ctx.globalAlpha = open ? 1 : 0.55;
-    paintKeep(ctx, town.x, town.y, color);
-    ctx.restore();
+    if (!painted && !hasTilemap('map.world')) {
+      ctx.save();
+      ctx.globalAlpha = open ? 1 : 0.55;
+      paintKeep(ctx, town.x, town.y, color);
+      ctx.restore();
+    }
     if (detail > 0.05) {
       ctx.globalAlpha = detail;
       ctx.fillStyle = '#f3e6c8';

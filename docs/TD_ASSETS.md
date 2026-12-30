@@ -48,7 +48,7 @@ Paths in the manifest are relative to `public/assets/td/`.
 
 | Key | Size | What it shows |
 | --- | --- | --- |
-| `map.world.bg` | 3200x2000 | One pannable world. Towns: Rizhon, Telka Bib, Bomboklat, Bat Yah, New Amsterdam. Yorkinshtak is a far locked region. |
+| `map.world.bg` | 3200x2208 | One pannable world, north to south: Rizhon, Telka Bib, Bat Yah, New Amsterdam, Bomboklat. |
 | `map.town.rizhon.bg` | 1600x900 | Human home town. Spots: Farms, Market, Barracks, Town Hall. |
 | `map.town.telka.bg` | 1600x900 | Telka Bib. Spots: Farms, Market, Barracks, Town Hall. |
 | `map.town.bomboklat.bg` | 1600x900 | Orc home town. Spots: Gate, Market, Castle. |
@@ -109,15 +109,14 @@ Wave preview icons reuse `unit.{faction}.{kind}.walk` frame 0.
 ```json
 {
   "width": 3200,
-  "height": 2000,
+  "height": 2208,
   "background": "map.world.bg",
   "towns": [
-    { "id": "rizhon", "x": 620, "y": 1180, "locked": false },
-    { "id": "telka", "x": 1500, "y": 980, "locked": false },
-    { "id": "bomboklat", "x": 2480, "y": 760, "locked": false },
-    { "id": "batyah", "x": 1980, "y": 1420, "locked": true },
-    { "id": "amsterdam", "x": 980, "y": 520, "locked": true },
-    { "id": "yorkinshtak", "x": 2920, "y": 240, "locked": true }
+    { "id": "rizhon", "x": 1600, "y": 280, "locked": false },
+    { "id": "telka", "x": 1480, "y": 700, "locked": false },
+    { "id": "batyah", "x": 1720, "y": 1120, "locked": true },
+    { "id": "amsterdam", "x": 1460, "y": 1540, "locked": true },
+    { "id": "bomboklat", "x": 1640, "y": 1960, "locked": true }
   ]
 }
 ```

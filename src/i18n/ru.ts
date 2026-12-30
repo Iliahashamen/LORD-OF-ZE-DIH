@@ -310,4 +310,5 @@ export const ru: Record<MsgKey, string> = {
   'td.tip.ability': 'Умение героя. Клавиша Q.',
   'td.tip.rain': 'Удар самоцветом. Клавиша 1 и клик.',
   'td.tip.reinforce': 'Два помощника. Клавиша 2 и клик.',
+  'td.locked': 'Закрыто',
 };

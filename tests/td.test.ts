@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Battle, wavePlan } from '../src/td/battle';
-import { applyIncome, equipItem, freshCampaign, loadCampaign, recruitInTown, storeCampaign } from '../src/td/campaign';
+import { applyIncome, equipItem, freshCampaign, loadCampaign, recruitInTown, spotUnlocked, storeCampaign, townUnlocked } from '../src/td/campaign';
 import { pathLength, placeCheck, pointOnPath, type BattleMap } from '../src/td/path';
 import gate from '../src/td/levels/telka-gate.json';
 import { en } from '../src/i18n/en';
@@ -79,7 +79,7 @@ describe('tower defense', () => {
     save.gold = 80;
     expect(recruitInTown(save)).toBe(true);
     expect(save.soldiers).toHaveLength(4);
-    save.owned = ['rizhon-gate', 'rizhon-market', 'rizhon-castle'];
+    save.owned = ['rizhon-farms', 'rizhon-market', 'rizhon-hall'];
     save.savedAt = 0;
     const gained = applyIncome(save, 10_000_000);
     expect(gained).toBe(120);
@@ -91,5 +91,17 @@ describe('tower defense', () => {
     battle.tick(0.01);
     expect(battle.result).toBe('win');
     expect(battle.soldiers.every((soldier) => soldier.rank === 2)).toBe(true);
+  });
+
+  it('unlocks the next town only after the previous town hall falls', () => {
+    const save = freshCampaign('humans');
+    expect(townUnlocked(save, 'rizhon')).toBe(true);
+    expect(townUnlocked(save, 'telka')).toBe(false);
+    expect(spotUnlocked(save, 'rizhon', 'rizhon-market')).toBe(false);
+    save.owned = ['rizhon-farms'];
+    expect(spotUnlocked(save, 'rizhon', 'rizhon-market')).toBe(true);
+    save.owned = ['rizhon-farms', 'rizhon-market', 'rizhon-hall'];
+    expect(townUnlocked(save, 'telka')).toBe(true);
+    expect(townUnlocked(save, 'batyah')).toBe(false);
   });
 });

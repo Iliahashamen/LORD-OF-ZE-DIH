@@ -164,7 +164,7 @@ Placement rules:
 - The hero walks on the road and within `buildMargin` of it.
 - A tower needs a soldier from the roster. A barracks tower needs 3.
 
-Demo battles: Rizhon Gate/Market/Castle, Telka Gate/Mine/Temple, Bomboklat Gate/Market/Castle. Humans start in Rizhon. Orcs start in Bomboklat. Both can raid Telka Bib. Bat Yah, New Amsterdam, and Yorkinshtak stay locked.
+The march runs top to bottom: Rizhon, Telka Bib, Bat Yah, New Amsterdam, Bomboklat. Demo play stops after Telka Bib. Rizhon targets are Farms, Market, Town Hall. Telka Bib targets are Farms, Market, Barracks, Town Hall. The next town unlocks only after the previous Town Hall falls.
 
 ## Placeholder rule
 

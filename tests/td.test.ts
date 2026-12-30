@@ -63,6 +63,8 @@ describe('tower defense', () => {
     expect(wavePlan(1, 10).every((kind) => kind === 'infantry')).toBe(true);
     expect(wavePlan(8, 10)).toContain('siege');
     expect(wavePlan(10, 10).at(-1)).toBe('boss');
+    expect(wavePlan(5, 10, true).at(-1)).toBe('boss');
+    expect(wavePlan(5, 10).includes('boss')).toBe(false);
   });
 
   it('lets siege wear a tower down and drops its soldiers', () => {

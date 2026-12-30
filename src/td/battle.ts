@@ -83,7 +83,7 @@ export function towerCost(line: TowerLine): number {
   return LINE_COST[line];
 }
 
-export function wavePlan(wave: number, last: number): CreepKind[] {
+export function wavePlan(wave: number, last: number, hall = false): CreepKind[] {
   const count = 4 + wave;
   const plan: CreepKind[] = [];
   for (let i = 0; i < count; i++) {
@@ -93,7 +93,7 @@ export function wavePlan(wave: number, last: number): CreepKind[] {
     else if (wave >= 4 && i % 4 === 0) plan.push('runner');
     else plan.push('infantry');
   }
-  if (wave === last) plan.push('boss');
+  if (wave === last || (hall && wave === 5)) plan.push('boss');
   return plan;
 }
 
@@ -147,7 +147,7 @@ export class Battle {
 
   preview(): CreepKind[] {
     if (this.wave >= this.map.waves) return [];
-    return wavePlan(this.wave + 1, this.map.waves);
+    return wavePlan(this.wave + 1, this.map.waves, this.map.spot === 'hall');
   }
 
   freeSoldiers(): Soldier[] {
@@ -352,13 +352,14 @@ export class Battle {
 
   private beginWave(): void {
     this.wave += 1;
-    this.spawnQueue = wavePlan(this.wave, this.map.waves);
+    this.spawnQueue = wavePlan(this.wave, this.map.waves, this.map.spot === 'hall');
     this.spawnLeft = 0.15;
   }
 
   private spawn(kind: CreepKind): void {
     const hp = kind === 'boss' ? 420 : kind === 'brute' || kind === 'siege' ? 96 : kind === 'runner' ? 28 : kind === 'flyer' ? 34 : 42;
-    const scale = (this.difficulty === 'easy' ? 0.82 : 1) * (1 + (this.tier - 1) * 0.12);
+    const hallBoss = this.map.spot === 'hall' && kind === 'boss' ? 1.45 : 1;
+    const scale = (this.difficulty === 'easy' ? 0.82 : 1) * (1 + (this.tier - 1) * 0.12) * hallBoss;
     const elite = this.tier >= 3 && (kind === 'brute' || kind === 'boss' || this.wave >= 8);
     this.creeps.push({
       id: this.nextId++,

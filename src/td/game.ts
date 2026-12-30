@@ -480,7 +480,8 @@ function drawTown(time: number): void {
     ctx.fillStyle = '#f6ead0';
     ctx.font = '18px serif';
     ctx.textAlign = 'center';
-    ctx.fillText(open || owned ? spot.id : t('td.locked'), x, y + 48);
+    const order = town.spots.indexOf(spot) + 1;
+    ctx.fillText(open || owned ? `${order} ${t(`td.spot.${spot.id}` as MsgKey)}` : t('td.locked'), x, y + 48);
   }
   finishFrame(ctx, window.innerWidth, window.innerHeight);
 }

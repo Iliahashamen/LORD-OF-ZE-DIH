@@ -9,6 +9,9 @@ import { hintCount, hintHtml, hintsDone, markHintsDone } from './hints';
 import { confirmHtml, endHtml, loadTipCount, loadTipKey, loadingHtml, menuHtml, modesHtml, pauseHtml, saveDialogHtml, setupHtml, type SetupState } from './menus';
 import { drawStatGraph } from './graph';
 import { drawMinimap } from './minimap';
+import { drawPalantir } from './palantir';
+import { placePlotButtons } from './plots';
+import { powersHtml, unlockPower } from './powers';
 import { settingsHtml } from './settings';
 import { applyUiTheme } from './theme';
 import { timelineSamples } from './timeline';
@@ -31,6 +34,8 @@ export interface UiHost {
   onAct: (name: string) => void;
   onBuild: (kind: BuildingKind) => void;
   onFree: (kind: BuildingKind) => void;
+  onSelectPlot: (plotId: number) => void;
+  onFortress: (kind: BuildingKind, plotId: number) => void;
   onCommand: (cmd: Command) => void;
   onSettings: (next: Settings) => void;
   onLang: (lang: Lang) => void;
@@ -47,8 +52,10 @@ export class GameUi {
   dialog: 'export' | 'import' | null = null;
   dialogText = '';
   settingsReturn: Screen = 'menu';
+  powersOpen = false;
   private loadTip = 0;
   private loadTimer = 0;
+  private palantirRaf = 0;
 
   constructor(private host: UiHost) {
     applyUiTheme();
@@ -107,9 +114,35 @@ export class GameUi {
       if (this.host.isPaused()) this.host.root.insertAdjacentHTML('beforeend', pauseHtml());
       else if (this.hintStep >= 0) this.host.root.insertAdjacentHTML('beforeend', hintHtml(this.hintStep));
       drawMinimap(this.host.root, match);
+      drawPalantir(this.host.root);
+      placePlotButtons(this.host.root);
+      if (this.powersOpen) this.host.root.insertAdjacentHTML('beforeend', powersHtml(match));
+      this.startPalantir();
       this.bindTips();
+    } else {
+      this.stopPalantir();
     }
     this.bind();
+  }
+
+  private startPalantir(): void {
+    if (this.palantirRaf) return;
+    const loop = () => {
+      if (this.host.getScreen() !== 'game' || this.settingsOpen || this.dialog) {
+        this.palantirRaf = 0;
+        return;
+      }
+      drawPalantir(this.host.root);
+      placePlotButtons(this.host.root);
+      this.palantirRaf = window.requestAnimationFrame(loop);
+    };
+    this.palantirRaf = window.requestAnimationFrame(loop);
+  }
+
+  private stopPalantir(): void {
+    if (!this.palantirRaf) return;
+    window.cancelAnimationFrame(this.palantirRaf);
+    this.palantirRaf = 0;
   }
 
   tickHud(): void {
@@ -117,6 +150,8 @@ export class GameUi {
     if (match && this.host.getScreen() === 'game' && !this.settingsOpen && !this.dialog) {
       patchHud(this.host.root, match);
       drawMinimap(this.host.root, match);
+      drawPalantir(this.host.root);
+      placePlotButtons(this.host.root);
     }
   }
 
@@ -177,6 +212,16 @@ export class GameUi {
     root.querySelectorAll<HTMLElement>('[data-build]').forEach((el) => {
       el.addEventListener('click', () => this.host.onBuild(el.dataset.build as BuildingKind));
     });
+    root.querySelectorAll<HTMLElement>('[data-plot]').forEach((el) => {
+      if (el.dataset.fortress) return;
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        this.host.onSelectPlot(Number(el.dataset.plot));
+      });
+    });
+    root.querySelectorAll<HTMLElement>('[data-fortress]').forEach((el) => {
+      el.addEventListener('click', () => this.host.onFortress(el.dataset.fortress as BuildingKind, Number(el.dataset.plot)));
+    });
     root.querySelectorAll<HTMLElement>('[data-free]').forEach((el) => {
       el.addEventListener('click', () => this.host.onFree(el.dataset.free as BuildingKind));
     });
@@ -214,6 +259,15 @@ export class GameUi {
         this.render();
       });
     });
+    root.querySelectorAll<HTMLElement>('[data-power]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const match = this.host.getMatch();
+        if (!match) return;
+        if (unlockPower(match, el.dataset.power!)) this.host.onToast(t('power.bought'));
+        else this.host.onToast(t('power.locked'));
+        this.render();
+      });
+    });
     root.querySelectorAll<HTMLElement>('[data-lang]').forEach((el) => {
       el.addEventListener('click', () => {
         const lang = el.dataset.lang as Lang;
@@ -242,6 +296,16 @@ export class GameUi {
   }
 
   private handleAct(name: string): void {
+    if (name === 'powers') {
+      this.powersOpen = true;
+      this.render();
+      return;
+    }
+    if (name === 'close-powers') {
+      this.powersOpen = false;
+      this.render();
+      return;
+    }
     if (name === 'settings') {
       this.openSettings();
       return;

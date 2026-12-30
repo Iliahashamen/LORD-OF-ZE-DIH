@@ -61,7 +61,7 @@ export function buildingIcon(kind: string, faction: FactionId = 'humans'): strin
   if (kind === 'wall') return iconSrc('wall');
   if (kind === 'gate') return iconSrc('gate');
   if (kind === 'crystal') return iconSrc('crystal');
-  if (kind === 'catapult') return iconSrc('catapult');
+  if (kind === 'catapult' || kind === 'cannon') return iconSrc('catapult');
   return iconSrc('house');
 }
 

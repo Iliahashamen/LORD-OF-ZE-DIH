@@ -11,12 +11,13 @@ import { clearMatch, exportSave, importSave, loadMatch, loadSettings, storeMatch
 import { Match } from './sim/match';
 import type { Command } from './sim/types';
 import { buildingName } from './ui/labels';
+import { powerReady, resetPowerStub } from './ui/powers';
 import { GameUi, type Screen } from './ui/shell';
 import { resetTimeline, sampleTimeline } from './ui/timeline';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 canvas.tabIndex = 0;
-(window as unknown as { __lozdCamera: () => { x: number; z: number; dist: number } }).__lozdCamera = () => ({ x: view.target.x, z: view.target.z, dist: view.dist });
+(window as unknown as { __lozdCamera: () => { x: number; z: number; dist: number; yaw: number } }).__lozdCamera = () => ({ x: view.target.x, z: view.target.z, dist: view.dist, yaw: view.yaw });
 (window as unknown as { __lozdMatch: () => Match | null }).__lozdMatch = () => match;
 (window as unknown as { __lozdScreen: (x: number, z: number) => { x: number; y: number } }).__lozdScreen = (x, z) => view.screenPoint(x, z);
 const overlay = document.querySelector<HTMLDivElement>('#overlay')!;
@@ -37,6 +38,7 @@ let freeBuild: BuildingKind | null = null;
 let abilityAim: 0 | 1 | null = null;
 let groups = new Map<string, number[]>();
 let toastTimer = 0;
+let powerAnnounced = false;
 let autosave = 0;
 let last = performance.now();
 let acc = 0;
@@ -72,6 +74,24 @@ const ui = new GameUi({
   onFree: (kind) => {
     freeBuild = kind;
     toast(buildingName(kind, match?.players[0].faction ?? 'humans'));
+  },
+  onSelectPlot: (plotId) => {
+    view.selected.clear();
+    view.selected.add(-plotId);
+    render();
+  },
+  onFortress: (kind, plotId) => {
+    const plot = match?.map.plots.find((p) => p.id === plotId);
+    if (!plot) return;
+    view.selected.clear();
+    view.selected.add(-plotId);
+    if (kind === 'wall' || kind === 'gate') {
+      freeBuild = kind;
+      placeAt(plot.x, plot.z);
+      return;
+    }
+    buildKind = kind;
+    placeAt(plot.x, plot.z);
   },
   onCommand: (cmd) => issue(cmd),
   onSettings: (next) => {
@@ -158,6 +178,8 @@ function saveNow(): void {
 
 function startMatch(fromSave?: MatchSave): void {
   match = fromSave ? Match.deserialize(fromSave.raw) : new Match({ ...setup, seed: Date.now() % 100000 });
+  resetPowerStub();
+  powerAnnounced = false;
   resetTimeline();
   sampleTimeline(match, true);
   view.loadMap(match.map);
@@ -308,6 +330,11 @@ function onKey(key: string, ctrl: boolean): void {
       ui.closeDialog();
       return;
     }
+    if (ui.powersOpen) {
+      ui.powersOpen = false;
+      render();
+      return;
+    }
     if (ui.confirmNew) {
       ui.confirmNew = false;
       render();
@@ -385,6 +412,13 @@ function act(name: string): void {
   else if (name === 'load') { const save = loadMatch(); if (save) startMatch(save); }
   else if (name === 'menu' || name === 'again') { saveNow(); match = null; screen = name === 'again' ? 'setup' : 'menu'; paused = false; render(); }
   else if (name === 'hero') issue({ type: 'recruitHero' });
+  else if (name === 'hero-select') {
+    const id = match?.players[0].heroId;
+    if (id && match?.unit(id)?.alive) {
+      view.selected = new Set([id]);
+      render();
+    }
+  }
   else if (name === 'stance') issue({ type: 'stance' });
   else if (name === 'ab0') { abilityAim = 0; toast(t('hud.aim')); }
   else if (name === 'ab1') { abilityAim = 1; toast(t('hud.aim')); }
@@ -400,10 +434,24 @@ function handleEvents(): void {
     else if (ev.type === 'xp' && ev.team === 0) view.floatText(`+${ev.amount}`, ev.x, ev.z, '#9ad0ff');
     else if (ev.type === 'hit') view.burst(ev.x, 1.4, ev.z, ev.fire ? 0xff7a32 : 0xffe0a0, 4, 0.35);
     else if (ev.type === 'shot') audio.play(ev.kind === 'sword' ? 'sword' : 'arrow', ev.x, view.target.x);
-    else if (ev.type === 'death' && ev.building) view.burst(ev.x, 1.2, ev.z, 0xc2a27a, 10, 0.8);
+    else if (ev.type === 'death' && ev.building) {
+      view.burst(ev.x, 1.2, ev.z, 0xc2a27a, 10, 0.8);
+      const fallen = match.buildings.find((b) => b.id === ev.id);
+      if (fallen && fallen.team === 0 && (fallen.kind === 'mine' || fallen.kind === 'sawmill' || fallen.kind === 'crystal')) {
+        toast(t('notify.resourceRaid'), true);
+      }
+    }
     else if (ev.type === 'built') { audio.play('built'); emitGameCue('building_complete', { x: ev.x, z: ev.z }); }
-    else if (ev.type === 'trained' && ev.team === 0) { audio.play('train'); emitGameCue('unit_trained', { team: ev.team, kind: ev.kind }); }
-    else if (ev.type === 'levelup') { audio.play('level'); view.burst(ev.x, 2, ev.z, 0xffe08a, 12, 0.7); }
+    else if (ev.type === 'trained' && ev.team === 0) {
+      audio.play('train');
+      emitGameCue('unit_trained', { team: ev.team, kind: ev.kind });
+      toast(t('notify.unitReady'));
+    }
+    else if (ev.type === 'levelup') {
+      audio.play('level');
+      view.burst(ev.x, 2, ev.z, 0xffe08a, 12, 0.7);
+      toast(t('notify.heroLevel'));
+    }
     else if (ev.type === 'underAttack') { audio.play('alert'); toast(t('notify.underAttack'), true); }
     else if (ev.type === 'notify' && ev.key) toast(t(ev.key as MsgKey));
     else if (ev.type === 'end') {
@@ -431,6 +479,12 @@ function frame(now: number): void {
     }
     if (steps === 4) acc = 0;
     handleEvents();
+    if (match && powerReady(match)) {
+      if (!powerAnnounced) {
+        powerAnnounced = true;
+        toast(t('notify.powerReady'));
+      }
+    } else powerAnnounced = false;
     autosave += dt;
     if (autosave > 12) {
       autosave = 0;

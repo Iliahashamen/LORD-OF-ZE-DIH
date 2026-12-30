@@ -25,6 +25,7 @@ export function drawStatGraph(root: HTMLElement, samples: StatSample[]): void {
   const maxT = Math.max(1, data[data.length - 1].t);
   const series = [
     { key: 'gold' as const, color: '#e0c48a', label: t('hud.gold') },
+    { key: 'gems' as const, color: '#b07ad4', label: t('hud.gems') },
     { key: 'army' as const, color: '#3d6cb3', label: t('hud.cap') },
     { key: 'kills' as const, color: '#a33b32', label: t('end.kills') },
   ];

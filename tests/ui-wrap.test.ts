@@ -61,7 +61,7 @@ async function openGame(page: Page, lang: 'en' | 'ru'): Promise<void> {
     localStorage.clear();
     localStorage.setItem('lozd-settings-v1', JSON.stringify({ master: 0.8, music: 0.55, sfx: 0.8, mute: true, brightness: 1, quality: 'low', lang: language }));
   }, lang);
-  await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}/?campaign=1`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('button[data-act="play"], button[data-act="continue"]', { timeout: 8000 });
 }
 

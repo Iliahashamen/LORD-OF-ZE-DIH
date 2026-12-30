@@ -1,49 +1,40 @@
 #!/usr/bin/env python3
-"""Build RIZHON campaign sprites from the Wesnoth art kit."""
+"""Build RIZHON campaign sprites from Reiner's pre-rendered town kit."""
 
 from __future__ import annotations
 
 import argparse
+import tarfile
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 
+KIT_TGZ = Path("/cursor/stores/bot/lozd-art/wesnoth-clean.tgz")
+KIT_FALLBACK = Path("/tmp/lozd-reiner/clean")
+
+
 def open_png(path: Path) -> Image.Image:
-    image = Image.open(path).convert("RGBA")
-    return image
+    return Image.open(path).convert("RGBA")
 
 
-def crop_center(image: Image.Image, width: int, height: int) -> Image.Image:
-    left = max(0, (image.width - width) // 2)
-    top = max(0, (image.height - height) // 2)
-    return image.crop((left, top, left + width, top + height))
+def grade(image: Image.Image, sat: float = 0.78, warm: float = 1.0, contrast: float = 0.96) -> Image.Image:
+    arr = np.array(image).astype(np.float32)
+    rgb = arr[..., :3]
+    luma = (0.3 * rgb[..., 0] + 0.59 * rgb[..., 1] + 0.11 * rgb[..., 2])[..., None]
+    rgb = luma + (rgb - luma) * sat
+    rgb[..., 0] *= 1 + 0.05 * warm
+    rgb[..., 1] *= 1 + 0.01 * warm
+    rgb[..., 2] *= 1 - 0.07 * warm
+    rgb = (rgb - 128) * contrast + 128
+    arr[..., :3] = np.clip(rgb, 0, 255)
+    return Image.fromarray(arr.astype(np.uint8), "RGBA")
 
 
-def square_tile(image: Image.Image, size: int = 64) -> Image.Image:
-    cropped = crop_center(image, min(image.width, 54), min(image.height, 54))
-    return cropped.resize((size, size), Image.Resampling.NEAREST)
-
-
-def paste(base: Image.Image, sprite: Image.Image, x: int, y: int) -> None:
-    base.alpha_composite(sprite, (x, y))
-
-
-def wheatify(image: Image.Image) -> Image.Image:
-    pixels = image.load()
-    out = image.copy()
-    dest = out.load()
-    for y in range(image.height):
-        for x in range(image.width):
-            r, g, b, a = pixels[x, y]
-            if a < 20:
-                dest[x, y] = (r, g, b, a)
-                continue
-            if g > r + 8 and g > b:
-                dest[x, y] = (min(255, int(r * 0.55 + 150)), min(255, int(g * 0.72 + 70)), min(255, int(b * 0.25 + 20)), a)
-            else:
-                dest[x, y] = (r, g, b, a)
-    return out
+def scale_to_height(image: Image.Image, height: int) -> Image.Image:
+    width = max(1, round(image.width * (height / image.height)))
+    return image.resize((width, height), Image.Resampling.LANCZOS)
 
 
 def trim(image: Image.Image, pad: int = 2) -> Image.Image:
@@ -62,78 +53,140 @@ def canvas(width: int, height: int) -> Image.Image:
     return Image.new("RGBA", (width, height), (0, 0, 0, 0))
 
 
+def paste(base: Image.Image, sprite: Image.Image, x: int, y: int) -> None:
+    layer = canvas(base.width, base.height)
+    layer.alpha_composite(sprite, (max(0, x), max(0, y)))
+    base.alpha_composite(layer)
+
+
+def noise(width: int, height: int, scale: int, seed: int) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    small = rng.random((max(2, height // scale), max(2, width // scale)))
+    image = Image.fromarray((small * 255).astype(np.uint8)).resize((width, height), Image.Resampling.BICUBIC)
+    return np.array(image).astype(np.float32) / 255
+
+
+def ground_tile(kind: str, seed: int, size: int = 64) -> Image.Image:
+    n1 = noise(size, size, 16, seed)
+    n2 = noise(size, size, 5, seed + 11)
+    n3 = noise(size, size, 2, seed + 23)
+    mix = 0.5 * n1 + 0.32 * n2 + 0.18 * n3
+    if kind == "grass":
+        c0 = np.array([78, 92, 52], dtype=np.float32)
+        c1 = np.array([112, 118, 70], dtype=np.float32)
+    else:
+        c0 = np.array([112, 96, 70], dtype=np.float32)
+        c1 = np.array([140, 122, 90], dtype=np.float32)
+    rgb = c0 + (c1 - c0) * mix[..., None]
+    tile = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
+    return grade(tile, sat=0.9, warm=0.8, contrast=0.98)
+
+
+def prepared(path: Path, height: int) -> Image.Image:
+    return grade(scale_to_height(open_png(path), height))
+
+
+def single_tower(path: Path, height: int) -> Image.Image:
+    """wall_tower_alt is one round tower plus a wall stub; keep the tower."""
+    image = open_png(path)
+    crop = image.crop((0, 0, min(104, image.width), image.height))
+    return grade(scale_to_height(trim(crop, pad=1), height))
+
+
+def one_ladder(path: Path, height: int) -> Image.Image:
+    """ladder.png is a four-frame sheet; keep the first front-facing ladder."""
+    image = open_png(path)
+    crop = image.crop((2, 0, min(9, image.width), image.height))
+    return grade(scale_to_height(trim(crop, pad=1), height))
+
+
+def resolve_kit(explicit: str | None) -> Path:
+    if explicit:
+        return Path(explicit)
+    if KIT_FALLBACK.exists():
+        return KIT_FALLBACK
+    if KIT_TGZ.exists():
+        dest = Path("/tmp/lozd-reiner")
+        dest.mkdir(parents=True, exist_ok=True)
+        with tarfile.open(KIT_TGZ) as archive:
+            archive.extractall(dest)
+        return dest / "clean"
+    raise FileNotFoundError("Reiner kit missing: extract wesnoth-clean.tgz first")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--kit", default="/tmp/lozd-art/wesnoth-mainline")
+    parser.add_argument("--kit", default=None)
     parser.add_argument("--out", default="public/assets/campaign")
     args = parser.parse_args()
-    kit = Path(args.kit)
+    kit = resolve_kit(args.kit)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
 
-    grass = square_tile(open_png(kit / "terrain/grass/green2.png"))
-    grass2 = square_tile(open_png(kit / "terrain/grass/green3.png"))
-    field = wheatify(square_tile(open_png(kit / "terrain/embellishments/farm-veg-spring.png")))
-    road = square_tile(open_png(kit / "terrain/flat/road.png"))
-    grass.save(out / "tile-grass.png")
-    grass2.save(out / "tile-grass-b.png")
-    field.save(out / "tile-field.png")
-    road.save(out / "tile-road.png")
+    ground_tile("grass", 3).save(out / "tile-grass.png")
+    ground_tile("grass", 19).save(out / "tile-grass-b.png")
+    ground_tile("road", 7).save(out / "tile-road.png")
+    wheat = grade(open_png(kit / "ground/wheat_field_tile.png"), sat=0.82, warm=0.9)
+    wheat.resize((64, 64), Image.Resampling.LANCZOS).save(out / "tile-field.png")
 
-    hut = open_png(kit / "terrain/village/hut.png")
-    hut2 = open_png(kit / "terrain/village/hut2.png")
-    house = open_png(kit / "terrain/village/human.png")
-    stone = open_png(kit / "terrain/village/human-city.png")
-    stone2 = open_png(kit / "terrain/village/human-city3.png")
-    stone3 = open_png(kit / "terrain/village/human-city4.png")
-    tent = open_png(kit / "scenery/tent-fancy-red.png")
-    well = open_png(kit / "scenery/well.png")
-    mill = open_png(kit / "scenery/windmill-01.png")
-    gate = open_png(kit / "scenery/gate-rusty-se.png")
-    tower = open_png(kit / "terrain/castle/keep-castle-cw-r.png")
-    tower_l = open_png(kit / "terrain/castle/keep-castle-cw-l.png")
-    flag = open_png(kit / "flags/flag-1.png")
-    crop = wheatify(open_png(kit / "terrain/embellishments/farm-veg-spring.png"))
+    house_front = prepared(kit / "buildings/house_halftimber_front_b.png", 112)
+    house_slate = prepared(kit / "buildings/house_halftimber_front_c.png", 108)
+    house_gable = prepared(kit / "buildings/house_halftimber_gable.png", 110)
+    farmhouse = prepared(kit / "buildings/farmhouse.png", 96)
+    stable = prepared(kit / "buildings/stable.png", 92)
+    store = prepared(kit / "buildings/storehouse_front.png", 88)
+    tower = single_tower(kit / "walls/wall_tower_alt.png", 124)
+    gate = prepared(kit / "walls/gatehouse_closed.png", 96)
+    wall = prepared(kit / "walls/wall_segment.png", 58)
+    banner = prepared(kit / "props/banner_blue.png", 64)
+    ladder = one_ladder(kit / "props/ladder.png", 58)
+    tree = prepared(kit / "buildings/tree_14.png", 78)
+    bush = prepared(kit / "buildings/tree_02.png", 42)
+    wheat_patch = wheat.resize((78, 78), Image.Resampling.LANCZOS)
 
-    farm = canvas(110, 96)
-    paste(farm, crop.resize((72, 72), Image.Resampling.NEAREST), 34, 22)
-    paste(farm, hut, 0, 18)
+    farm = canvas(170, 124)
+    paste(farm, wheat_patch, 78, 38)
+    paste(farm, farmhouse, 0, 18)
     trim(farm).save(out / "farm.png")
 
-    trim(tent).save(out / "market.png")
+    market = canvas(176, 118)
+    paste(market, store, 4, 18)
+    paste(market, ladder, 118, 42)
+    trim(market).save(out / "market.png")
 
-    barracks = canvas(110, 110)
-    paste(barracks, stone, 8, 14)
-    paste(barracks, flag.resize((48, 48), Image.Resampling.NEAREST), 58, 0)
+    barracks = canvas(176, 128)
+    paste(barracks, stable, 0, 22)
+    paste(barracks, banner, 132, 8)
     trim(barracks).save(out / "barracks.png")
 
-    trim(tower.resize((96, 136), Image.Resampling.NEAREST)).save(out / "tower.png")
+    trim(tower).save(out / "tower.png")
 
-    keep = canvas(150, 150)
-    paste(keep, tower_l.resize((70, 100), Image.Resampling.NEAREST), 8, 8)
-    paste(keep, tower.resize((70, 100), Image.Resampling.NEAREST), 72, 8)
-    paste(keep, stone3, 38, 48)
+    keep = canvas(180, 150)
+    paste(keep, tower, 0, 8)
+    paste(keep, tower, 108, 8)
+    paste(keep, house_front, 42, 28)
     trim(keep).save(out / "keep.png")
 
-    farms = canvas(140, 110)
-    paste(farms, crop.resize((64, 64), Image.Resampling.NEAREST), 70, 40)
-    paste(farms, mill, 8, 8)
-    paste(farms, hut2, 48, 28)
+    farms = canvas(190, 134)
+    paste(farms, wheat_patch, 100, 48)
+    paste(farms, farmhouse, 4, 24)
+    paste(farms, house_front, 72, 6)
     trim(farms).save(out / "district-farms.png")
 
-    hall = canvas(170, 150)
-    paste(hall, stone.resize((78, 104), Image.Resampling.NEAREST), 46, 28)
-    paste(hall, tower_l.resize((72, 104), Image.Resampling.NEAREST), 2, 8)
-    paste(hall, tower.resize((72, 104), Image.Resampling.NEAREST), 96, 8)
-    paste(hall, gate.resize((84, 84), Image.Resampling.NEAREST), 42, 58)
+    hall = canvas(200, 150)
+    paste(hall, tower, 0, 8)
+    paste(hall, tower, 136, 8)
+    paste(hall, wall, 48, 68)
+    paste(hall, gate, 52, 40)
     trim(hall).save(out / "district-hall.png")
 
-    trim(flag).save(out / "banner.png")
-    trim(well).save(out / "well.png")
-    trim(house).save(out / "house.png")
-    trim(stone2).save(out / "house-stone.png")
-    trim(mill).save(out / "windmill.png")
-    trim(hut2).save(out / "hut.png")
+    banner.save(out / "banner.png")
+    house_front.save(out / "house.png")
+    house_slate.save(out / "house-stone.png")
+    house_gable.save(out / "hut.png")
+    house_gable.save(out / "house-gable.png")
+    tree.save(out / "tree.png")
+    bush.save(out / "tree-bush.png")
 
     print("wrote", out)
 

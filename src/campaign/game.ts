@@ -69,7 +69,9 @@ function resize(): void {
   canvas.style.width = `${window.innerWidth}px`;
   canvas.style.height = `${window.innerHeight}px`;
   ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  canvas.style.imageRendering = 'auto';
 }
 
 function view() {
@@ -90,11 +92,12 @@ function project(x: number, y: number, z = 0): { x: number; y: number } {
 }
 
 const SCENERY = [
-  { key: 'scenery.well', x: 4.5, y: 8.3 },
+  { key: 'scenery.tree', x: 4.5, y: 8.3 },
   { key: 'scenery.house', x: 1.7, y: 8.5 },
   { key: 'scenery.stone', x: 5.1, y: 6.2 },
   { key: 'scenery.hut', x: 1.5, y: 6.3 },
-  { key: 'scenery.windmill', x: 6.9, y: 5.4 },
+  { key: 'scenery.gable', x: 6.9, y: 5.4 },
+  { key: 'scenery.bush', x: 2.6, y: 4.6 },
 ];
 
 function onRoad(x: number, y: number): boolean {
@@ -165,7 +168,8 @@ function drawTown(): void {
   ctx.fillStyle = '#1c2830';
   ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
   if (!state) return;
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   for (let y = 0; y < MAP.h; y++) {
     for (let x = 0; x < MAP.w; x++) {
       const field = FIELDS.some((spot) => Math.hypot(spot.x - x, spot.y - y) < spot.r);
@@ -505,6 +509,8 @@ export function bootCampaign(): void {
   applyUiTheme();
   setLang(settings.lang);
   document.body.style.filter = `brightness(${settings.brightness})`;
+  canvas.classList.add('camp-view');
+  canvas.style.imageRendering = 'auto';
   resize();
   watchUi(ui);
   void loadCampaignSprites();

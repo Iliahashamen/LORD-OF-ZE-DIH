@@ -6,6 +6,7 @@ import {
   defaultHeroId,
   districtById,
   enemyPreviewCards,
+  buildBattleConfig,
   foodCostOf,
   relicById,
   resolveDistrictId,
@@ -21,6 +22,7 @@ import type {
   RelicId,
   SquadCard,
 } from '../data/types';
+import type { ConquestBattleConfig } from '../data/battleConfig';
 
 export interface ArmyPrepContext {
   faction: PlayableFactionId;
@@ -110,7 +112,7 @@ export function sessionDistrictName(session: ArmyPrepSession, lang: 'en' | 'ru')
   return districtById(session.districtId).name[lang];
 }
 
-export function tryFight(session: ArmyPrepSession): { session: ArmyPrepSession; loadout: ArmyPrepLoadout | null } {
+export function tryFight(session: ArmyPrepSession): { session: ArmyPrepSession; loadout: ArmyPrepLoadout | null; battle: ConquestBattleConfig | null } {
   const check = validateLoadout({
     faction: session.ctx.faction,
     districtId: session.districtId,
@@ -122,16 +124,18 @@ export function tryFight(session: ArmyPrepSession): { session: ArmyPrepSession; 
   });
   if (!check.ok) {
     const note = check.reason === 'food' ? 'needFood' : check.reason === 'empty' ? 'needSquad' : check.reason === 'cap' ? 'capFull' : check.reason;
-    return { session: { ...session, note }, loadout: null };
+    return { session: { ...session, note }, loadout: null, battle: null };
   }
+  const loadout: ArmyPrepLoadout = {
+    districtId: session.districtId,
+    squads: session.selected.map((squad) => ({ ...squad })),
+    heroId: session.heroId,
+    items: session.items.slice(0, 2),
+    foodCost: sessionFood(session),
+  };
   return {
     session,
-    loadout: {
-      districtId: session.districtId,
-      squads: session.selected.map((squad) => ({ ...squad })),
-      heroId: session.heroId,
-      items: session.items.slice(0, 2),
-      foodCost: sessionFood(session),
-    },
+    loadout,
+    battle: buildBattleConfig(loadout, session.ctx.faction),
   };
 }

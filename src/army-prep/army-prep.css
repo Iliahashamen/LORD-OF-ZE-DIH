@@ -126,16 +126,19 @@
 }
 
 .prep-card img {
-  width: 48px;
-  height: 48px;
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: #1a1612;
 }
 
 .prep-hero img,
 .prep-item img {
-  width: 36px;
-  height: 36px;
-  object-fit: cover;
-  image-rendering: auto;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  image-rendering: pixelated;
   background: #1a1612;
   border: 1px solid #8d8474;
 }

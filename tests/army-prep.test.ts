@@ -28,6 +28,9 @@ describe('army prep session', () => {
     expect(fight.loadout?.districtId).toBe('castle-gate');
     expect(fight.loadout?.heroId).toBe('zaziBazazi');
     expect(fight.loadout?.items).toHaveLength(2);
+    expect(fight.battle?.districtId).toBe('hall');
+    expect(fight.battle?.hero.abilities.length).toBeGreaterThan(0);
+    expect(fight.battle?.itemEffects).toHaveLength(2);
   });
 
   it('refuses Fight with an empty army', () => {

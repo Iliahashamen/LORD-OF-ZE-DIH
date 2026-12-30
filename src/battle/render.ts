@@ -111,54 +111,47 @@ export function drawBattle(ctx: CanvasRenderingContext2D, sim: BattleSim, cam: C
     const from = tileToWorld(shot.sx, shot.sy);
     const to = tileToWorld(shot.tx, shot.ty);
     const span = Math.hypot(to.x - from.x, to.y - from.y);
-    const lift = 46 + span * 0.22;
+    const lift = 11 + span * 0.045;
     const point = (along: number) => ({
       x: from.x + (to.x - from.x) * along,
-      y: from.y + (to.y - from.y) * along - Math.sin(along * Math.PI) * lift - 10,
+      y: from.y + (to.y - from.y) * along - Math.sin(along * Math.PI) * lift - 8,
     });
     ctx.save();
-    ctx.strokeStyle = 'rgba(244, 228, 180, 0.38)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    for (let step = 0; step <= 16; step++) {
-      const sample = point(step / 16);
-      if (step === 0) ctx.moveTo(sample.x, sample.y);
-      else ctx.lineTo(sample.x, sample.y);
+    const trailFrom = Math.max(0, u - 0.08);
+    if (u > 0.02) {
+      const tail = point(trailFrom);
+      const head = point(u);
+      ctx.strokeStyle = 'rgba(86, 68, 42, 0.34)';
+      ctx.lineWidth = 1.15;
+      ctx.beginPath();
+      ctx.moveTo(tail.x, tail.y);
+      ctx.lineTo(head.x, head.y);
+      ctx.stroke();
     }
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255, 240, 196, 0.9)';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    for (let step = 0; step <= 12; step++) {
-      const sample = point((u * step) / 12);
-      if (step === 0) ctx.moveTo(sample.x, sample.y);
-      else ctx.lineTo(sample.x, sample.y);
-    }
-    ctx.stroke();
     const here = point(u);
-    const next = point(Math.min(1, u + 0.04));
+    const next = point(Math.min(1, u + 0.035));
     const ang = Math.atan2(next.y - here.y, next.x - here.x);
     ctx.translate(here.x, here.y);
     ctx.rotate(ang);
-    ctx.strokeStyle = '#f0e2b8';
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = '#5c4528';
+    ctx.lineWidth = 1.7;
     ctx.beginPath();
-    ctx.moveTo(-14, 0);
-    ctx.lineTo(10, 0);
+    ctx.moveTo(-9.2, 0);
+    ctx.lineTo(6.6, 0);
     ctx.stroke();
-    ctx.fillStyle = '#c4b48a';
+    ctx.fillStyle = '#d8ccb0';
     ctx.beginPath();
-    ctx.moveTo(14, 0);
-    ctx.lineTo(8, -3.2);
-    ctx.lineTo(8, 3.2);
+    ctx.moveTo(9.2, 0);
+    ctx.lineTo(5.4, -2.1);
+    ctx.lineTo(5.4, 2.1);
     ctx.fill();
     ctx.strokeStyle = '#8a6a3a';
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.15;
     ctx.beginPath();
-    ctx.moveTo(-14, 0);
-    ctx.lineTo(-9, -3);
-    ctx.moveTo(-14, 0);
-    ctx.lineTo(-9, 3);
+    ctx.moveTo(-9.2, 0);
+    ctx.lineTo(-5.8, -2.2);
+    ctx.moveTo(-9.2, 0);
+    ctx.lineTo(-5.8, 2.2);
     ctx.stroke();
     ctx.restore();
   }

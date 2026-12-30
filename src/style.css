@@ -27,7 +27,7 @@ html, body, #app {
 }
 #view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; image-rendering: pixelated; }
 #overlay, #ui { position: absolute; inset: 0; pointer-events: none; }
-#ui button, #ui input, #ui label, #ui .panel, #ui .modal, #ui .menu-card, #ui .td-bar, #ui .td-dock, #ui .td-hint, #ui .td-preview, #ui .td-town, #ui .td-ring, #ui .td-back, #ui .toast, #ui .ui-tip { pointer-events: auto; }
+#ui button, #ui input, #ui label, #ui .panel, #ui .modal, #ui .menu-card, #ui .td-bar, #ui .td-dock, #ui .td-hint, #ui .td-preview, #ui .td-town, #ui .td-ring, #ui .td-back, #ui .toast, #ui .ui-tip, #ui .bt-top, #ui .bt-bottom, #ui .bt-end { pointer-events: auto; }
 
 .hidden { display: none !important; }
 .ui-icon { width: auto; height: auto; image-rendering: pixelated; flex: none; }

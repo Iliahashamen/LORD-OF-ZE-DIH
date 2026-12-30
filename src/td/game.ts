@@ -391,8 +391,21 @@ function worldClick(x: number, y: number): void {
   if (!town) return;
   if (town.locked || !townOpen(town.id)) return;
   townId = town.id;
+  if (town.id === 'rizhon') {
+    openRizhonCampaign();
+    return;
+  }
   screen = 'town';
   renderUi();
+}
+
+function openRizhonCampaign(): void {
+  const url = new URL(location.href);
+  url.search = '';
+  url.searchParams.set('campaign', '1');
+  url.searchParams.set('town', '1');
+  if (campaign?.faction) url.searchParams.set('faction', campaign.faction);
+  location.assign(url.toString());
 }
 
 function townView(town: { width: number; height: number }) {

@@ -56,6 +56,8 @@ const ALIASES: Record<string, DistrictId> = {
   'rizhon-gate': 'castle-gate',
   gate: 'castle-gate',
   castle: 'castle-gate',
+  hall: 'castle-gate',
+  'rizhon-hall': 'castle-gate',
 };
 
 export function resolveDistrictId(raw: string): DistrictId {

@@ -30,3 +30,20 @@
 }
 .td-ring { left: 16px; bottom: 80px; }
 .td-back { left: 16px; top: 64px; }
+.td-preview, .td-hint, .td-town, .toast {
+  position: absolute;
+  z-index: 6;
+  color: #f3e6c8;
+  background: rgba(42, 28, 18, 0.9);
+  border: 1px solid #c4a15a;
+  padding: 8px 10px;
+  white-space: nowrap;
+}
+.td-preview { top: 58px; left: 50%; transform: translateX(-50%); }
+.td-hint { left: 16px; bottom: 16px; display: flex; gap: 8px; align-items: center; max-width: min(720px, calc(100vw - 32px)); }
+.td-hint span { white-space: nowrap; }
+.td-town { left: 16px; bottom: 16px; display: flex; gap: 8px; align-items: center; }
+.toast { top: 96px; left: 50%; transform: translateX(-50%); }
+.td-town button, .td-hint button { background: #3a2818; color: #f3e6c8; border: 1px solid #c4a15a; padding: 6px 8px; white-space: nowrap; }
+.td-result { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.td-result p { margin: 0; white-space: nowrap; color: #f3e6c8; }

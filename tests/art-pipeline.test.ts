@@ -4,7 +4,7 @@ import { mapKind, normalizeManifest, parseAtlas } from '../src/td/art';
 import { normalizeCredits } from '../src/td/credits';
 import { moodFor } from '../src/td/life';
 import { fitPixelView, pixelScale, screenToMap, snapZoom, stepZoom } from '../src/td/pixel';
-import { animatedTileId, gidOf, parseTiledJson, parseTmx, tileSource } from '../src/td/tiled';
+import { animatedTileId, gidOf, parseTiledJson, parseTmx, resolveExternalTilesets, tileSource } from '../src/td/tiled';
 
 describe('pixel art pipeline', () => {
   it('chooses integer zoom and maps screen points back to the map', () => {
@@ -47,6 +47,16 @@ describe('pixel art pipeline', () => {
     expect([...json.layers[0].data ?? []]).toEqual([1, 2, 2, 1]);
     expect(mapKind('maps/rizhon-gate.tmx')).toBe('tiled');
     expect(mapKind('maps/rizhon-gate.png')).toBe('image');
+  });
+
+  it('resolves an external tileset beside the map file', async () => {
+    const map = await parseTmx(`<map width="1" height="1" tilewidth="16" tileheight="16"><tileset firstgid="1" source="terrain.tsx"/></map>`);
+    await resolveExternalTilesets(map, 'maps/gate.tmx', async (path) => {
+      expect(path).toBe('maps/terrain.tsx');
+      return `<tileset name="terrain" tilewidth="16" tileheight="16" tilecount="1" columns="1"><image source="terrain.png" width="16" height="16"/></tileset>`;
+    });
+    expect(map.tilesets[0].image).toBe('maps/terrain.png');
+    expect(map.tilesets[0].columns).toBe(1);
   });
 
   it('keeps flip flags out of the tile id and accepts an empty pack manifest', () => {

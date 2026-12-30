@@ -2,6 +2,7 @@
   "version": 1,
   "sprites": {},
   "sheets": {},
-  "atlases": {},
-  "maps": {}
+  "maps": {},
+  "tilemaps": {},
+  "atlases": {}
 }

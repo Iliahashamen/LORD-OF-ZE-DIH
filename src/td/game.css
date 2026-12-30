@@ -15,7 +15,9 @@
   color: #f3e6c8;
   border: 1px solid #c4a15a;
   white-space: nowrap;
+  font-size: 18px;
 }
+.td-bar span, .td-bar b { font-variant-numeric: tabular-nums; }
 .td-dock {
   left: 50%;
   bottom: 16px;
@@ -25,24 +27,36 @@
   background: #3a2818;
   color: #f3e6c8;
   border: 1px solid #c4a15a;
-  padding: 8px 10px;
+  padding: 10px 12px;
+  min-height: 44px;
   white-space: nowrap;
 }
 .td-ring { left: 16px; bottom: 80px; }
 .td-back { left: 16px; top: 64px; }
-.td-credits {
-  width: min(640px, 92vw);
-  max-height: 86vh;
-  overflow: auto;
-  text-align: left;
+.td-preview, .td-hint, .td-town, .toast {
+  position: absolute;
+  z-index: 6;
   color: #f3e6c8;
-  background: #2a1c14;
+  background: rgba(42, 28, 18, 0.9);
   border: 1px solid #c4a15a;
-  padding: 18px 22px 16px;
+  padding: 8px 10px;
+  white-space: nowrap;
 }
-.td-credits .title { color: #e0c48a; white-space: normal; }
-.td-credits p { color: #f3e6c8; }
-.td-credits ul { margin: 12px 0; padding-left: 18px; }
-.td-credits li { margin: 0 0 10px; }
-.td-credits li span, .td-credits li a { display: block; color: #f3e6c8; }
-.td-credits a { color: #e0c48a; }
+.td-preview { top: 58px; left: 50%; transform: translateX(-50%); }
+.td-hint { left: 16px; bottom: 16px; display: flex; gap: 8px; align-items: center; max-width: min(720px, calc(100vw - 32px)); }
+.td-hint span { white-space: nowrap; }
+.td-town { left: 16px; bottom: 16px; display: flex; gap: 8px; align-items: center; }
+.toast { top: 96px; left: 50%; transform: translateX(-50%); }
+.td-town button, .td-hint button { background: #3a2818; color: #f3e6c8; border: 1px solid #c4a15a; padding: 6px 8px; white-space: nowrap; }
+.td-result { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.td-result p { margin: 0; white-space: nowrap; color: #f3e6c8; }
+.td-credits {
+  background: rgba(42, 28, 18, 0.94);
+  color: #f3e6c8;
+  border: 1px solid #c4a15a;
+  max-width: min(640px, calc(100vw - 32px));
+}
+.td-credits .title { color: #e0c48a; }
+.td-credits ul { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 10px; text-align: left; }
+.td-credits li { display: grid; gap: 2px; }
+.td-credits span, .td-credits a { color: #e0c48a; font-size: 16px; }

@@ -157,7 +157,7 @@ export async function inflateBytes(bytes: Uint8Array, compression: string): Prom
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-function tilesetFromXml(node: XmlNode, firstgid: number): TiledTileset {
+export function tilesetFromXml(node: XmlNode, firstgid: number): TiledTileset {
   const image = child(node, 'image');
   const animations = new Map<number, TiledFrame[]>();
   for (const tile of children(node, 'tile')) {
@@ -189,7 +189,7 @@ function tilesetFromXml(node: XmlNode, firstgid: number): TiledTileset {
   };
 }
 
-function tilesetFromJson(raw: Record<string, unknown>, firstgid: number): TiledTileset {
+export function tilesetFromJson(raw: Record<string, unknown>, firstgid: number): TiledTileset {
   const animations = new Map<number, TiledFrame[]>();
   const tiles = Array.isArray(raw.tiles) ? raw.tiles as Record<string, unknown>[] : [];
   for (const tile of tiles) {
@@ -403,9 +403,11 @@ export function tileSource(tileset: TiledTileset, localId: number): { sx: number
   const columns = Math.max(1, tileset.columns);
   const col = localId % columns;
   const row = Math.floor(localId / columns);
+  const margin = tileset.margin || 0;
+  const spacing = tileset.spacing || 0;
   return {
-    sx: tileset.margin + col * (tileset.tilewidth + tileset.spacing),
-    sy: tileset.margin + row * (tileset.tileheight + tileset.spacing),
+    sx: margin + col * (tileset.tilewidth + spacing),
+    sy: margin + row * (tileset.tileheight + spacing),
     sw: tileset.tilewidth,
     sh: tileset.tileheight,
   };
@@ -457,6 +459,28 @@ export function drawTiledMap(
     }
   }
   ctx.restore();
+}
+
+export async function resolveExternalTilesets(
+  map: TiledMap,
+  mapFile: string,
+  read: (path: string) => Promise<string | null>,
+): Promise<void> {
+  for (const tileset of map.tilesets) {
+    if (tileset.source && !tileset.image) {
+      const path = joinAssetPath(mapFile, tileset.source);
+      const text = await read(path);
+      if (text) {
+        const parsed = path.endsWith('.tsx')
+          ? tilesetFromXml(parseXml(text), tileset.firstgid)
+          : tilesetFromJson(JSON.parse(text) as Record<string, unknown>, tileset.firstgid);
+        Object.assign(tileset, parsed, { firstgid: tileset.firstgid, source: tileset.source });
+        if (tileset.image) tileset.image = joinAssetPath(path, tileset.image);
+      }
+    } else if (tileset.image) {
+      tileset.image = joinAssetPath(mapFile, tileset.image);
+    }
+  }
 }
 
 export function joinAssetPath(baseFile: string, relative: string): string {

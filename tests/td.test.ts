@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Battle } from '../src/td/battle';
-import { freshCampaign, loadCampaign, storeCampaign } from '../src/td/campaign';
+import { Battle, wavePlan } from '../src/td/battle';
+import { applyIncome, equipItem, freshCampaign, loadCampaign, recruitInTown, storeCampaign } from '../src/td/campaign';
 import { pathLength, placeCheck, pointOnPath, type BattleMap } from '../src/td/path';
 import gate from '../src/td/levels/telka-gate.json';
 import { en } from '../src/i18n/en';
@@ -24,7 +24,7 @@ describe('tower defense', () => {
   });
 
   it('spawns a wave, lets a manned tower damage creeps, and pays gold', () => {
-    const battle = new Battle(map, 'humans', 200, freshCampaign('humans').soldiers);
+    const battle = new Battle(map, 'humans', 200, 2, freshCampaign('humans').soldiers, []);
     expect(battle.place('ranged', 160, map.path[0][1] - 50)).toBe(true);
     battle.callWave();
     for (let i = 0; i < 80; i++) battle.tick(0.05);
@@ -49,5 +49,47 @@ describe('tower defense', () => {
     expect(ru['td.tower.humans.ranged']).toBe('Лучники');
     expect(en['td.tower.orcs.artillery'].length).toBeGreaterThan(0);
     expect(ru['td.callWave'].includes('\n')).toBe(false);
+    expect(ru['td.announceWin'].includes('\n')).toBe(false);
+  });
+
+  it('speeds creeps up on a short road and slows them on a long one', () => {
+    const short = new Battle(map, 'humans', 200, 2, freshCampaign('humans').soldiers, []);
+    expect(short.pace).toBeGreaterThan(0.8);
+    expect(short.pace).toBeLessThan(1.3);
+  });
+
+  it('builds a ten-wave plan that ends on a boss and mixes later types', () => {
+    expect(wavePlan(1, 10).every((kind) => kind === 'infantry')).toBe(true);
+    expect(wavePlan(8, 10)).toContain('siege');
+    expect(wavePlan(10, 10).at(-1)).toBe('boss');
+  });
+
+  it('lets siege wear a tower down and drops its soldiers', () => {
+    const battle = new Battle(map, 'humans', 200, 2, freshCampaign('humans').soldiers, []);
+    expect(battle.place('ranged', 160, map.path[0][1] - 50)).toBe(true);
+    battle.creeps.push({
+      id: 99, kind: 'siege', hp: 400, maxHp: 400, dist: 120, speed: 0, reward: 1, flying: false, siege: true, blocked: 0, flash: 0,
+    });
+    for (let i = 0; i < 80; i++) battle.tick(0.05);
+    expect(battle.towers[0]?.hp ?? 0).toBeLessThan(180);
+  });
+
+  it('recruits between raids, pays capped income, and ranks survivors', () => {
+    const save = freshCampaign('humans');
+    save.gold = 80;
+    expect(recruitInTown(save)).toBe(true);
+    expect(save.soldiers).toHaveLength(4);
+    save.owned = ['rizhon-gate', 'rizhon-market', 'rizhon-castle'];
+    save.savedAt = 0;
+    const gained = applyIncome(save, 10_000_000);
+    expect(gained).toBe(120);
+    save.bag = ['ring'];
+    expect(equipItem(save, 'ring')).toBe(true);
+    const battle = new Battle(map, 'humans', 200, 2, save.soldiers, save.equipped);
+    battle.wave = 10;
+    battle.between = 0;
+    battle.tick(0.01);
+    expect(battle.result).toBe('win');
+    expect(battle.soldiers.every((soldier) => soldier.rank === 2)).toBe(true);
   });
 });

@@ -1,37 +1,45 @@
-import { drawTiledMap, joinAssetPath, parseTiledJson, parseTmx, type TiledMap, type TiledTileset } from './tiled';
+import { loadTilemap } from './tilemap';
 
 export interface SpriteDef {
   file?: string;
-  atlas?: string;
-  frame?: string;
   w?: number;
   h?: number;
   anchor?: [number, number];
+  atlas?: string;
+  frame?: string;
 }
 
-export interface SheetDef extends SpriteDef {
+interface SheetDef extends SpriteDef {
+  file: string;
   frameW: number;
   frameH: number;
   frames: number;
+  columns?: number;
   fps?: number;
 }
 
-export interface AtlasDef {
+interface AtlasDef {
   file: string;
   data: string;
 }
 
-export interface MapDef {
-  file: string;
-  kind?: 'image' | 'tiled';
+interface MapLayers {
+  bg?: string;
+  water?: string;
+  grass?: string;
+  clouds?: string;
+  birds?: string;
+  smoke?: string;
+  fg?: string;
 }
 
 export interface Manifest {
-  version: number;
+  version?: number;
   sprites: Record<string, SpriteDef>;
   sheets: Record<string, SheetDef>;
   atlases: Record<string, AtlasDef>;
-  maps: Record<string, MapDef>;
+  maps?: Record<string, MapLayers>;
+  tilemaps?: Record<string, string>;
 }
 
 export interface AtlasFrame {
@@ -39,25 +47,18 @@ export interface AtlasFrame {
   y: number;
   w: number;
   h: number;
-  sourceW: number;
-  sourceH: number;
   offsetX: number;
   offsetY: number;
-}
-
-interface LoadedMap {
-  kind: 'image' | 'tiled';
-  image?: HTMLImageElement;
-  tiled?: TiledMap;
+  sourceW: number;
+  sourceH: number;
 }
 
 const images = new Map<string, HTMLImageElement>();
 const atlasFrames = new Map<string, Map<string, AtlasFrame>>();
-const maps = new Map<string, LoadedMap>();
 let manifest: Manifest = emptyManifest();
 
-export function emptyManifest(): Manifest {
-  return { version: 1, sprites: {}, sheets: {}, atlases: {}, maps: {} };
+function emptyManifest(): Manifest {
+  return { version: 1, sprites: {}, sheets: {}, atlases: {}, maps: {}, tilemaps: {} };
 }
 
 export function normalizeManifest(raw: unknown): Manifest {
@@ -68,104 +69,64 @@ export function normalizeManifest(raw: unknown): Manifest {
     sheets: data.sheets ?? {},
     atlases: data.atlases ?? {},
     maps: data.maps ?? {},
+    tilemaps: data.tilemaps ?? {},
   };
 }
 
-export function mapKind(file: string, kind?: string): 'image' | 'tiled' {
-  if (kind === 'tiled' || kind === 'image') return kind;
-  return /\.(tmx|tmj)$/i.test(file) || /tiled/i.test(file) ? 'tiled' : file.endsWith('.json') ? 'tiled' : 'image';
+export function mapKind(file: string): 'tiled' | 'image' {
+  return /\.(tmx|tmj)$/i.test(file) || file.endsWith('.json') ? 'tiled' : 'image';
+}
+
+function frameName(name: string): string {
+  return name.replace(/\.(png|jpg|jpeg|webp)$/i, '');
 }
 
 export function parseAtlas(raw: unknown): Map<string, AtlasFrame> {
   const frames = new Map<string, AtlasFrame>();
   const data = raw as { frames?: unknown };
-  const list = Array.isArray(data.frames)
+  const entries = Array.isArray(data.frames)
     ? (data.frames as Record<string, unknown>[]).map((frame) => [String(frame.filename ?? frame.name ?? ''), frame] as const)
     : Object.entries((data.frames ?? {}) as Record<string, Record<string, unknown>>);
-  for (const [name, frame] of list) {
-    if (!name) continue;
-    const box = (frame.frame ?? frame) as Record<string, number>;
-    const source = (frame.spriteSourceSize ?? {}) as Record<string, number>;
-    const sourceSize = (frame.sourceSize ?? {}) as Record<string, number>;
+  for (const [name, frame] of entries) {
+    const box = (frame.frame ?? frame) as { x?: number; y?: number; w?: number; h?: number };
+    const sprite = (frame.spriteSourceSize ?? {}) as { x?: number; y?: number };
+    const source = (frame.sourceSize ?? {}) as { w?: number; h?: number };
     const w = Number(box.w) || 0;
     const h = Number(box.h) || 0;
-    frames.set(name.replace(/\.(png|webp)$/i, ''), {
+    frames.set(frameName(name), {
       x: Number(box.x) || 0,
       y: Number(box.y) || 0,
       w,
       h,
-      sourceW: Number(sourceSize.w) || w,
-      sourceH: Number(sourceSize.h) || h,
-      offsetX: Number(source.x) || 0,
-      offsetY: Number(source.y) || 0,
+      offsetX: Number(sprite.x) || 0,
+      offsetY: Number(sprite.y) || 0,
+      sourceW: Number(source.w) || w,
+      sourceH: Number(source.h) || h,
     });
   }
   return frames;
 }
 
-function loadImage(src: string): Promise<HTMLImageElement | null> {
+function loadImage(key: string, file: string): Promise<void> {
   return new Promise((resolve) => {
     const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => resolve(null);
-    image.src = src;
+    image.onload = () => {
+      images.set(key, image);
+      resolve();
+    };
+    image.onerror = () => resolve();
+    image.src = `./assets/td/${file}`;
   });
 }
 
-async function readText(path: string): Promise<string | null> {
+async function readText(file: string): Promise<string | null> {
   try {
-    const res = await fetch(`./assets/td/${path}`);
+    const res = await fetch(`./assets/td/${file}`);
     if (!res.ok) return null;
     return await res.text();
   } catch {
     return null;
   }
-}
-
-async function hydrateTileset(mapFile: string, tileset: TiledTileset): Promise<void> {
-  if (tileset.source) {
-    const sourcePath = joinAssetPath(mapFile, tileset.source);
-    const text = await readText(sourcePath);
-    if (!text) return;
-    const parsed = sourcePath.endsWith('.json') || sourcePath.endsWith('.tsj')
-      ? await parseTiledJson({ tilesets: [{ ...JSON.parse(text), firstgid: tileset.firstgid }], layers: [], width: 0, height: 0, tilewidth: 16, tileheight: 16 })
-      : await parseTmx(`<map width="1" height="1" tilewidth="16" tileheight="16">${text.replace(/firstgid="[^"]*"/, '')}</map>`);
-    const loaded = parsed.tilesets[0];
-    if (!loaded) return;
-    tileset.name = loaded.name;
-    tileset.tilewidth = loaded.tilewidth;
-    tileset.tileheight = loaded.tileheight;
-    tileset.columns = loaded.columns;
-    tileset.tilecount = loaded.tilecount;
-    tileset.image = loaded.image ? joinAssetPath(sourcePath, loaded.image) : '';
-    tileset.imageWidth = loaded.imageWidth;
-    tileset.imageHeight = loaded.imageHeight;
-    tileset.margin = loaded.margin;
-    tileset.spacing = loaded.spacing;
-    tileset.animations = loaded.animations;
-  } else if (tileset.image) {
-    tileset.image = joinAssetPath(mapFile, tileset.image);
-  }
-  if (!tileset.image || images.has(tileset.image)) return;
-  const image = await loadImage(`./assets/td/${tileset.image}`);
-  if (image) images.set(tileset.image, image);
-}
-
-async function loadMapFile(key: string, file: string, kind?: string): Promise<void> {
-  const resolved = mapKind(file, kind);
-  if (resolved === 'image') {
-    const image = await loadImage(`./assets/td/${file}`);
-    if (image) {
-      images.set(key, image);
-      maps.set(key, { kind: 'image', image });
-    }
-    return;
-  }
-  const text = await readText(file);
-  if (!text) return;
-  const tiled = file.endsWith('.tmx') ? await parseTmx(text) : await parseTiledJson(JSON.parse(text));
-  for (const tileset of tiled.tilesets) await hydrateTileset(file, tileset);
-  maps.set(key, { kind: 'tiled', tiled });
 }
 
 export async function loadArt(): Promise<void> {
@@ -176,107 +137,109 @@ export async function loadArt(): Promise<void> {
   } catch {
     return;
   }
-
   const jobs: Promise<void>[] = [];
+  for (const [key, def] of Object.entries(manifest.sprites)) {
+    if (def.file) jobs.push(loadImage(key, def.file));
+  }
+  for (const [key, def] of Object.entries(manifest.sheets)) jobs.push(loadImage(key, def.file));
   for (const atlas of Object.values(manifest.atlases)) {
     jobs.push((async () => {
-      const image = await loadImage(`./assets/td/${atlas.file}`);
-      if (image) images.set(atlas.file, image);
+      await loadImage(atlas.file, atlas.file);
       const text = await readText(atlas.data);
       if (text) atlasFrames.set(atlas.data, parseAtlas(JSON.parse(text)));
     })());
   }
-  const spriteEntries = [...Object.entries(manifest.sprites), ...Object.entries(manifest.sheets)];
-  for (const [key, def] of spriteEntries) {
-    if (!def.file) continue;
-    jobs.push((async () => {
-      const image = await loadImage(`./assets/td/${def.file}`);
-      if (image) images.set(key, image);
-    })());
+  for (const [key, layers] of Object.entries(manifest.maps ?? {})) {
+    for (const [layer, file] of Object.entries(layers)) {
+      if (file) jobs.push(loadImage(`${key}.${layer}`, file));
+    }
   }
-  for (const [key, def] of Object.entries(manifest.maps)) {
-    jobs.push(loadMapFile(key, def.file, def.kind));
-  }
-  // Map keys may also be registered as plain sprites, matching the original contract sample.
-  for (const [key, def] of Object.entries(manifest.sprites)) {
-    if (!key.startsWith('map.') || !def.file || maps.has(key)) continue;
-    jobs.push(loadMapFile(key, def.file));
-  }
+  for (const [key, file] of Object.entries(manifest.tilemaps ?? {})) jobs.push(loadTilemap(key, file));
   await Promise.all(jobs);
 }
 
-function sheetFrame(sheet: SheetDef, timeMs: number): number {
-  const fps = sheet.fps ?? 8;
-  return Math.floor((timeMs / 1000) * fps) % Math.max(1, sheet.frames);
+export function integerScale(scale: number): number {
+  return Math.max(1, Math.round(scale));
 }
 
-export function drawSprite(ctx: CanvasRenderingContext2D, key: string, x: number, y: number, scale = 1, timeMs = 0): boolean {
-  const sheet = manifest.sheets[key];
-  const sprite = manifest.sprites[key];
-  const def = sheet ?? sprite;
-  if (!def) return false;
-  const anchor = def.anchor ?? [0.5, 0.85];
-  ctx.save();
+function crisp(ctx: CanvasRenderingContext2D): void {
   ctx.imageSmoothingEnabled = false;
+}
 
-  if (def.atlas && def.frame) {
-    const atlas = manifest.atlases[def.atlas];
+export function hasArt(key: string): boolean {
+  if (images.has(key)) return true;
+  const sprite = manifest.sprites[key];
+  return !!(sprite?.atlas && sprite.frame && manifest.atlases[sprite.atlas] && images.has(manifest.atlases[sprite.atlas].file));
+}
+
+export function drawSprite(ctx: CanvasRenderingContext2D, key: string, x: number, y: number, scale = 1, time = 0): boolean {
+  const sprite = manifest.sprites[key];
+  if (sprite?.atlas && sprite.frame) {
+    const atlas = manifest.atlases[sprite.atlas];
     const image = atlas ? images.get(atlas.file) : undefined;
-    const frame = atlas ? atlasFrames.get(atlas.data)?.get(def.frame) : undefined;
-    if (!image || !frame) {
-      ctx.restore();
-      return false;
-    }
-    const w = frame.sourceW * scale;
-    const h = frame.sourceH * scale;
+    const frame = atlas ? atlasFrames.get(atlas.data)?.get(frameName(sprite.frame)) : undefined;
+    if (!image || !frame) return false;
+    const anchor = sprite.anchor ?? [0.5, 0.85];
+    const pixel = integerScale(scale);
+    const w = frame.sourceW * pixel;
+    const h = frame.sourceH * pixel;
+    crisp(ctx);
     ctx.drawImage(
       image,
       frame.x,
       frame.y,
       frame.w,
       frame.h,
-      x - w * anchor[0] + frame.offsetX * scale,
-      y - h * anchor[1] + frame.offsetY * scale,
-      frame.w * scale,
-      frame.h * scale,
+      Math.round(x - w * anchor[0] + frame.offsetX * pixel),
+      Math.round(y - h * anchor[1] + frame.offsetY * pixel),
+      frame.w * pixel,
+      frame.h * pixel,
     );
-    ctx.restore();
     return true;
   }
-
   const image = images.get(key);
-  if (!image) {
-    ctx.restore();
-    return false;
-  }
-  if (sheet) {
-    const frame = sheetFrame(sheet, timeMs);
-    const w = sheet.frameW * scale;
-    const h = sheet.frameH * scale;
-    ctx.drawImage(image, frame * sheet.frameW, 0, sheet.frameW, sheet.frameH, x - w * anchor[0], y - h * anchor[1], w, h);
-    ctx.restore();
-    return true;
-  }
-  const w = (sprite?.w ?? image.width) * scale;
-  const h = (sprite?.h ?? image.height) * scale;
-  ctx.drawImage(image, x - w * anchor[0], y - h * anchor[1], w, h);
-  ctx.restore();
+  const sheet = manifest.sheets[key];
+  if (!image || (!sheet && !sprite)) return false;
+  const def = sheet ?? sprite;
+  const anchor = def.anchor ?? [0.5, 0.85];
+  const srcW = sheet ? sheet.frameW : sprite?.w ?? 0;
+  const srcH = sheet ? sheet.frameH : sprite?.h ?? 0;
+  if (!srcW || !srcH) return false;
+  const frame = sheet ? Math.floor(time * (sheet.fps ?? 8)) % sheet.frames : 0;
+  const columns = sheet ? Math.max(1, sheet.columns ?? sheet.frames) : 1;
+  const pixel = integerScale(scale);
+  const w = srcW * pixel;
+  const h = srcH * pixel;
+  crisp(ctx);
+  ctx.drawImage(
+    image,
+    (frame % columns) * srcW,
+    Math.floor(frame / columns) * srcH,
+    srcW,
+    srcH,
+    Math.round(x - w * anchor[0]),
+    Math.round(y - h * anchor[1]),
+    w,
+    h,
+  );
   return true;
 }
 
-export function drawMap(ctx: CanvasRenderingContext2D, key: string, w: number, h: number, timeMs = 0): boolean {
-  const loaded = maps.get(key);
-  if (loaded?.kind === 'tiled' && loaded.tiled) {
-    drawTiledMap(ctx, loaded.tiled, images, timeMs, w, h);
-    return true;
-  }
-  const image = loaded?.image ?? images.get(key);
+export function drawMap(ctx: CanvasRenderingContext2D, key: string, w: number, h: number): boolean {
+  const image = images.get(key) ?? images.get(`${key}.bg`);
   if (!image) return false;
-  ctx.imageSmoothingEnabled = false;
+  crisp(ctx);
   ctx.drawImage(image, 0, 0, w, h);
   return true;
 }
 
-export function hasMap(key: string): boolean {
-  return maps.has(key) || images.has(key);
+export function drawLayer(ctx: CanvasRenderingContext2D, key: string, w: number, h: number, dx = 0, dy = 0, alpha = 1): boolean {
+  const image = images.get(key);
+  if (!image) return false;
+  ctx.save();
+  crisp(ctx);
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(image, Math.round(dx), Math.round(dy), w, h);
+  ctx.restore();
+  return true;
 }

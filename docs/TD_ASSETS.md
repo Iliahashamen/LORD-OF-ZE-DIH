@@ -19,48 +19,38 @@ Paths in the manifest are relative to `public/assets/td/`.
 ```
 
 - `anchor` is the ground point, as a fraction of width and height. Default `[0.5, 0.85]`.
-- Sheets are horizontal strips, left to right, no padding.
+- Sheets are horizontal strips, left to right, no padding. A sheet may set `columns` when the frames wrap onto more than one row.
+- Draw with nearest-neighbour sampling and integer scale. Do not pre-blur or filter the pixels.
 - PNG with alpha. First load of the whole game stays under about 15 MB.
-- Roads belong in the battle map art. Logic reads JSON, not pixels.
-- The renderer uses nearest-neighbour scaling and pixel-perfect zoom. Do not pre-scale pack art.
-
-## Pixel packs, atlases, and Tiled maps
-
-Incoming art is pixel art from licensed packs. Register files in the manifest. A missing key still falls back to a placeholder.
-
-Atlases use Aseprite or TexturePacker JSON (`frames` as a hash or an array):
+- Painted maps are full-bleed. Roads are painted into battle backgrounds. Logic reads JSON, not pixels.
+- A battle, town, or world map may be a Tiled file listed under `tilemaps`. Orthogonal maps only. `.tmx`, `.tmj`, and Tiled `.json` all load, including CSV or base64 layer data, external `.tsx` / `.tsj` tilesets, tile animations, and flip flags. Tile layers draw in file order.
+- Sprite sheets and Aseprite / TexturePacker atlases both work. An atlas sprite names the atlas and the frame:
 
 ```json
-{
-  "atlases": {
-    "units": { "file": "atlases/units.png", "data": "atlases/units.json" }
-  },
-  "sprites": {
-    "tower.humans.ranged.1": { "atlas": "units", "frame": "tower_humans_ranged_1", "anchor": [0.5, 0.86] }
-  }
+"atlases": {
+  "units": { "file": "atlases/units.png", "data": "atlases/units.json" }
+},
+"sprites": {
+  "tower.humans.ranged.1": { "atlas": "units", "frame": "tower_humans_ranged_1", "anchor": [0.5, 0.86] }
 }
 ```
 
-Battle, town, and world maps may be a single image or a Tiled map. Put them in `maps`, or in `sprites` for a plain image:
+- Attribution for every pack goes in `public/assets/td/CREDITS.md` and `public/assets/td/credits.json`, and shows on the in-game Credits screen.
+- A map may also ship layers. The renderer draws them in this order: `bg`, `water`, `grass`, units and towers, `clouds`, `birds`, `smoke`, then `fg` over the units. Missing layers are skipped.
 
 ```json
-{
-  "maps": {
-    "map.battle.rizhon.gate.bg": { "file": "maps/rizhon-gate.tmx", "kind": "tiled" },
-    "map.town.rizhon.bg": { "file": "maps/rizhon-town.png", "kind": "image" }
+"maps": {
+  "map.battle.rizhon.gate": {
+    "bg": "maps/rizhon-gate-bg.png",
+    "water": "maps/rizhon-gate-water.png",
+    "grass": "maps/rizhon-gate-grass.png",
+    "clouds": "maps/rizhon-gate-clouds.png",
+    "birds": "maps/rizhon-gate-birds.png",
+    "smoke": "maps/rizhon-gate-smoke.png",
+    "fg": "maps/rizhon-gate-fg.png"
   }
 }
 ```
-
-Tiled support:
-
-- `.tmx` and Tiled `.json` / `.tmj`
-- orthogonal maps
-- external `.tsx` / `.tsj` tilesets
-- CSV and base64 layer data, including zlib and gzip
-- tile animations and flip flags
-
-Life layers (water shimmer, swaying grass, cloud shadows, birds, smoke, motes) draw on top of the battle map. Attribution for every pack goes in `public/assets/td/CREDITS.md` and `public/assets/td/credits.json`, and shows on the in-game Credits screen.
 
 ## World, town, and battle maps
 
@@ -190,4 +180,4 @@ Demo battles: Rizhon Gate/Market/Castle, Telka Gate/Mine/Temple, Bomboklat Gate/
 
 ## Placeholder rule
 
-If a key or file is missing, draw a readable vector shape: tower by line, creep by type, hero by faction color, town by banner. Do not draw a blank box.
+If a key or file is missing, draw a shaded placeholder with terrain, trees, and silhouettes. Do not draw bare dots, circles, or a blank box.

@@ -10,8 +10,8 @@ export const CAMP = { x: 3.2, y: 7.4 };
 export const MAP = { w: 14, h: 12 };
 
 export const START = {
-  gold: 168,
-  food: 34,
+  gold: 156,
+  food: 30,
   gems: 2,
 };
 
@@ -22,8 +22,8 @@ export const START_SQUADS = [
 ];
 
 export const DISTRICTS: { id: DistrictId; reward: { gold: number; food: number; gems: number } }[] = [
-  { id: 'farms', reward: { gold: 44, food: 12, gems: 1 } },
-  { id: 'hall', reward: { gold: 88, food: 10, gems: 2 } },
+  { id: 'farms', reward: { gold: 52, food: 14, gems: 1 } },
+  { id: 'hall', reward: { gold: 96, food: 12, gems: 2 } },
 ];
 
 export const DISTRICT_ORDER: DistrictId[] = ['farms', 'hall'];
@@ -50,11 +50,11 @@ export interface BuildingDef {
 }
 
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
-  keep: { kind: 'keep', gold: 0, food: 0, footprint: 1.35, radius: 4.4, goldTick: 6, foodTick: 3 },
-  farm: { kind: 'farm', gold: 32, food: 6, footprint: 1.05, radius: 2.8, goldTick: 0, foodTick: 6 },
-  market: { kind: 'market', gold: 44, food: 6, footprint: 1.1, radius: 2.6, goldTick: 10, foodTick: 0 },
-  barracks: { kind: 'barracks', gold: 50, food: 8, footprint: 1.2, radius: 3.0, goldTick: 0, foodTick: 0 },
-  tower: { kind: 'tower', gold: 38, food: 6, footprint: 0.85, radius: 3.2, goldTick: 0, foodTick: 0 },
+  keep: { kind: 'keep', gold: 0, food: 0, footprint: 1.35, radius: 4.4, goldTick: 8, foodTick: 4 },
+  farm: { kind: 'farm', gold: 34, food: 6, footprint: 1.05, radius: 2.8, goldTick: 0, foodTick: 6 },
+  market: { kind: 'market', gold: 46, food: 6, footprint: 1.1, radius: 2.6, goldTick: 12, foodTick: 0 },
+  barracks: { kind: 'barracks', gold: 52, food: 8, footprint: 1.2, radius: 3.0, goldTick: 0, foodTick: 0 },
+  tower: { kind: 'tower', gold: 40, food: 6, footprint: 0.85, radius: 3.2, goldTick: 0, foodTick: 0 },
 };
 
 export const PLACEABLE: PlaceableKind[] = ['farm', 'market', 'barracks', 'tower'];

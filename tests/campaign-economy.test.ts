@@ -19,14 +19,14 @@ describe('campaign economy', () => {
   it('pays keep income and extra farm food beside a field', () => {
     const state = freshCampaign();
     const keepOnly = incomeTick(state);
-    expect(keepOnly.gold).toBe(6);
-    expect(keepOnly.food).toBe(3);
+    expect(keepOnly.gold).toBe(8);
+    expect(keepOnly.food).toBe(4);
     expect(placeBuilding(state, 'farm', 1.4, 4.4)).toBe(true);
-    expect(START.gold).toBeGreaterThanOrEqual(160);
+    expect(START.gold).toBeGreaterThanOrEqual(150);
     const farm = state.buildings.find((building) => building.kind === 'farm')!;
     expect(farmFood(farm)).toBe(10);
     const after = incomeTick(state);
-    expect(after.food).toBe(13);
+    expect(after.food).toBe(14);
   });
 
   it('pays market gold on the between-battle tick', () => {
@@ -34,8 +34,8 @@ describe('campaign economy', () => {
     expect(placeBuilding(state, 'market', 6.0, 7.4)).toBe(true);
     const gold = state.resources.gold;
     const tick = applyIncome(state);
-    expect(tick.gold).toBe(16);
-    expect(state.resources.gold).toBe(gold + 16);
+    expect(tick.gold).toBe(20);
+    expect(state.resources.gold).toBe(gold + 20);
   });
 
   it('rejects overlapping footprints and spots outside the build radius', () => {
@@ -116,5 +116,38 @@ describe('campaign economy', () => {
       itemsLost: [],
     });
     expect(state.won).toBe(true);
+  });
+
+  it('supports a two-district run without stalling or flooding the treasury', () => {
+    const state = freshCampaign();
+    expect(placeBuilding(state, 'farm', 1.4, 4.4)).toBe(true);
+    expect(placeBuilding(state, 'market', 6.0, 7.4)).toBe(true);
+    expect(feedArmy(state)).toBe(true);
+    applyBattleResult(state, {
+      districtId: 'farms',
+      won: true,
+      survivors: state.roster.squads.map((squad) => ({ ...squad, count: Math.max(1, squad.count - 1) })),
+      lostSoldiers: 3,
+      lootGold: 10,
+      itemsLost: [],
+    });
+    expect(state.resources.gold).toBeGreaterThan(40);
+    expect(state.resources.gold).toBeLessThan(280);
+    expect(recruit(state, 'infantry')).toBe(true);
+    expect(placeBuilding(state, 'barracks', 5.0, 10.0)).toBe(true);
+    expect(placeBuilding(state, 'tower', 1.6, 9.8)).toBe(true);
+    expect(feedArmy(state)).toBe(true);
+    applyBattleResult(state, {
+      districtId: 'hall',
+      won: true,
+      survivors: state.roster.squads,
+      lostSoldiers: 2,
+      lootGold: 16,
+      itemsLost: [],
+    });
+    expect(state.won).toBe(true);
+    expect(state.resources.gold).toBeGreaterThan(30);
+    expect(state.resources.food).toBeGreaterThan(4);
+    expect(state.resources.gold).toBeLessThan(420);
   });
 });

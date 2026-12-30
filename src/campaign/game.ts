@@ -278,15 +278,35 @@ function drawTown(): void {
     if (item.kind === 'b') {
       const p = project(item.building.x, item.building.y);
       const born = rising.get(item.building.id);
-      const age = born == null ? 1 : Math.min(1, (townTime - born) / 0.55);
+      const age = born == null ? 1 : Math.min(1, (townTime - born) / 1.15);
+      if (born != null && age >= 1) rising.delete(item.building.id);
       ctx.save();
-      ctx.globalAlpha = 0.35 + 0.65 * age;
-      const scale = cam.zoom * (0.55 + 0.45 * age);
+      ctx.globalAlpha = 0.22 + 0.78 * age;
+      const scale = cam.zoom * (0.28 + 0.72 * age);
       if (!drawSprite(ctx, `building.${item.building.kind}`, p.x, p.y, scale)) {
         ctx.fillStyle = '#6a5a48';
         ctx.fillRect(p.x - 16, p.y - 36, 32, 24);
         ctx.fillStyle = '#8a4030';
         ctx.fillRect(p.x - 18, p.y - 48, 36, 14);
+      }
+      if (age < 1) {
+        const post = 30 * cam.zoom;
+        const rise = Math.max(18 * cam.zoom, 70 * cam.zoom * age);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = `rgba(78, 60, 38, ${0.82 * (1 - age * 0.4)})`;
+        ctx.fillRect(p.x - post, p.y - 8 * cam.zoom, post * 2, 12 * cam.zoom);
+        ctx.strokeStyle = `rgba(232, 206, 148, ${0.98 - 0.25 * age})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(p.x - post, p.y);
+        ctx.lineTo(p.x - post, p.y - rise);
+        ctx.moveTo(p.x + post, p.y);
+        ctx.lineTo(p.x + post, p.y - rise);
+        ctx.moveTo(p.x - post, p.y - rise);
+        ctx.lineTo(p.x + post, p.y - rise);
+        ctx.moveTo(p.x - post, p.y - rise * 0.5);
+        ctx.lineTo(p.x + post, p.y - rise * 0.5);
+        ctx.stroke();
       }
       ctx.restore();
       outlined(buildingName(item.building.kind), p.x, p.y + 14);
@@ -338,7 +358,6 @@ function drawTown(): void {
     ctx.globalAlpha = 0.82;
     drawSprite(ctx, `building.${placing}`, p.x, p.y, cam.zoom);
     ctx.restore();
-    if (!ghost.ok) outlined(t(`camp.why.${ghost.reason}` as MsgKey), pointer.x, pointer.y - 18, '#ff8a80');
   }
 
   drawSmoke();
@@ -415,7 +434,9 @@ function renderUi(): void {
       </div>
       <div class="camp-build">${PLACEABLE.map((kind) => `<button data-build="${kind}" title="${t(`camp.fx.${kind}` as MsgKey)}">${buildingName(kind)} ${BUILDINGS[kind].gold}${t('camp.goldShort')} ${BUILDINGS[kind].food}${t('camp.foodShort')}</button>`).join('')}<button data-act="cancel">${t('camp.cancel')}</button></div>
       ${toast ? `<div class="camp-toast">${toast}</div>` : ''}
-      <div class="camp-hint">${placing ? t('camp.placeHint') : hoverHint || t('camp.townHint')}</div>`;
+      <div class="camp-hint">${placing ? t('camp.placeHint') : hoverHint || t('camp.townHint')}</div>
+      ${placing && !ghost.ok ? `<div class="camp-place-tip" style="left:${pointer.x + 16}px;top:${pointer.y - 28}px">${t(`camp.why.${ghost.reason}` as MsgKey)}</div>` : ''}
+      ${!placing && hoverHint ? `<div class="camp-hover-tip" style="left:${pointer.x + 16}px;top:${pointer.y - 28}px">${hoverHint}</div>` : ''}`;
   } else if (screen === 'prep' && state && pending) {
     ui.innerHTML = `<div class="camp-modal"><div class="card"><h1 class="title">${districtName(pending)}</h1><p>${state.fed ? t('camp.fed') : t('camp.hungry')}</p><p>${t('camp.squad')} ${livingCount(state)}</p><button data-act="fight">${t('td.fight')}</button><button class="ghost" data-act="town">${t('menu.back')}</button></div></div>`;
   } else if (screen === 'result' && lastResult) {
@@ -429,6 +450,7 @@ function bindUi(): void {
   ui.querySelectorAll<HTMLElement>('[data-act]').forEach((el) => el.addEventListener('click', () => act(el.dataset.act!)));
   ui.querySelectorAll<HTMLElement>('[data-build]').forEach((el) => el.addEventListener('click', () => {
     placing = el.dataset.build as PlaceableKind;
+    hoverHint = '';
     renderUi();
   }));
   ui.querySelectorAll<HTMLElement>('[data-recruit]').forEach((el) => el.addEventListener('click', () => {
@@ -579,6 +601,14 @@ function onPointer(event: PointerEvent): void {
     const check = canPlace(state, placing, world.x, world.y);
     ghost.ok = check.ok;
     ghost.reason = check.reason;
+    const tip = ui.querySelector<HTMLElement>('.camp-place-tip');
+    if (!check.ok) {
+      if (tip) {
+        tip.textContent = t(`camp.why.${check.reason}` as MsgKey);
+        tip.style.left = `${event.clientX + 16}px`;
+        tip.style.top = `${event.clientY - 28}px`;
+      } else renderUi();
+    } else if (tip) tip.remove();
   } else {
     const hovered = state.buildings.find((building) => Math.hypot(building.x - world.x, building.y - world.y) < BUILDINGS[building.kind].footprint + 0.35);
     const nextHint = hovered
@@ -590,8 +620,13 @@ function onPointer(event: PointerEvent): void {
       : '';
     if (nextHint !== hoverHint) {
       hoverHint = nextHint;
-      const hint = ui.querySelector('.camp-hint');
-      if (hint) hint.textContent = hoverHint || t('camp.townHint');
+      renderUi();
+    } else {
+      const tip = ui.querySelector<HTMLElement>('.camp-hover-tip');
+      if (tip) {
+        tip.style.left = `${event.clientX + 16}px`;
+        tip.style.top = `${event.clientY - 28}px`;
+      }
     }
   }
   if (event.type === 'pointerdown') {
@@ -610,6 +645,7 @@ function onPointer(event: PointerEvent): void {
 }
 
 function onPointerUp(event: PointerEvent): void {
+  pointer = { x: event.clientX, y: event.clientY, inside: true };
   if (screen !== 'town' || !state) {
     drag = null;
     return;
@@ -633,6 +669,7 @@ function onPointerUp(event: PointerEvent): void {
       if (built) rising.set(built.id, townTime);
       toast = t('camp.built');
       placing = null;
+      hoverHint = '';
       save();
     } else toast = t(`camp.why.${canPlace(state, placing, world.x, world.y).reason}` as MsgKey);
     renderUi();
@@ -659,6 +696,7 @@ function cancelPlace(event?: Event): void {
   if (!placing) return;
   event?.preventDefault();
   placing = null;
+  hoverHint = '';
   renderUi();
 }
 

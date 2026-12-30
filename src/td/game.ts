@@ -766,7 +766,7 @@ function frame(now: number): void {
   const time = now / 1000;
   if (screen === 'world') drawWorld(time);
   else if (screen === 'town') drawTown(time);
-  else if (screen === 'battle' || screen === 'result') drawBattle(time);
+  else if (screen === 'battle') drawBattle(time);
   else drawMenuBackdrop();
   requestAnimationFrame(frame);
 }

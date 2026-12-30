@@ -9,6 +9,9 @@ export const CASTLE_GATE_X = [15, 16] as const;
 export const CASTLE_TOWER_X = [2, 6, 10, 21, 25, 29] as const;
 export const CASTLE_LADDER_X = [4, 8, 12, 19, 23, 27] as const;
 export const CASTLE_GATE_HP = 2200;
+export const CASTLE_HALL = { x: 15.5, y: 3.2 };
+export const CASTLE_HALL_HP = 640;
+export const CASTLE_FINALE_SECONDS = 5.4;
 
 function castleWall(): BattleObstacle[] {
   const wall: BattleObstacle[] = [];
@@ -28,6 +31,7 @@ export function battleMapFor(districtId: DistrictId): BattleMap {
       height: 24,
       obstacles: [
         ...castleWall(),
+        { x: 15, y: 3, kind: 'hall' },
         ...scatter('building', [[4, 4], [8, 5], [11, 3], [13, 5], [19, 4], [22, 5], [26, 3], [29, 5], [4, 11], [7, 12], [10, 11], [22, 11], [25, 12], [28, 11], [5, 16], [27, 17]]),
         ...scatter('tree', [[1, 2], [2, 5], [30, 2], [29, 5], [1, 20], [3, 22], [29, 21], [30, 19], [0, 12], [31, 13]]),
         ...scatter('fence', [[3, 13], [4, 13], [27, 14], [28, 14]]),

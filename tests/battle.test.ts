@@ -64,6 +64,7 @@ describe('top-down battle', () => {
     const map = battleMapFor('hall');
     expect(map.obstacles.some((item) => item.kind === 'wall')).toBe(true);
     expect(map.obstacles.some((item) => item.kind === 'gate')).toBe(true);
+    expect(map.obstacles.some((item) => item.kind === 'hall')).toBe(true);
     const wallYs = new Set(map.obstacles.filter((item) => item.kind === 'wall' || item.kind === 'tower' || item.kind === 'gate').map((item) => item.y));
     expect(wallYs.size).toBe(1);
     expect(map.obstacles.filter((item) => item.kind === 'gate').every((item) => item.x === 15 || item.x === 16)).toBe(true);
@@ -216,6 +217,50 @@ describe('top-down battle', () => {
     expect(crossed.length).toBeGreaterThan(4);
   });
 
+  it('burns and collapses the castle hall before the victory screen', () => {
+    const sim = new BattleSim(demoBattle('hall'));
+    sim.gateOpen = true;
+    sim.gateCollapsed = true;
+    for (const unit of sim.fighters) {
+      if (unit.side === 'enemy') {
+        unit.alive = false;
+        unit.hp = 0;
+        unit.fade = 0;
+      }
+    }
+    sim.tick(0.05);
+    expect(sim.finaleActive).toBe(true);
+    expect(sim.result).toBeNull();
+    expect(sim.fx.some((fx) => fx.kind === 'fire')).toBe(true);
+    for (let i = 0; i < 50; i++) sim.tick(0.05);
+    expect(sim.finale).toBeGreaterThan(2.3);
+    expect(sim.fx.some((fx) => fx.kind === 'debris' || fx.kind === 'smoke')).toBe(true);
+    for (let i = 0; i < 80 && !sim.result; i++) sim.tick(0.05);
+    expect(sim.result?.won).toBe(true);
+    expect(sim.fx.some((fx) => fx.kind === 'firework') || sim.finale >= 3.15).toBe(true);
+  });
+
+  it('lets soldiers destroy the castle hall and start the finale', () => {
+    const sim = new BattleSim(demoBattle('hall'));
+    sim.deployAll();
+    sim.gateOpen = true;
+    const bash = sim.fighters.find((unit) => unit.side === 'player' && unit.kind === 'warrior')!;
+    bash.x = 15.5;
+    bash.y = 4.1;
+    bash.cooldown = 0;
+    sim.hallHp = 2;
+    for (const foe of sim.fighters) {
+      if (foe.side === 'enemy') {
+        foe.x = 2;
+        foe.y = 2;
+      }
+    }
+    sim.tick(0.05);
+    expect(sim.hallHp).toBe(0);
+    expect(sim.finaleActive).toBe(true);
+    expect(sim.result).toBeNull();
+  });
+
   it('lets a scripted army win the Castle in about eight minutes', () => {
     const sim = new BattleSim(demoBattle('hall'));
     sim.deployAll();
@@ -228,7 +273,7 @@ describe('top-down battle', () => {
     expect(sim.result?.duration).toBeLessThan(800);
     expect(sim.result?.lootGold).toBeGreaterThan(0);
     expect(sim.result?.lostSoldiers.length).toBeGreaterThanOrEqual(0);
-  });
+  }, 20000);
 
   it('does not advance the fight while paused', () => {
     const sim = new BattleSim(demoBattle('farms'));

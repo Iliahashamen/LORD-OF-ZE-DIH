@@ -27,7 +27,7 @@ export interface BattleHero {
 export interface BattleObstacle {
   x: number;
   y: number;
-  kind: 'tree' | 'rock' | 'wall' | 'building' | 'gate' | 'tower' | 'fence';
+  kind: 'tree' | 'rock' | 'wall' | 'building' | 'gate' | 'tower' | 'fence' | 'hall';
 }
 
 export interface BattleMap {

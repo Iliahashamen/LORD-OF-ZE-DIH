@@ -38,6 +38,9 @@ export function drawBattle(ctx: CanvasRenderingContext2D, sim: BattleSim, cam: C
   ctx.save();
   ctx.translate(viewW / 2, viewH / 2);
   ctx.scale(zoom, zoom);
+  if (sim.shake > 0) {
+    ctx.translate(Math.sin(sim.time * 46) * sim.shake * 9, Math.cos(sim.time * 39) * sim.shake * 6);
+  }
   ctx.translate(-cam.x, -cam.y);
 
   drawGround(ctx, sim, zoom);
@@ -47,7 +50,7 @@ export function drawBattle(ctx: CanvasRenderingContext2D, sim: BattleSim, cam: C
   for (const block of sim.config.map.obstacles) {
     if (block.kind === 'wall' || block.kind === 'tower' || block.kind === 'gate') continue;
     const world = tileToWorld(block.x, block.y);
-    drawables.push({ y: depthOf(world.x, world.y), draw: () => drawObstacle(ctx, block.x, block.y, block.kind, sim.time, zoom) });
+    drawables.push({ y: depthOf(world.x, world.y), draw: () => drawObstacle(ctx, block.x, block.y, block.kind, sim.time, zoom, sim) });
   }
   if (sim.config.map.id === 'hall') {
     const gate = tileToWorld(CASTLE_GATE_X[0] + 0.5, CASTLE_WALL_Y);
@@ -186,6 +189,48 @@ export function drawBattle(ctx: CanvasRenderingContext2D, sim: BattleSim, cam: C
       ctx.fillStyle = '#5e584c';
       ctx.fillRect(-5, -3, 7, 5);
       ctx.restore();
+    } else if (fx.kind === 'fire') {
+      const glow = Math.max(0.2, Math.min(1, fx.life));
+      ctx.fillStyle = `rgba(214, 96, 36, ${0.55 * glow})`;
+      ctx.beginPath();
+      ctx.ellipse(view.x, view.y - 10, 7, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(246, 206, 96, ${0.45 * glow})`;
+      ctx.beginPath();
+      ctx.ellipse(view.x, view.y - 14, 3.5, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (fx.kind === 'smoke') {
+      const puff = Math.max(0.15, Math.min(1, fx.life));
+      ctx.fillStyle = `rgba(72, 68, 62, ${0.28 * puff})`;
+      ctx.beginPath();
+      ctx.ellipse(view.x, view.y - 16, 12, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (fx.kind === 'firework') {
+      const glow = Math.max(0.2, Math.min(1, fx.life * 1.15));
+      const hue = Math.floor((fx.x * 17 + fx.y * 9) % 3);
+      const color = hue === 0 ? '244, 206, 96' : hue === 1 ? '214, 92, 64' : '232, 220, 176';
+      const px = view.x;
+      const py = view.y - 28;
+      ctx.fillStyle = `rgba(${color}, ${glow})`;
+      ctx.beginPath();
+      ctx.arc(px, py, 4.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(${color}, ${glow * 0.8})`;
+      ctx.lineWidth = 1.6;
+      for (let ray = 0; ray < 8; ray++) {
+        const ang = (ray / 8) * Math.PI * 2 + (1 - fx.life);
+        const len = 10 + (1 - fx.life) * 16;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px + Math.cos(ang) * len, py + Math.sin(ang) * len * 0.72);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = `rgba(${color}, ${glow * 0.45})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px - (fx.vx ?? 0) * 8, py - (fx.vy ?? 0) * 6);
+      ctx.stroke();
     } else {
       const puff = Math.max(0.2, fx.life);
       ctx.fillStyle = `rgba(214, 196, 154, ${puff})`;
@@ -461,7 +506,7 @@ function treeFor(x: number, y: number): PropImage | undefined {
   return propImage(TREES[(x * 2 + y) % TREES.length]) ?? propImage('prop.tree');
 }
 
-function drawObstacle(ctx: CanvasRenderingContext2D, x: number, y: number, kind: string, time: number, zoom: number): void {
+function drawObstacle(ctx: CanvasRenderingContext2D, x: number, y: number, kind: string, time: number, zoom: number, sim: BattleSim): void {
   const view = tileToWorld(x, y);
   const footX = view.x;
   const footY = view.y + 14;
@@ -483,6 +528,10 @@ function drawObstacle(ctx: CanvasRenderingContext2D, x: number, y: number, kind:
     if (fence) drawProp(ctx, fence, footX, footY, 28, zoom);
     return;
   }
+  if (kind === 'hall') {
+    drawMainHall(ctx, sim, x, y, zoom);
+    return;
+  }
   const prop = kind === 'building' ? houseFor(x, y) : houseFor(x, y);
   const want = kind === 'building' ? 108 : 96;
   contactShadow(ctx, footX, footY + 2, 46, 14);
@@ -491,6 +540,68 @@ function drawObstacle(ctx: CanvasRenderingContext2D, x: number, y: number, kind:
     const banner = propImage('prop.banner');
     const wave = Math.sin(time * 3 + x) * 2;
     if (banner) drawProp(ctx, banner, footX + 18, footY - want + 28 + wave, 36, zoom);
+  }
+}
+
+function drawMainHall(ctx: CanvasRenderingContext2D, sim: BattleSim, x: number, y: number, zoom: number): void {
+  const view = tileToWorld(x + 0.5, y + 0.2);
+  const footX = view.x;
+  const footY = view.y + 18;
+  const hall = propImage('prop.storehouse') ?? propImage('prop.house');
+  const collapsed = sim.finaleActive && sim.finale >= 2.35;
+  contactShadow(ctx, footX, footY + 2, 64, 18);
+  if (!collapsed && hall) {
+    const drop = sim.finaleActive ? Math.min(22, sim.finale * 6) : 0;
+    if (sim.finaleActive) {
+      const glow = ctx.createRadialGradient(footX, footY - 70, 8, footX, footY - 50, 78);
+      glow.addColorStop(0, 'rgba(232, 112, 36, 0.42)');
+      glow.addColorStop(1, 'rgba(232, 112, 36, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.ellipse(footX, footY - 58, 78, 62, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    drawProp(ctx, hall, footX, footY + drop, 168, zoom);
+    const banner = propImage('prop.banner');
+    if (banner && !sim.finaleActive) drawProp(ctx, banner, footX + 28, footY - 132 + drop, 42, zoom);
+  } else {
+    ctx.fillStyle = 'rgba(48, 42, 36, 0.5)';
+    ctx.beginPath();
+    ctx.ellipse(footX, footY + 4, 62, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 11; i++) {
+      ctx.save();
+      ctx.translate(footX - 48 + i * 9, footY - 2 + (i % 3) * 4);
+      ctx.rotate((i % 2 === 0 ? -0.4 : 0.35) + i * 0.05);
+      ctx.fillStyle = i % 3 === 0 ? '#8a6238' : i % 2 ? '#7d7566' : '#5c564c';
+      ctx.fillRect(-8, -4, 16, 8);
+      ctx.restore();
+    }
+  }
+  if (!sim.finaleActive && sim.hallHp < sim.hallMaxHp) {
+    const bar = 62;
+    ctx.fillStyle = 'rgba(20, 14, 10, 0.75)';
+    ctx.fillRect(footX - bar / 2, footY - 156, bar, 4);
+    ctx.fillStyle = '#c4a46a';
+    ctx.fillRect(footX - bar / 2, footY - 156, bar * Math.max(0, sim.hallHp / sim.hallMaxHp), 4);
+  }
+  if (sim.finaleActive && sim.finale < 2.55) {
+    for (let i = 0; i < 11; i++) {
+      const rise = (sim.time * (34 + i * 4) + i * 19) % 86;
+      const px = footX - 36 + i * 7 + Math.sin(sim.time * 2.4 + i) * 4;
+      ctx.fillStyle = `rgba(62, 58, 54, ${0.32 + sim.finale * 0.1})`;
+      ctx.beginPath();
+      ctx.ellipse(px, footY - 78 - rise, 14 + rise * 0.14, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(214, 96, 36, ${0.72})`;
+      ctx.beginPath();
+      ctx.ellipse(px + 1, footY - 42 - (rise % 36), 8, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(246, 206, 96, ${0.62})`;
+      ctx.beginPath();
+      ctx.ellipse(px, footY - 34 - (rise % 24), 4, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 }
 

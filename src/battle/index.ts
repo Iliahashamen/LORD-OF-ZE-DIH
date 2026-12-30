@@ -19,6 +19,7 @@ import {
 } from '../render/projection';
 import { BATTLE_INSET } from './camera';
 import { demoBattle } from './demo';
+import { CASTLE_HALL } from './maps';
 import { drawBattle, drawMinimap, worldToScreen } from './render';
 import { BattleSim } from './sim';
 import { loadBattleArt } from './sprites';
@@ -157,8 +158,8 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
         </ul>
         <button data-done="1">${t('menu.continue')}</button>
       </div>` : '';
-    const hint = !hintGone && performance.now() < hintUntil ? `<div class="bt-hint">${t('battle.hint')}</div>` : '';
-    const advance = sim.enemyHolding()
+    const hint = !sim.finaleActive && !hintGone && performance.now() < hintUntil ? `<div class="bt-hint">${t('battle.hint')}</div>` : '';
+    const advance = !sim.finaleActive && sim.enemyHolding()
       ? `<div class="bt-advance">${sim.enemyAdvanceIn() > 0 ? t('battle.advanceIn', { n: sim.enemyAdvanceIn() }) : t('battle.advanceHold')}</div>`
       : '';
     const ability = sim.heroOnField() ? `<button data-ability="1">${abilityLabel()}</button>` : '';
@@ -349,6 +350,13 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
       sim.tick(step);
       elapsed -= step;
     }
+    if (sim.finaleActive) {
+      const hall = tileToWorld(CASTLE_HALL.x, CASTLE_HALL.y);
+      const zoom = drawZoom(cam.zoom);
+      const playMid = (BATTLE_INSET.top ?? 0) + (window.innerHeight - (BATTLE_INSET.top ?? 0) - (BATTLE_INSET.bottom ?? 0)) / 2;
+      cam.goalX = hall.x;
+      cam.goalY = hall.y - (playMid - window.innerHeight / 2) / zoom;
+    }
     const pan = 420 * frameDt * drawZoom(cam.zoom);
     if (keys.has('a') || keys.has('arrowleft')) panCamera(cam, -pan, 0);
     if (keys.has('d') || keys.has('arrowright')) panCamera(cam, pan, 0);
@@ -394,9 +402,12 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
     if (ability) ability.textContent = abilityLabel();
     if (!sim.heroOnField()) ability?.remove();
     else if (!ability && !sim.result) paintHud();
-    if (!hintGone && now > hintUntil) hideHint();
+    if (sim.finaleActive) {
+      hideHint();
+      ui.querySelector('.bt-advance')?.remove();
+    } else if (!hintGone && now > hintUntil) hideHint();
     const advanceEl = ui.querySelector('.bt-advance');
-    if (sim.enemyHolding()) {
+    if (!sim.finaleActive && sim.enemyHolding()) {
       const text = sim.enemyAdvanceIn() > 0 ? t('battle.advanceIn', { n: sim.enemyAdvanceIn() }) : t('battle.advanceHold');
       if (advanceEl) advanceEl.textContent = text;
       else paintHud();

@@ -1,0 +1,636 @@
+extends SceneTree
+## Simulation tests: godot --headless --path . -s tests/run_tests.gd   (exit code 1 on any failure)
+## A single test: godot --headless --path . -s tests/run_tests.gd -- <part of its name>
+class Watch extends Logger:
+	## Script errors only end the test function: count them as failures.
+	var n := 0
+	func _log_error(_f: String, _file: String, _line: int, _code: String, _why: String, _notify: bool, type: int, _bt: Array[ScriptBacktrace]) -> void:
+		if type != ERROR_TYPE_WARNING:
+			n += 1
+
+var watch := Watch.new()
+var fails := 0
+var checks := 0
+var current := ""
+
+
+func _initialize() -> void:
+	_main.call_deferred()
+
+
+func _main() -> void:
+	OS.add_logger(watch)
+	var t0 := Time.get_ticks_msec()
+	var only := OS.get_cmdline_user_args()
+	for m: Dictionary in get_script().get_script_method_list():
+		var n: String = m.name
+		if not n.begins_with("test_") or not only.is_empty() and not only[0] in n:
+			continue
+		current = n
+		var before := fails
+		var t := Time.get_ticks_msec()
+		watch.n = 0
+		call(n)
+		ok(watch.n == 0, "%d engine or script errors" % watch.n)
+		print("%s %s (%d ms)" % ["ok  " if fails == before else "FAIL", n, Time.get_ticks_msec() - t])
+	print("TESTS %s: %d checks, %d failed, %.1f s" % ["PASSED" if fails == 0 else "FAILED", checks, fails, (Time.get_ticks_msec() - t0) / 1000.0])
+	OS.remove_logger(watch)
+	quit(1 if fails > 0 else 0)
+
+
+func ok(c: bool, what: String) -> void:
+	checks += 1
+	if not c:
+		fails += 1
+		print("  FAILED %s: %s" % [current, what])
+
+
+func eq(a: Variant, b: Variant, what: String) -> void:
+	ok(a == b, "%s: got %s, expected %s" % [what, a, b])
+
+
+# ---------------------------------------------------------------- helpers
+
+func game(diff := "normal") -> Object:
+	return load("res://sim/sim.gd").new(diff)
+
+
+func rich(diff := "normal") -> Object:
+	var s := game(diff)
+	for k: String in Defs.RES:
+		s.res[k] = 9000
+	return s
+
+
+func run(s: Object, seconds: float, until := Callable()) -> bool:
+	for i in int(seconds * 20.0):
+		s.step()
+		if i % 40 == 0:
+			_sane(s)
+		if until.is_valid() and until.call():
+			return true
+	_sane(s)
+	return false
+
+
+## Things that must hold on every tick of every game.
+func _sane(s: Object) -> void:
+	var bad := ""
+	for u: Object in s.units:
+		if not u.pos.is_finite() or is_nan(u.hp) or is_inf(u.hp):
+			bad = "NaN in %s" % u.kind
+		elif s.solid(s.cell(u.pos)):
+			bad = "%s inside a solid cell at %s" % [u.kind, u.pos]
+		elif u.hp > u.max_hp + 0.01:
+			bad = "%s has more than full health" % u.kind
+		elif not s.squads.has(u.sq.id) or s.reserves.has(u.sq.id):
+			bad = "%s on the field without a squad" % u.kind
+	for k: String in Defs.RES:
+		if s.res[k] < 0:
+			bad = "negative " + k
+	for b: Object in s.buildings.values():
+		if b.queue.size() != b.costs.size():
+			bad = "queue and prices differ"
+	ok(bad == "", "tick %d: %s" % [s.tick, bad])
+
+
+func bld(s: Object, kind: String) -> Object:
+	for b: Object in s.buildings.values():
+		if b.kind == kind:
+			return b
+	return null
+
+
+func built(s: Object, kind: String, p: Vector2) -> Object:
+	return s._add_building(kind, p, 0)
+
+
+func squad(s: Object, kind: String) -> Object:
+	for q: Object in s.squads.values():
+		if q.kind == kind:
+			return q
+	return null
+
+
+func kill(s: Object, pick: Callable) -> void:
+	for u: Object in s.units.duplicate():
+		if u.alive and pick.call(u):
+			s._die(u, null)
+
+
+func army(s: Object, kinds: Array, p: Vector2) -> Array:
+	var ids: Array = []
+	for i in kinds.size():
+		ids.append(s._spawn_squad(kinds[i], 0, p + Vector2((i % 4 - 1.5) * 120.0, (i / 4) * 90.0)).id)
+	s._recount()
+	return ids
+
+
+func peace(s: Object) -> void:
+	kill(s, func(u: Object) -> bool: return u.team == 1)
+	s.ai.raid = 1e9
+	s.ai.fill = 1e9
+	s.ai.invest = 1e9
+	for b: Object in s.buildings.values():
+		if b.kind == "orc_tower":
+			s._remove_building(b)
+	s.step()
+
+
+# ---------------------------------------------------------------- building and economy
+
+func test_place_rules() -> void:
+	var s := rich()
+	var c := Defs.CAMP_POS
+	eq(s.place_error("house", c), "err_place", "on the camp")
+	eq(s.place_error("house", Vector2(1600, 3120)), "err_territory", "in orc land")
+	eq(s.place_error("house", c + Vector2(0, -250)), "err_place", "on the main road")
+	eq(s.place_error("house", c + Vector2(-300, -100)), "", "free ground")
+	eq(s.build_block("tower"), "err_locked", "tower before the Farms")
+	s.cmd({"t": "place", "kind": "house", "pos": c + Vector2(-300, -100)})
+	s.step()
+	eq(s.res.gold, 8940, "price paid")
+	eq(s.place_error("house", c + Vector2(-290, -90)), "err_place", "overlap")
+	var n: int = s.buildings.size()
+	s.cmd({"t": "place", "kind": "house", "pos": c + Vector2(-290, -90)})
+	s.step()
+	eq(s.buildings.size(), n, "overlapping house refused")
+	eq(s.res.gold, 8940, "refused house costs nothing")
+	s.captured = ["farms", "market"]
+	eq(s.place_error("tower", Vector2(1700, 1180)), "err_territory", "behind the closed wall")
+	var foe: Object = s._spawn_squad("grunts", 1, c + Vector2(-300, 60))
+	eq(s.place_error("house", foe.center), "err_place", "on top of the enemy")
+
+
+func test_no_money() -> void:
+	var s := game()
+	for k: String in Defs.RES:
+		s.res[k] = 0
+	built(s, "barracks", Defs.CAMP_POS + Vector2(-300, -100))
+	s.cmd({"t": "place", "kind": "house", "pos": Defs.CAMP_POS + Vector2(300, -100)})
+	s.cmd({"t": "train", "b": bld(s, "barracks").id, "kind": "footmen"})
+	s.cmd({"t": "upgrade", "b": bld(s, "barracks").id})
+	s.cmd({"t": "gear", "id": "mail"})
+	s.step()
+	eq(bld(s, "house"), null, "no house for free")
+	eq(bld(s, "barracks").queue.size(), 0, "no squad for free")
+	eq(bld(s, "barracks").tier, 0, "no upgrade for free")
+	run(s, 200.0)
+	ok(s.res.gold >= 90 and s.res.wood >= 60, "a broke player recovers enough for a mine, has %d gold %d wood" % [s.res.gold, s.res.wood])
+
+
+func test_builder() -> void:
+	var s := rich()
+	s.cmd({"t": "place", "kind": "house", "pos": Defs.CAMP_POS + Vector2(-300, -100)})
+	run(s, 3.0)
+	kill(s, func(u: Object) -> bool: return u.kind == "v_builder")
+	run(s, 60.0)
+	eq(bld(s, "house").progress, 1.0, "a new builder comes and finishes the house")
+	eq(s.pop_cap, 54, "house gives room")
+	var camp := bld(s, "camp")
+	camp.hp = camp.max_hp * 0.4
+	run(s, 60.0)
+	ok(camp.hp > camp.max_hp * 0.95, "builder repairs the camp")
+
+
+func test_train_deploy() -> void:
+	var s := rich()
+	var b := built(s, "barracks", Defs.CAMP_POS + Vector2(-300, -100))
+	s.cmd({"t": "train", "b": b.id, "kind": "footmen"})
+	s.cmd({"t": "train", "b": b.id, "kind": "pikemen"})
+	s.cmd({"t": "train", "b": b.id, "kind": "archers"})
+	s.step()
+	eq(b.queue.size(), 2, "archers are not trained in barracks")
+	eq(s.res.gold, 8800, "price of two squads")
+	eq(s.pop, 22, "queue counts as population")
+	s.cmd({"t": "cancel_train", "b": b.id})
+	s.step()
+	eq(s.res.gold, 8920, "cancel gives the price back")
+	eq(s.pop, 12, "population is free again")
+	s.cmd({"t": "upgrade", "b": b.id})
+	ok(run(s, 12.0, func() -> bool: return not s.reserves.is_empty()), "trained while upgraded")
+	var id: int = s.reserves[0]
+	s.cmd({"t": "deploy", "ids": [id], "pos": Vector2(1600, 3120)})
+	s.step()
+	eq(s.reserves.size(), 1, "no deploying into orc land")
+	s.cmd({"t": "attack_move", "ids": [id], "pos": Vector2(1600, 3120)})
+	s.step()
+	eq(s.squads[id].order, "idle", "reserves take no orders")
+	s.cmd({"t": "deploy", "ids": [id], "pos": Defs.CAMP_POS + Vector2(0, -200)})
+	s.step()
+	eq(s.units.filter(func(u: Object) -> bool: return u.sq.id == id).size(), 12, "squad on the field")
+	s.cmd({"t": "train", "b": b.id, "kind": "footmen"})
+	s.step()
+	var gold: int = s.res.gold
+	s.cmd({"t": "demolish", "b": b.id})
+	s.step()
+	eq(s.res.gold, gold + 60 + 80, "demolishing refunds half and the queue")
+	eq(s.pop, 12, "population after demolishing")
+	s.cmd({"t": "demolish", "b": bld(s, "camp").id})
+	s.step()
+	ok(bld(s, "camp") != null, "the camp cannot be demolished")
+
+
+func test_population() -> void:
+	var s := rich()
+	var b := built(s, "barracks", Defs.CAMP_POS + Vector2(-300, -100))
+	for i in 5:
+		s.cmd({"t": "train", "b": b.id, "kind": "footmen"})
+	s.step()
+	eq(b.queue.size(), 3, "40 places hold three squads of twelve")
+	eq(s.train_block(b.id, "footmen"), "err_pop", "full")
+	run(s, 42.0)
+	s.cmd({"t": "deploy", "ids": s.reserves.duplicate(), "pos": Vector2(100, 100)})
+	s.step()
+	eq(s.reserves.size(), 0, "deploy all never fails, even with a bad point")
+	for q: Object in s.squads.values():
+		if q.team == 0:
+			ok(s.in_territory(q.center), "%s deployed at home" % q.kind)
+	kill(s, func(u: Object) -> bool: return u.kind == "footmen")
+	s.step()
+	eq(s.pop, 0, "the dead free their places")
+
+
+func test_build_on_men_and_seal() -> void:
+	var s := rich()
+	peace(s)
+	var ids := army(s, ["footmen", "archers"], Defs.CAMP_POS + Vector2(-330, -140))
+	run(s, 2.0)
+	s.cmd({"t": "place", "kind": "farm", "pos": Defs.CAMP_POS + Vector2(-340, -140)})
+	s.step()
+	ok(bld(s, "farm") != null, "farm placed over own men")
+	_sane(s)
+	# Cover the camp with everything that fits: the way out must stay open.
+	var n := 0
+	for y in range(3500, 4560, 24):
+		for x in range(1000, 2240, 24):
+			if s.place_error("house", Vector2(x, y)) == "":
+				s._add_building("house", Vector2(x, y), 0)
+				n += 1
+	ok(n > 20, "%d houses fit" % n)
+	_sane(s)
+	s.cmd({"t": "attack_move", "ids": ids, "pos": Defs.DISTRICTS.farms.pos})
+	run(s, 60.0)
+	for id: int in ids:
+		ok(s.squads[id].center.distance_to(Defs.DISTRICTS.farms.pos) < 200.0, "squad left the packed camp, stands at %s" % s.squads[id].center)
+
+
+# ---------------------------------------------------------------- movement
+
+func test_arrive_and_rest() -> void:
+	var s := game()
+	peace(s)
+	var ids := army(s, ["footmen", "archers", "pikemen", "knights", "footmen", "catapult"], Defs.CAMP_POS + Vector2(0, -330))
+	for q: Object in s.squads.values():
+		if q.team == 0 and not Defs.UNITS[q.kind].get("worker", false) and not ids.has(q.id):
+			ids.append(q.id)
+	for goal: Vector2 in [Vector2(1600, 3050), Vector2(760, 2500), Vector2(1600, 1900), Vector2(2500, 3650)]:
+		s.cmd({"t": "move", "ids": ids, "pos": goal})
+		run(s, 75.0)
+		var off := 0
+		for id: int in ids:
+			if s.squads[id].center.distance_to(s.squads[id].goal) > 60.0:
+				off += 1
+		eq(off, 0, "squads that did not arrive at %s" % goal)
+		var at := {}
+		for u: Object in s.units:
+			at[u.id] = u.pos
+		var walking := 0
+		for i in 60:
+			s.step()
+			for u: Object in s.units:
+				if ids.has(u.sq.id) and u.anim == "walk":
+					walking += 1
+		var moved := 0
+		for u: Object in s.units:
+			if ids.has(u.sq.id) and u.pos.distance_to(at[u.id]) > 12.0:
+				moved += 1
+		ok(moved <= 3 and walking < 60, "idle men stand still at %s: %d moved, %d walk ticks" % [goal, moved, walking])
+
+
+func test_idle_answers_archers() -> void:
+	var s := game()
+	peace(s)
+	var id: int = army(s, ["footmen"], Defs.CAMP_POS + Vector2(-60, -330))[0]
+	kill(s, func(u: Object) -> bool: return u.team == 0 and u.sq.id != id)
+	run(s, 1.0)
+	var foe: Object = s._spawn_squad("bone_archers", 1, s.squads[id].center + Vector2(0, -330))
+	run(s, 25.0, func() -> bool: return foe.units.is_empty())
+	ok(foe.units.size() < 8, "idle footmen charge the archers that shoot them (%d left)" % foe.units.size())
+
+
+func test_archers_keep_distance() -> void:
+	var s := game()
+	peace(s)
+	var id: int = army(s, ["archers"], Vector2(1600, 2700))[0]
+	kill(s, func(u: Object) -> bool: return u.team == 0 and u.sq.id != id)
+	var foe: Object = s._spawn_squad("grunts", 1, Vector2(1600, 2060))
+	foe.order = "hold"
+	s.step()
+	s.cmd({"t": "attack", "ids": [id], "sq": foe.id})
+	var least := 1e9
+	for i in 240:
+		s.step()
+		for u: Object in s.squads[id].units:
+			for o: Object in foe.units:
+				least = minf(least, u.pos.distance_to(o.pos))
+	ok(least > 170.0, "archers stop at bow range, came to %d px" % least)
+	ok(foe.units.size() < 10, "and they shoot")
+
+
+func test_garrison_answers_catapult() -> void:
+	var s := rich()
+	var ids := army(s, ["catapult"], Vector2(1300, 3450))
+	kill(s, func(u: Object) -> bool: return u.team == 0 and u.kind != "catapult")
+	var g: Object = null
+	for q: Object in s.squads.values():
+		if q.home == "farms" and (g == null or q.goal.x < g.goal.x):
+			g = q
+	s.step()
+	s.cmd({"t": "attack", "ids": ids, "sq": g.id})
+	run(s, 40.0)
+	ok(squad(s, "catapult") == null, "a lone catapult is run down by the garrison")
+
+
+# ---------------------------------------------------------------- conquest
+
+func test_capture_and_hold() -> void:
+	var s := game()
+	kill(s, func(u: Object) -> bool: return u.sq.home == "farms")
+	var ids := army(s, ["knights", "knights", "pikemen", "pikemen", "archers"], Vector2(1600, 3300))
+	s.cmd({"t": "attack_move", "ids": ids, "pos": Defs.DISTRICTS.farms.pos})
+	ok(run(s, 30.0, func() -> bool: return s.stage.farms == 1), "flag taken")
+	ok(s.hold_left > 40.0, "hold begins")
+	# Lost during the hold...
+	kill(s, func(u: Object) -> bool: return u.team == 0 and u.pos.y < 3600.0)
+	ok(run(s, 45.0, func() -> bool: return s.stage.farms == 0), "flag lost without men")
+	eq(s.captured.size(), 0, "not captured")
+	run(s, 60.0)
+	ok(s.units.filter(func(u: Object) -> bool: return u.team == 1 and u.pos.distance_to(Defs.DISTRICTS.farms.pos) < 500.0).size() > 0, "the counter-attack stays as garrison")
+	# ... and taken again.
+	ids = army(s, ["knights", "knights", "knights", "pikemen", "pikemen", "archers", "archers"], Vector2(1600, 3300))
+	s.cmd({"t": "attack_move", "ids": ids, "pos": Defs.DISTRICTS.farms.pos})
+	ok(run(s, 150.0, func() -> bool: return s.captured.has("farms")), "retaken and held")
+	ok(bld(s, "orc_farmhouse") == null and bld(s, "farm") != null, "farmhouse becomes a farm")
+	eq(s.current_district(), "market", "market is next")
+	_sane(s)
+
+
+func test_market_first() -> void:
+	var s := game()
+	kill(s, func(u: Object) -> bool: return u.sq.home == "market")
+	var ids := army(s, ["knights", "knights", "knights", "pikemen", "pikemen", "archers"], Vector2(1600, 2130))
+	ok(run(s, 120.0, func() -> bool: return s.captured.has("market")), "the Market can be taken before the Farms")
+	eq(s.current_district(), "farms", "Farms still open")
+	s.cmd({"t": "attack_move", "ids": ids, "pos": Defs.DISTRICTS.farms.pos})
+	ok(run(s, 150.0, func() -> bool: return s.captured.has("farms")), "then the Farms")
+	eq(s.current_district(), "townhall", "then the wall")
+
+
+func test_wall_closed() -> void:
+	var s := game()
+	s.captured = ["farms", "market"]
+	kill(s, func(u: Object) -> bool: return u.sq.home != "townhall" and u.team == 1)
+	var ids := army(s, ["archers", "footmen", "footmen"], Vector2(1600, 1750))
+	s.step()
+	s.cmd({"t": "move", "ids": ids, "pos": Vector2(1500, 800)})
+	run(s, 12.0)
+	ok(s.gate_hp < 1.0, "an order beyond the wall attacks the gate")
+	ok(s.boss_hp < 0.0, "the boss sleeps while the gate stands")
+	for q: Object in s.squads.values():
+		ok(q.team == 0 or q.home != "townhall" or q.units.size() == q.size0, "nobody is shot over the closed wall: %s %d" % [q.kind, q.units.size()])
+	for u: Object in s.units:
+		ok((u.team == 1) == (u.pos.y < Defs.WALL_Y), "%s on its own side" % u.kind)
+	s._hurt_building(bld(s, "gate"), 99999.0, Defs.GATE_POS)
+	eq(s.stage.townhall, 1, "gate stage")
+	kill(s, func(u: Object) -> bool: return u.team == 1)
+	run(s, 20.0)
+	ok(s.boss_hp > 0.0, "the army goes on through the gate and wakes the boss")
+
+
+func test_town_hall_and_after() -> void:
+	var s := rich()
+	kill(s, func(u: Object) -> bool: return u.team == 1)
+	var kinds: Array = []
+	for i in 16:
+		kinds.append(["knights", "archers", "pikemen"][i % 3])
+	var ids := army(s, kinds, Vector2(1600, 1500))
+	s.ai.gold = 0.0
+	# The hall cannot fall before its boss.
+	s._hurt_building(bld(s, "orchall"), 99999.0, Defs.HALL_POS)
+	ok(s.hall_hp > 0.2, "hall holds while the boss lives")
+	ok(s.boss_hp > 0.0, "hitting the hall wakes him")
+	s.cmd({"t": "attack", "ids": ids, "b": bld(s, "orchall").id})
+	ok(run(s, 100.0, func() -> bool: return s.stage.townhall == 1), "gate falls")
+	run(s, 40.0)
+	ok(s.boss_hp < 0.95, "boss bleeds: %.2f" % s.boss_hp)
+	kill(s, func(u: Object) -> bool: return u.kind == "zazi")
+	ok(run(s, 3.0, func() -> bool: return s.stage.townhall == 2), "boss falls")
+	army(s, ["knights", "knights", "knights", "pikemen", "pikemen"], Vector2(1600, 900))
+	ids = s.squads.values().filter(func(q: Object) -> bool: return q.team == 0).map(func(q: Object) -> int: return q.id)
+	s.cmd({"t": "attack", "ids": ids, "b": bld(s, "orchall").id})
+	ok(run(s, 120.0, func() -> bool: return s.state == "finale"), "hall falls")
+	run(s, 9.0)
+	s.finish_town()
+	eq(s.state, "won", "won")
+	eq(s.captured.size(), 3, "skipped districts fall too")
+	eq(s.current_district(), "", "nothing left")
+	eq(s.objective()[0], "obj_won", "objective")
+	_sane(s)
+	var hall := bld(s, "humanhall")
+	for k: String in ["footmen", "catapult"]:
+		s.cmd({"t": "train", "b": hall.id, "kind": k})
+	kill(s, func(u: Object) -> bool: return u.kind in ["dyson", "v_builder"])
+	s.cmd({"t": "place", "kind": "house", "pos": Defs.HALL_POS + Vector2(-330, 200)})
+	run(s, 60.0)
+	eq(s.reserves.size(), 2, "the human hall trains")
+	s.cmd({"t": "deploy", "ids": s.reserves.duplicate(), "pos": Defs.HALL_POS + Vector2(0, 230)})
+	s.cmd({"t": "yablaka"})
+	s.cmd({"t": "roar"})
+	run(s, 120.0)
+	eq(s.reserves.size(), 0, "deployed at the hall")
+	ok(squad(s, "dyson") != null, "Dyson is back")
+	eq(bld(s, "house").progress, 1.0, "free play goes on building")
+	eq(s.items.yablaka, 1, "yablaka used")
+	ok(s.gear_block("orc_hide") != "err_locked", "orc gear unlocked")
+
+
+func test_camp_lost() -> void:
+	var s := game()
+	s._hurt_building(bld(s, "camp"), 1e6, Defs.CAMP_POS)
+	eq(s.state, "lost", "no camp, no war")
+	var h: int = s.tick
+	run(s, 2.0)
+	eq(s.tick, h + 40, "stepping a lost game is safe")
+
+
+func test_raid_seeks() -> void:
+	var s := game()
+	s.grace = 0.0
+	s.ai.raid = 0.0
+	run(s, 6.0)
+	eq(s.ai.raids, 1, "raid sent")
+	kill(s, func(u: Object) -> bool: return u.team == 0 and u.kind != "v_farmer")
+	s.respawn.clear()
+	var camp := bld(s, "camp")
+	run(s, 70.0)
+	ok(camp.hp < camp.max_hp, "raiders reach and attack the camp")
+
+
+func test_orcs_spend() -> void:
+	var s := game()
+	run(s, 450.0, func() -> bool:
+		if s.tick % 400 == 0:
+			for b: Object in s.buildings.values():
+				b.hp = maxf(b.hp, b.max_hp)      # keep the camp standing
+		return false)
+	ok(s.ai.spent > s.ai.earned * 0.35, "orcs spend their gold: %d of %d" % [s.ai.spent, s.ai.earned])
+	var orcs: int = s.units.filter(func(u: Object) -> bool: return u.team == 1).size()
+	ok(orcs < 220, "but stay within their limits: %d orcs" % orcs)
+
+
+# ---------------------------------------------------------------- determinism and saves
+
+func script_step(s: Object, i: int) -> void:
+	# The same commands for every run of the same length.
+	match i:
+		5: s.cmd({"t": "place", "kind": "barracks", "pos": Defs.CAMP_POS + Vector2(-300, -100)})
+		6: s.cmd({"t": "place", "kind": "goldmine", "pos": Defs.CAMP_POS + Vector2(320, -60)})
+	if i > 100 and i % 160 == 0:
+		var b := bld(s, "barracks")
+		if b != null:
+			s.cmd({"t": "train", "b": b.id, "kind": "footmen"})
+		s.cmd({"t": "deploy", "ids": s.reserves.duplicate(), "pos": Defs.CAMP_POS + Vector2(0, -200)})
+	if i % 700 == 600:
+		var ids: Array = []
+		for q: Object in s.squads.values():
+			if q.team == 0:
+				ids.append(q.id)
+		s.cmd({"t": "attack_move", "ids": ids, "pos": Defs.DISTRICTS[s.current_district()].pos if s.current_district() != "" else Defs.HALL_POS})
+		s.cmd({"t": "roar"})
+
+
+func test_determinism() -> void:
+	var a := rich()
+	var b := rich()
+	var same := true
+	for i in 3600:
+		script_step(a, i)
+		script_step(b, i)
+		a.step()
+		b.step()
+		same = same and (i % 100 != 0 or a.state_hash() == b.state_hash())
+	ok(same and a.state_hash() == b.state_hash(), "same seed and commands give the same war")
+	ok(a.stats.killed > 0, "and there was a war")
+
+
+func round_trip(s: Object, what: String) -> void:
+	# As the game does it: through JSON text and back.
+	var d: Dictionary = JSON.parse_string(JSON.stringify(s.snapshot()))
+	var r: Object = load("res://sim/sim.gd").new("casual", d)
+	eq(r.state_hash(), s.state_hash(), what + ": same state after loading")
+	eq([r.res, r.pop, r.pop_cap, r.income, r.reserves, r.difficulty], [s.res, s.pop, s.pop_cap, s.income, s.reserves, s.difficulty], what + ": books")
+	var first := -1
+	for i in 600:
+		s.step()
+		r.step()
+		if first < 0 and r.state_hash() != s.state_hash():
+			first = i
+	eq(first, -1, what + ": first tick that differs after loading")
+
+
+func test_save_load() -> void:
+	var s := rich()
+	for i in 700:
+		script_step(s, i)
+		s.step()
+	s.cmd({"t": "train", "b": bld(s, "barracks").id, "kind": "pikemen"})
+	round_trip(s, "queue, reserves and march")
+	for i in range(1300, 2300):
+		script_step(s, i)
+		s.step()
+	round_trip(s, "battle at the Farms")
+	kill(s, func(u: Object) -> bool: return u.sq.home == "farms")
+	army(s, ["knights", "archers"], Defs.DISTRICTS.farms.pos)
+	run(s, 20.0)
+	round_trip(s, "hold")
+	var ids := army(s, ["knights", "archers", "catapult", "footmen", "knights", "archers"], Vector2(1600, 1900))
+	s.cmd({"t": "attack_move", "ids": ids, "pos": Defs.HALL_POS + Vector2(0, 230)})
+	run(s, 1.0)
+	round_trip(s, "siege of the gate")
+	if bld(s, "gate") != null:
+		s._hurt_building(bld(s, "gate"), 99999.0, Defs.GATE_POS)
+	run(s, 1.0)
+	round_trip(s, "gate broken")
+	run(s, 6.0)
+	s._wake_boss()
+	round_trip(s, "boss")
+	kill(s, func(u: Object) -> bool: return u.team == 1)
+	run(s, 2.0)
+	s._hurt_building(bld(s, "orchall"), 99999.0, Defs.HALL_POS)
+	s.finish_town()
+	s.cmd({"t": "train", "b": bld(s, "humanhall").id, "kind": "knights"})
+	run(s, 3.0)
+	round_trip(s, "after the victory")
+
+
+## Random orders of every kind, valid or not, never break the rules or a saved game.
+func test_random_orders() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 3
+	var s := rich("casual")
+	for i in 3000:
+		if i % 25 == 0:
+			var ids: Array = []
+			for q: Object in s.squads.values():
+				if r.randf() < 0.5:
+					ids.append(q.id)     # enemy ids too
+			var bs: Array = s.buildings.keys()
+			var bid: int = bs[r.randi() % bs.size()] if r.randf() < 0.95 else 99999
+			var p := Vector2(r.randf_range(-100, 3300), r.randf_range(-100, 4700))
+			if r.randf() < 0.5:
+				p = Defs.CAMP_POS + Vector2(r.randf_range(-600, 600), r.randf_range(-600, 400))
+			var kind: String = Defs.BUILD_ORDER[r.randi() % Defs.BUILD_ORDER.size()]
+			var b: Object = s.buildings.get(bid)
+			match r.randi() % 16:
+				0: s.cmd({"t": "move", "ids": ids, "pos": p})
+				1, 2: s.cmd({"t": "attack_move", "ids": ids, "pos": p})
+				3: s.cmd({"t": "attack", "ids": ids, "b": bid})
+				4: s.cmd({"t": "attack", "ids": ids, "sq": ids[0] if not ids.is_empty() else -1})
+				5: s.cmd({"t": "hold", "ids": ids})
+				6: s.cmd({"t": "stop", "ids": ids})
+				7, 8: s.cmd({"t": "place", "kind": kind, "pos": p})
+				9: s.cmd({"t": "assist", "ids": ids, "b": bid})
+				10, 11:
+					var tr: Array = Defs.BUILDINGS[b.kind].get("trains", []) if b != null else ["footmen"]
+					s.cmd({"t": "train", "b": bid, "kind": tr[r.randi() % tr.size()] if not tr.is_empty() else "footmen"})
+				12: s.cmd({"t": ["cancel_train", "upgrade", "demolish"][r.randi() % 3], "b": bid})
+				13: s.cmd({"t": "learn", "node": Defs.TREE.keys()[r.randi() % 9]}); s.cmd({"t": "gear", "id": Defs.GEAR.keys()[r.randi() % 4]})
+				14: s.cmd({"t": ["roar", "yablaka"][r.randi() % 2]})
+				15: s.cmd({"t": "deploy", "ids": s.reserves.duplicate(), "pos": p})
+		s.step()
+		if i % 40 == 0:
+			_sane(s)
+	round_trip(s, "random orders")
+
+
+# ---------------------------------------------------------------- performance
+
+func test_performance() -> void:
+	var s := rich("hard")
+	kill(s, func(u: Object) -> bool: return u.sq.home == "farms")
+	var kinds: Array = []
+	for i in 9:
+		kinds.append(["footmen", "archers", "pikemen"][i % 3])
+	var ids := army(s, kinds, Vector2(1600, 2700))
+	s.cmd({"t": "attack_move", "ids": ids, "pos": Defs.DISTRICTS.market.pos})
+	ok(s.units.size() >= 200, "%d soldiers" % s.units.size())
+	var worst := 0
+	var t0 := Time.get_ticks_usec()
+	for i in 800:
+		var t := Time.get_ticks_usec()
+		s.step()
+		worst = maxi(worst, Time.get_ticks_usec() - t)
+	var avg := (Time.get_ticks_usec() - t0) / 800.0 / 1000.0
+	print("     average tick %.2f ms, worst %.1f ms, %d soldiers left" % [avg, worst / 1000.0, s.units.size()])
+	ok(avg < 3.0, "average tick %.2f ms" % avg)

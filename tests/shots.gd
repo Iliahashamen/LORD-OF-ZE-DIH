@@ -1,0 +1,93 @@
+extends Node
+## Real battle scene with fast-forward, for screenshots.  xvfb-run -a godot --rendering-driver opengl3 --resolution 1280x720 --path . res://tests/shots.tscn -- <outdir> <set>
+var b: Node
+var out := "/tmp/shots"
+
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args()
+	out = a[0]
+	DirAccess.make_dir_recursive_absolute(out)
+	Game.settings.master = 0.0
+	b = load("res://view/battle.tscn").instantiate()
+	add_child(b)
+	await _wait(0.6)
+	b.hud._tut.visible = false
+	match a[1]:
+		"map":
+			await shot("camp")
+			for p: Array in [["ford", 1600, 3640], ["farms", 1600, 3080], ["market", 1600, 2020], ["wall", 1600, 1290], ["hall", 1600, 620], ["west", 700, 2700]]:
+				b.focus(Vector2(p[1], p[2]))
+				await shot(p[0])
+			b.cam.zoom_goal = 0.65
+			b.focus(Vector2(1600, 3050))
+			await _wait(0.6)
+			await shot("farms_far")
+			b.cam.zoom_goal = 1.65
+			b.focus(Defs.CAMP_POS + Vector2(0, -120))
+			await _wait(1.0)
+			await shot("camp_near")
+		"fight":
+			b.sim.res.gold = 9000; b.sim.res.food = 5000; b.sim.res.wood = 5000; b.sim.res.stone = 5000; b.sim.res.gems = 50
+			for q: Array in [["goldmine", -330, -60], ["barracks", 300, -40], ["archery", 330, 130], ["house", -190, 150], ["farm", -400, 120], ["house", 130, 170], ["quarry", 480, -30], ["lumberyard", -480, -190]]:
+				b.sim.cmd({"t": "place", "kind": q[0], "pos": Defs.CAMP_POS + Vector2(q[1], q[2])})
+			run(1.0)
+			await shot("build")
+			for x: Object in b.sim.buildings.values():
+				x.progress = 1.0
+			b.sim._recount()
+			for k: String in ["footmen", "footmen", "archers", "archers", "pikemen", "knights", "catapult"]:
+				b.sim.reserves.append(b.sim._make_squad(k, 0).id)
+			await shot("reserves")
+			b.deploy_all()
+			run(6.0)
+			b.select_army()
+			await shot("army")
+			b.sim.cmd({"t": "attack_move", "ids": b.sel.duplicate(), "pos": Vector2(1600, 3120)})
+			run(17.0)
+			for i in 5:
+				run(2.5)
+				b.focus(b.sim._dyson.pos + Vector2(0, -60))
+				await _wait(0.4)
+				await shot("fight%d" % i)
+		"end":
+			b.sim.captured = ["farms", "market"]
+			for s: Object in b.sim.squads.values().duplicate():
+				if s.team == 1:
+					for u: Object in s.units.duplicate():
+						b.sim._die(u, null)
+			for x: Object in b.sim.buildings.values().duplicate():
+				if x.kind == "gate":
+					b.sim._hurt_building(x, 9999, x.pos)
+			b.focus(Vector2(1600, 700))
+			b.sim._wake_boss()
+			b.sim.boss_hp = 1.0
+			for k: String in ["footmen", "archers", "knights"]:
+				b.sim._spawn_squad(k, 0, Vector2(1600, 900))
+			run(4.0)
+			await shot("boss")
+			for s: Object in b.sim.squads.values().duplicate():
+				if s.kind == "zazi":
+					b.sim._die(s.units[0], null)
+			run(1.5)
+			for x: Object in b.sim.buildings.values().duplicate():
+				if x.kind == "orchall":
+					b.sim._hurt_building(x, 99999, x.pos)
+			for i in 7:
+				await _wait(1.5)
+				await shot("finale%d" % i)
+			await _wait(4.5)
+			await shot("won")
+	get_tree().quit()
+
+func run(t: float) -> void:
+	for i in int(t / Defs.TICK):
+		b.sim.step()
+
+func _wait(t: float) -> void:
+	await get_tree().create_timer(t).timeout
+
+func shot(n: String) -> void:
+	for i in 3:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_jpg(out + "/" + n + ".jpg", 0.88)

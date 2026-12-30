@@ -1,0 +1,127 @@
+class_name CmdButton
+extends BaseButton
+## Square command button: icon in a carved slot with lock, cooldown, count, hot key and progress overlays.
+## The HUD feeds it a spec each refresh: {id, tex, key, block, count, cd, progress, active, act, tip, glow}
+
+signal tip_wanted(b: CmdButton, on: bool)
+
+var spec: Dictionary = {}
+var _hover := false
+var _down := false
+var _sig := ""
+
+
+func _init() -> void:
+	custom_minimum_size = Vector2(60, 60)
+	focus_mode = Control.FOCUS_NONE
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	mouse_entered.connect(func() -> void:
+		_hover = true
+		queue_redraw()
+		if not spec.is_empty():
+			UiTheme.sfx("hover")
+			tip_wanted.emit(self, true))
+	mouse_exited.connect(func() -> void:
+		_hover = false
+		queue_redraw()
+		tip_wanted.emit(self, false))
+	button_down.connect(func() -> void:
+		_down = true
+		queue_redraw())
+	button_up.connect(func() -> void:
+		_down = false
+		queue_redraw())
+	pressed.connect(_press)
+
+
+func put(s: Dictionary) -> void:
+	spec = s
+	mouse_filter = Control.MOUSE_FILTER_PASS if s.is_empty() else Control.MOUSE_FILTER_STOP
+	disabled = s.is_empty()
+	var g := "%s|%s|%s|%d|%d|%s|%s" % [s.get("id", ""), s.get("block", ""), s.get("count", ""), int(float(s.get("cd", 0.0)) * 60.0),
+		int(float(s.get("progress", 0.0)) * 60.0), s.get("active", false), s.get("glow", false)]
+	if g != _sig:
+		_sig = g
+		queue_redraw()
+	if _hover and not s.is_empty():
+		tip_wanted.emit(self, true)
+
+
+func _press() -> void:
+	if spec.is_empty():
+		return
+	var block := str(spec.get("block", ""))
+	if block != "":
+		UiTheme.sfx("error")
+		Bus.toast.emit(block, [], "warn")
+		return
+	UiTheme.sfx("click")
+	var act: Callable = spec.get("act", Callable())
+	if act.is_valid():
+		act.call()
+
+
+func _draw() -> void:
+	var r := Rect2(Vector2.ZERO, size)
+	var ci := get_canvas_item()
+	if spec.is_empty():
+		StoneBox.nine(ci, UiTheme.tex("slot"), r.grow(-1.0), 16.0, 0.5, Color(1, 1, 1, 0.42))
+		return
+	var block := str(spec.get("block", ""))
+	var on: bool = spec.get("active", false)
+	var plate := "btn_down" if _down else ("btn_gold" if on else ("btn_hover" if _hover and block == "" else ("btn_off" if block != "" else "btn")))
+	StoneBox.nine(ci, UiTheme.tex(plate), r, 30.0, 0.5, Color.WHITE)
+	var t: Texture2D = spec.get("tex")
+	var ir := r.grow(-7.0)
+	if _down:
+		ir.position.y += 1.0
+	if t != null:
+		var dim := Color.WHITE if block == "" else Color(0.46, 0.47, 0.50, 0.95)
+		if spec.get("photo", false):
+			ir = r.grow(-5.0)
+			draw_rect(ir, Color(0.10, 0.12, 0.15))
+		draw_texture_rect(t, fit_rect(t, ir), false, dim)
+	var cd := clampf(float(spec.get("cd", 0.0)), 0.0, 1.0)
+	if cd > 0.0:
+		_pie(r.get_center(), size.x * 0.72, cd, r.grow(-5.0))
+	var pr := float(spec.get("progress", 0.0))
+	if pr > 0.0:
+		var br := Rect2(6, size.y - 12, size.x - 12, 6)
+		draw_rect(br.grow(1.0), Color(0.03, 0.03, 0.03, 0.9))
+		draw_texture_rect(UiTheme.tex("bar"), Rect2(br.position, Vector2(br.size.x * clampf(pr, 0.0, 1.0), br.size.y)), false, UiTheme.GOLD)
+	if block.begins_with("err_locked"):
+		var l := size.x * 0.40
+		draw_texture_rect(UiTheme.icon("lock"), Rect2(size - Vector2(l + 5, l + 5), Vector2(l, l)), false)
+	var key := str(spec.get("key", ""))
+	if key != "":
+		_txt(key, Vector2(8, 19), 13, UiTheme.GOLD if block == "" else UiTheme.GOLD_DIM)
+	var cnt := str(spec.get("count", ""))
+	if cnt != "":
+		var w := UiTheme.font_bold().get_string_size(cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+		_txt(cnt, Vector2(size.x - w - 8, size.y - (16 if pr > 0.0 else 9)), 17, UiTheme.GOLD_HI)
+	if spec.get("glow", false):
+		StoneBox.nine(ci, UiTheme.tex("glow"), r.grow(5.0), 36.0, 0.5, Color.WHITE)
+
+
+static func fit_rect(t: Texture2D, r: Rect2) -> Rect2:
+	var ts := t.get_size()
+	var s := minf(r.size.x / ts.x, r.size.y / ts.y)
+	return Rect2(r.get_center() - ts * s * 0.5, ts * s)
+
+
+func _txt(s: String, p: Vector2, fs: int, c: Color) -> void:
+	var f := UiTheme.font_bold()
+	draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, UiTheme.OUTLINE)
+	draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c)
+
+
+## Clock-style cooldown shade, clipped to the button face.
+func _pie(c: Vector2, _rad: float, frac: float, face: Rect2) -> void:
+	var pts := PackedVector2Array([c])
+	var h := face.size * 0.5
+	var n := 40
+	for i in n + 1:
+		var a := -PI * 0.5 + TAU * (1.0 - frac) + TAU * frac * i / n
+		var d := Vector2(cos(a), sin(a))
+		pts.append(c + d * minf(h.x / maxf(absf(d.x), 0.001), h.y / maxf(absf(d.y), 0.001)))
+	draw_colored_polygon(pts, Color(0.01, 0.02, 0.04, 0.66))

@@ -1,0 +1,50 @@
+name: Game
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT: 4.8-stable
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/$GODOT
+          curl -fsSL -o g.zip "$base/Godot_v${GODOT}_linux.x86_64.zip"
+          curl -fsSL -o t.tpz "$base/Godot_v${GODOT}_export_templates.tpz"
+          mkdir -p "$RUNNER_TEMP/godot" ~/.local/share/godot/export_templates/4.8.stable
+          unzip -q g.zip -d "$RUNNER_TEMP/godot" && sudo ln -s "$RUNNER_TEMP/godot/Godot_v${GODOT}_linux.x86_64" /usr/local/bin/godot
+          unzip -q -j t.tpz 'templates/web_*' 'templates/version.txt' -d ~/.local/share/godot/export_templates/4.8.stable
+          rm g.zip t.tpz
+      - name: Import
+        run: godot --headless --path . --import || true
+      - name: Test
+        run: godot --headless --path . -s tests/run_tests.gd
+      - name: Build for the web
+        run: bash web/package.sh "$(date -u +'%Y-%m-%d %H:%M UTC')" "Built from ${GITHUB_SHA::7}"
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: build/site
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

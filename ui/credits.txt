@@ -1,0 +1,34 @@
+LORD OF ZE DIH
+A free game made for friends. Not for sale.
+
+ART
+Reiner "Tiles" Prokein, Reiner's Tilesets: units, buildings, walls, terrain, props, effects, siege engine, sounds. Free to use and modify. https://www.reinerstilesets.de/graphics/lizenz/
+dirkwybe: explosion spritesheet (CC0 1.0), opengameart.org
+ohyhei: smoke sprite sheet (CC0 1.0), opengameart.org
+jellyfizh: fireworks spritesheet (CC0 1.0), opengameart.org
+Real-ESRGAN, Xintao Wang and others (BSD 3-Clause): smooth enlargement of portraits and prologue figures
+Interface stone, icons, logo and menu mountains: generated for this game.
+
+MUSIC
+Will Carpenter: "Castle Town" (CC0 1.0)
+RandomMind: "Medieval: Battle", "Medieval Victory Theme" (CC0 1.0)
+Wolfgang_ (Theodore Kerr): "Battle Theme" (CC0 1.0)
+Migfus20: "Battle Orchestra Music" (CC BY 4.0), https://opengameart.org/content/battle-orchestra-music
+elyvilon: "Medieval Fantasy Ambient Music (Nimueh's Gift)" (CC BY 4.0), https://opengameart.org/content/medieval-fantasy-ambient-music-nimuehs-gift
+CC BY 4.0 license: https://creativecommons.org/licenses/by/4.0/
+
+SOUND
+medicinestorm: weapon impacts (CC0 1.0)
+rubberduck: 25 bang and firework sounds (CC0 1.0)
+TinyWorlds: explosion (CC0 1.0)
+Reiner "Tiles" Prokein: battle and building sounds
+
+FONTS
+Cormorant SC, The Cormorant Project Authors (SIL Open Font License 1.1)
+Old Standard TT authors (SIL Open Font License 1.1)
+
+ENGINE
+Godot Engine, Juan Linietsky, Ariel Manzur and contributors (MIT License), godotengine.org
+
+DESIGN REFERENCES
+Tzar: The Burden of the Crown and The Battle for Middle-earth II inspired the look and the pace. No assets from them are used.

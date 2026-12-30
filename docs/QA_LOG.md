@@ -1,0 +1,43 @@
+# QA log: player experience (web build)
+
+How it was tested: `tests/qa_build.sh <dir>` makes a private test build with a probe (`tests/qa_probe.gd`, never shipped), `tests/web_shot.mjs` plays it in Chrome with real mouse, key, wheel and touch events. Software renderer, Chrome only: no real Mac trackpad and no real iPhone was available.
+
+## Holes found and fixed
+| Hole | Fix |
+|---|---|
+| The project draws with the nearest-neighbour filter (`default_texture_filter=3`), so sprites and portraits had pixel steps | `UiTheme.get_theme()` switches the root viewport to linear + mipmaps |
+| Portraits were 20 px heads blown up | New set in `assets/ui/portraits`, enlarged from the unit's own frame with Real-ESRGAN (`ui/dev/gen_portraits.py`), shown head to waist |
+| Opening view cut the camp off | Camera frames camp house and the strip in front of it, centred between the real HUD bars at any size |
+| Margins were fixed numbers: 16 px of void under the map, wrong centre on phones | HUD reports its bars through `margins()`; clamp and focus use them; the shake is clamped too |
+| Cmd + letter on a Mac never reports the key release: the camera ran away. Same when the window lost focus with a key down | Pan keys are tracked by events, cleared on Cmd, Ctrl, blur and dialogs |
+| Two fingers on a trackpad zoomed | `view/web_bridge.gd`: two fingers pan, pinch zooms, a wheel notch is one zoom step, tiny noise is ignored. Works over the field only; lists still scroll |
+| Pinch noise added up across gestures | 4 % dead zone per gesture, then smooth zoom |
+| Ctrl+1..5 is taken by browser tabs | Shift+1..5 also stores a group; a squad belongs to one group |
+| Ctrl+click release could stick | Release is paired with its own press |
+| Browser shortcuts with Cmd/Ctrl/Alt could trigger orders | Ignored |
+| Tutorial waited for its own order of steps, "move" was never detected | Steps check what the player has done; done steps turn green and move on |
+| "Click empty ground" in the tutorial could not work by touch | Uses the Builder button, which glows; separate texts for fingers |
+| No way to cancel or confirm a placement by touch | Tick and cross in the placement hint |
+| Tooltips stuck on phones | Close after 3 s and when placing |
+| Tapping a waiting card dropped the selection and did nothing | Hint on click, double click deploys, allowed area is outlined while dragging |
+| The area ring for building was an ellipse, the rule is a circle | Drawn as it is checked |
+| Deploy All put second rows behind the camp house | Rows go outward, camera moves only if the place is out of view |
+| No pointer to the next goal | Gold edge arrow with the district name (click to go there) and a pulse on the minimap |
+| Left click on your own unfinished house gave a move order; orc houses could not be inspected | Shows its info; the builder still helps |
+| Hold and stop gave no feedback; no cursors | Ring + sound; hand over yours, sword over orcs |
+| Fire did not come back after loading and never stopped after repair | The view follows building health |
+| "Orcs are asleep" shown during a counter-attack, odds shown during the finale | Hidden |
+| Victory panel covered the new hall the moment it stood | Opens 2.4 s later |
+| Battle music came back over the victory panel | Victory theme plays until the panel is closed, then calm |
+| Phone held upright | "Turn your phone sideways" card, the game waits |
+| Notch and home bar could cover the HUD | HUD keeps to the safe area |
+| Tab closed or phone locked lost up to a minute | Autosave when the page is hidden |
+| Health bars of a fully healthy army hid the soldiers | Squad soldiers show bars only when hurt |
+| Pause caption over toasts | Moved down |
+| Buildings recomputed their sprite every frame | Only when tier or progress changes |
+
+## Checked and fine
+Every HUD, menu, tree, save/load and settings button; box, shift and double click; right click move and attack; F, H, X, R, B, Y, Space, F5, F9, Esc chain; queue, cancel, upgrade, demolish; minimap click and drag; 2x; clicks and wheel never leak through the HUD; F5 does not reload. 10 s of mouse movement: zero camera drift. Saves from Farms, Market, broken gate and won town restore gate, flags and buildings. The text checker found no clipped, wrapped or off-screen caption in EN and RU at 844x390, 1280x720 and 1440x900; at 1920x1080 it ran out of time near the end with none found so far; 2560x1440 was checked by eye only.
+
+## Performance (software renderer, 1280x720)
+Empty field 80 ms, 331 units 129 ms per frame. Pixel filling dominates (ground shader about 45 ms); scripts take about 1 ms per frame plus 2.2 ms per simulation tick. No real GPU was measured.

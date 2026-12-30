@@ -1,3 +1,4 @@
+import '../ui/koh-menu.css';
 import { loadSettings, storeSettings, type Settings } from '../save/storage';
 import { getLang, setLang, t, type MsgKey } from '../i18n';
 import { AudioEngine } from '../audio/engine';
@@ -116,8 +117,8 @@ function ribbon(text: string, tone = ''): string {
 }
 
 function settingsHtml(): string {
-  return `<div class="screen dim"><div class="modal panel"><div class="stack">
-    ${ribbon(t('settings.title'), 'gold')}
+  return `<div class="screen dim koh-menu"><div class="koh-card koh-parchment"><div class="koh-stack">
+    <h1 class="koh-title">${t('settings.title')}</h1>
     <label>${t('settings.music')} <input data-set="music" type="range" min="0" max="1" step="0.05" value="${settings.music}" /></label>
     <label>${t('settings.sfx')} <input data-set="sfx" type="range" min="0" max="1" step="0.05" value="${settings.sfx}" /></label>
     <label>${t('settings.brightness')} <input data-set="brightness" type="range" min="0.6" max="1.3" step="0.05" value="${settings.brightness}" /></label>
@@ -197,9 +198,9 @@ function renderUi(): void {
   const gold = campaign ? Math.floor(campaign.gold) : 0;
   const soldiers = campaign?.soldiers.filter((soldier) => soldier.alive).length ?? 0;
   if (screen === 'menu') {
-    ui.innerHTML = settingsOpen ? settingsHtml() : `<div class="screen menu-screen"><div class="menu-card panel">${ribbon(t('game.title'), 'gold')}<div class="stack">${campaign ? `<button data-act="continue">${t('menu.continue')}</button><div class="menu-row"><button class="small ghost" data-act="new">${t('menu.newGame')}</button><button class="small ghost" data-act="settings">${t('menu.settings')}</button><button class="small ghost" data-act="lang">${getLang() === 'en' ? 'RU' : 'EN'}</button></div>` : `<button data-act="play">${t('menu.play')}</button><button class="ghost" data-act="settings">${t('menu.settings')}</button><button class="ghost" data-act="lang">${getLang() === 'en' ? 'RU' : 'EN'}</button>`}</div></div></div>${confirmNew ? `<div class="screen dim"><div class="modal panel"><p>${t('menu.startOverBody')}</p><button data-act="confirm-new">${t('menu.confirm')}</button></div></div>` : ''}`;
+    ui.innerHTML = settingsOpen ? settingsHtml() : `<div class="screen menu-screen koh-menu"><div class="koh-card"><h1 class="koh-title">${t('game.title')}</h1><p class="koh-sub">${t('town.rizhon')}</p><div class="koh-stack">${campaign ? `<button data-act="continue">${t('menu.continue')}</button><div class="koh-row"><button class="ghost" data-act="new">${t('menu.newGame')}</button><button class="ghost" data-act="settings">${t('menu.settings')}</button><button class="ghost" data-act="lang">${getLang() === 'en' ? 'RU' : 'EN'}</button></div>` : `<button data-act="play">${t('menu.play')}</button><button class="ghost" data-act="settings">${t('menu.settings')}</button><button class="ghost" data-act="lang">${getLang() === 'en' ? 'RU' : 'EN'}</button>`}</div></div></div>${confirmNew ? `<div class="screen dim koh-menu"><div class="koh-card"><p>${t('menu.startOverBody')}</p><button data-act="confirm-new">${t('menu.confirm')}</button></div></div>` : ''}`;
   } else if (screen === 'faction') {
-    ui.innerHTML = `<div class="screen"><div class="menu-card panel faction-card">${ribbon(t('setup.yourFaction'))}<div class="stack"><button data-act="humans">${t('faction.humans')}</button><button data-act="orcs">${t('faction.orcs')}</button><button data-act="easy">${t('setup.easy')}</button><button data-act="normal">${t('setup.normal')}</button><button class="ghost" disabled>${t('faction.aliens')}</button><button class="ghost" disabled>${t('faction.cyborgs')}</button></div></div></div>`;
+    ui.innerHTML = `<div class="screen koh-menu"><div class="koh-card faction-card"><h1 class="koh-title">${t('setup.yourFaction')}</h1><div class="koh-stack"><button data-act="humans">${t('faction.humans')}</button><button data-act="orcs">${t('faction.orcs')}</button><button data-act="easy">${t('setup.easy')}</button><button data-act="normal">${t('setup.normal')}</button><button class="ghost" disabled>${t('faction.aliens')}</button><button class="ghost" disabled>${t('faction.cyborgs')}</button></div></div></div>`;
   } else if (screen === 'world' || screen === 'town') {
     const bag = campaign?.bag.map((item) => `<button data-equip="${item}">${t(`td.item.${item}` as MsgKey)}</button>`).join('') ?? '';
     const worn = campaign?.equipped.map((item) => t(`td.item.${item}` as MsgKey)).join(', ') || '—';
@@ -224,7 +225,7 @@ function renderUi(): void {
     const stars = battle.result === 'win' ? (battle.lives >= 18 ? 3 : battle.lives >= 10 ? 2 : 1) : 0;
     const soldiers = battle.soldiers.filter((soldier) => soldier.alive).length;
     const win = battle.result === 'win';
-    ui.innerHTML = `<div class="screen"><div class="menu-card panel td-result">${ribbon(win ? t('end.victorious') : t('end.defeated'), win ? 'gold' : 'red')}<p>${win ? t('td.announceWin') : t('td.announceLose')}</p><p>${t('td.lives')} ${battle.lives} · ${stars}/3</p><p class="td-stat">${uiIcon('icon-gold')} ${Math.floor(battle.gold)} ${uiIcon('icon-gem')} ${battle.gems} ${soldierIcon(battle.faction)} ${soldiers}</p>${dropNote ? `<p>${dropNote}</p>` : ''}<button data-act="town">${t('td.toTown')}</button></div></div>`;
+    ui.innerHTML = `<div class="screen koh-menu"><div class="koh-card koh-result"><h1 class="koh-title">${win ? t('end.victorious') : t('end.defeated')}</h1><p>${win ? t('td.announceWin') : t('td.announceLose')}</p><p>${t('td.lives')} ${battle.lives} · ${stars}/3</p><p>${t('hud.gold')} ${Math.floor(battle.gold)} · ${t('hud.gems')} ${battle.gems} · ${t('td.soldiers')} ${soldiers}</p>${dropNote ? `<p>${dropNote}</p>` : ''}<button data-act="town">${t('td.toTown')}</button></div></div>`;
   }
   bindTips();
   paintUi(ui);
@@ -694,20 +695,33 @@ function drawTown(time: number): void {
   finishFrame(ctx, window.innerWidth, window.innerHeight);
 }
 
-function drawMenuBackdrop(): void {
-  const map = maps['telka-farms'];
-  const view = battleView(map);
-  ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = '#1b6f86';
-  ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
-  ctx.save();
-  ctx.translate(view.x, view.y);
-  ctx.scale(view.scale, view.scale);
-  if (!drawTilemap(ctx, 'map.battle.telka.farms', map.width, map.height)) {
-    ctx.fillStyle = '#3f8f46';
-    ctx.fillRect(0, 0, map.width, map.height);
+let menuBackdrop: HTMLImageElement | null = null;
+
+function menuBackdropImage(): HTMLImageElement {
+  if (!menuBackdrop) {
+    menuBackdrop = new Image();
+    menuBackdrop.decoding = 'async';
+    menuBackdrop.src = new URL('./assets/campaign/menu-rizhon.jpg', window.location.href).href;
   }
-  ctx.restore();
+  return menuBackdrop;
+}
+
+function drawMenuBackdrop(): void {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#161310';
+  ctx.fillRect(0, 0, width, height);
+  const img = menuBackdropImage();
+  if (img.complete && img.naturalWidth) {
+    const scale = Math.max(width / img.naturalWidth, height / img.naturalHeight);
+    const drawW = img.naturalWidth * scale;
+    const drawH = img.naturalHeight * scale;
+    ctx.drawImage(img, (width - drawW) / 2, (height - drawH) / 2, drawW, drawH);
+  }
+  ctx.fillStyle = 'rgba(10, 8, 6, 0.16)';
+  ctx.fillRect(0, 0, width, height);
 }
 
 function drawBattle(time: number): void {

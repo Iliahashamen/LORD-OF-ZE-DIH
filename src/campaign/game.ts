@@ -1,4 +1,5 @@
 import './game.css';
+import '../ui/koh-menu.css';
 import { loadSettings, storeSettings, type Settings } from '../save/storage';
 import { getLang, setLang, t, type MsgKey } from '../i18n';
 import { applyUiTheme } from '../ui/theme';
@@ -89,6 +90,28 @@ function resize(): void {
 
 function view() {
   return { w: window.innerWidth, h: window.innerHeight };
+}
+
+let menuBackdrop: HTMLImageElement | null = null;
+
+function drawMenuBackdrop(): void {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  ctx.imageSmoothingEnabled = true;
+  ctx.fillStyle = '#161310';
+  ctx.fillRect(0, 0, width, height);
+  if (!menuBackdrop) {
+    menuBackdrop = new Image();
+    menuBackdrop.src = new URL('./assets/campaign/menu-rizhon.jpg', window.location.href).href;
+  }
+  if (menuBackdrop.complete && menuBackdrop.naturalWidth) {
+    const scale = Math.max(width / menuBackdrop.naturalWidth, height / menuBackdrop.naturalHeight);
+    const drawW = menuBackdrop.naturalWidth * scale;
+    const drawH = menuBackdrop.naturalHeight * scale;
+    ctx.drawImage(menuBackdrop, (width - drawW) / 2, (height - drawH) / 2, drawW, drawH);
+  }
+  ctx.fillStyle = 'rgba(10, 8, 6, 0.16)';
+  ctx.fillRect(0, 0, width, height);
 }
 
 function townBounds() {
@@ -362,9 +385,9 @@ function incomeLines(): string {
 
 function renderUi(): void {
   if (screen === 'menu') {
-    ui.innerHTML = `<div class="screen menu-screen"><div class="menu-card panel"><h1 class="title">${t('game.title')}</h1><div class="stack">${state ? `<button data-act="continue">${t('menu.continue')}</button><button class="ghost" data-act="new">${t('menu.newGame')}</button>` : `<button data-act="play">${t('menu.play')}</button>`}<button class="ghost" data-act="credits">${t('menu.credits')}</button><button class="ghost" data-act="lang">${getLang() === 'en' ? 'RU' : 'EN'}</button></div></div></div>${confirmNew ? `<div class="camp-modal"><div class="card"><p>${t('menu.startOverBody')}</p><button data-act="confirm-new">${t('menu.confirm')}</button></div></div>` : ''}`;
+    ui.innerHTML = `<div class="screen menu-screen koh-menu"><div class="koh-card"><h1 class="koh-title">${t('game.title')}</h1><p class="koh-sub">${t('town.rizhon')}</p><div class="koh-stack">${state ? `<button data-act="continue">${t('menu.continue')}</button><button class="ghost" data-act="new">${t('menu.newGame')}</button>` : `<button data-act="play">${t('menu.play')}</button>`}<button class="ghost" data-act="credits">${t('menu.credits')}</button><button class="ghost" data-act="lang">${getLang() === 'en' ? 'RU' : 'EN'}</button></div></div></div>${confirmNew ? `<div class="screen dim koh-menu"><div class="koh-card"><p>${t('menu.startOverBody')}</p><button data-act="confirm-new">${t('menu.confirm')}</button></div></div>` : ''}`;
   } else if (screen === 'faction') {
-    ui.innerHTML = `<div class="screen"><div class="menu-card panel faction-card"><h1 class="title">${t('setup.yourFaction')}</h1><div class="stack"><button data-act="humans">${t('faction.humans')}</button><button data-act="orcs">${t('faction.orcs')}</button></div></div></div>`;
+    ui.innerHTML = `<div class="screen koh-menu"><div class="koh-card faction-card"><h1 class="koh-title">${t('setup.yourFaction')}</h1><div class="koh-stack"><button data-act="humans">${t('faction.humans')}</button><button data-act="orcs">${t('faction.orcs')}</button></div></div></div>`;
   } else if (screen === 'battle') {
     ui.innerHTML = '';
   } else if (screen === 'town' && state) {
@@ -396,7 +419,7 @@ function renderUi(): void {
   } else if (screen === 'prep' && state && pending) {
     ui.innerHTML = `<div class="camp-modal"><div class="card"><h1 class="title">${districtName(pending)}</h1><p>${state.fed ? t('camp.fed') : t('camp.hungry')}</p><p>${t('camp.squad')} ${livingCount(state)}</p><button data-act="fight">${t('td.fight')}</button><button class="ghost" data-act="town">${t('menu.back')}</button></div></div>`;
   } else if (screen === 'result' && lastResult) {
-    ui.innerHTML = `<div class="camp-modal"><div class="card"><h1 class="title">${lastResult.won ? t('end.victory') : t('end.defeat')}</h1><p>${t('camp.lost')} ${lastResult.lostSoldiers}</p><p>${t('hud.gold')} +${lastResult.lootGold}</p><p>${t('camp.tick')} +${lastIncome.gold} ${t('camp.goldShort')} +${lastIncome.food} ${t('camp.foodShort')}</p><button data-act="town">${t('td.toTown')}</button></div></div>`;
+    ui.innerHTML = `<div class="screen koh-menu"><div class="koh-card koh-result"><h1 class="koh-title">${lastResult.won ? t('end.victory') : t('end.defeat')}</h1><p>${t('camp.lost')} ${lastResult.lostSoldiers}</p><p>${t('hud.gold')} +${lastResult.lootGold}</p><p>${t('camp.tick')} +${lastIncome.gold} ${t('camp.goldShort')} +${lastIncome.food} ${t('camp.foodShort')}</p><button data-act="town">${t('td.toTown')}</button></div></div>`;
   }
   paintUi(ui);
   bindUi();
@@ -709,11 +732,8 @@ export function bootCampaign(): void {
       if (cam.zoom === cam.zoomGoal) zoomAnchor = null;
     }
     clampTown();
-    if (screen === 'town' || screen === 'prep' || screen === 'result') drawTown();
-    else if (screen !== 'battle') {
-      ctx.fillStyle = '#1a120e';
-      ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
-    }
+    if (screen === 'town' || screen === 'prep') drawTown();
+    else if (screen !== 'battle') drawMenuBackdrop();
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

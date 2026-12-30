@@ -308,6 +308,7 @@ export const en = {
   'td.tip.ability': 'Hero skill. Key Q.',
   'td.tip.rain': 'Gem strike. Key 1, then click.',
   'td.tip.reinforce': 'Two helpers. Key 2, then click.',
+  'td.locked': 'Locked',
 } as const;
 
 export type MsgKey = keyof typeof en;

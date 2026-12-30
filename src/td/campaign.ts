@@ -51,10 +51,7 @@ export function freshCampaign(faction: Faction): ConquestSave {
 
 export function incomeRate(save: ConquestSave): number {
   const spots = save.owned.length;
-  const towns = ['rizhon', 'telka', 'bomboklat'].filter((town) => {
-    const ids = save.owned.filter((id) => id.startsWith(`${town}-`) || (town === 'telka' && id.startsWith('telka-')));
-    return ids.length >= 3;
-  }).length;
+  const towns = MARCH.filter((town) => townConquered(save, town)).length;
   return spots * 0.35 + towns * 0.5;
 }
 
@@ -120,6 +117,33 @@ export function clearCampaign(): void {
   }
 }
 
-export function homeTown(faction: Faction): 'rizhon' | 'bomboklat' {
-  return faction === 'humans' ? 'rizhon' : 'bomboklat';
+export const MARCH = ['rizhon', 'telka', 'batyah', 'amsterdam', 'bomboklat'] as const;
+
+export const TOWN_TARGETS: Record<string, string[]> = {
+  rizhon: ['rizhon-farms', 'rizhon-market', 'rizhon-hall'],
+  telka: ['telka-farms', 'telka-market', 'telka-barracks', 'telka-hall'],
+};
+
+export function townConquered(save: ConquestSave, town: string): boolean {
+  const targets = TOWN_TARGETS[town];
+  return !!targets && targets.every((id) => save.owned.includes(id));
+}
+
+export function townUnlocked(save: ConquestSave, town: string): boolean {
+  const index = MARCH.indexOf(town as (typeof MARCH)[number]);
+  if (index < 0 || index > 1) return false;
+  if (index === 0) return true;
+  return townConquered(save, MARCH[index - 1]);
+}
+
+export function spotUnlocked(save: ConquestSave, town: string, battle: string): boolean {
+  if (!townUnlocked(save, town)) return false;
+  const targets = TOWN_TARGETS[town] ?? [];
+  const index = targets.indexOf(battle);
+  if (index <= 0) return index === 0;
+  return save.owned.includes(targets[index - 1]);
+}
+
+export function homeTown(_faction: Faction): 'rizhon' {
+  return 'rizhon';
 }

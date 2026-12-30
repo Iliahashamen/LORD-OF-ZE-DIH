@@ -219,6 +219,11 @@ export function paintSpot(ctx: CanvasRenderingContext2D, x: number, y: number, s
     ctx.fillRect(x - 18, y - 22, 10, 28);
     ctx.fillRect(x + 8, y - 22, 10, 28);
     ctx.fillRect(x - 18, y - 28, 36, 8);
+  } else if (spot === 'farms') {
+    ctx.fillStyle = '#c4a15a';
+    ctx.fillRect(x - 18, y - 6, 36, 14);
+    ctx.fillStyle = '#6f9a45';
+    ctx.fillRect(x - 22, y - 16, 44, 10);
   } else if (spot === 'market') {
     ctx.fillRect(x - 20, y - 8, 40, 16);
     ctx.fillStyle = '#a33b32';

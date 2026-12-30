@@ -4,8 +4,9 @@
   "width": 1600,
   "height": 900,
   "spots": [
-    { "id": "gate", "x": 300, "y": 500, "battle": "telka-gate" },
-    { "id": "mine", "x": 820, "y": 360, "battle": "telka-mine" },
-    { "id": "temple", "x": 1240, "y": 520, "battle": "telka-temple" }
+    { "id": "farms", "x": 260, "y": 540, "battle": "telka-farms" },
+    { "id": "market", "x": 620, "y": 400, "battle": "telka-market" },
+    { "id": "barracks", "x": 980, "y": 500, "battle": "telka-barracks" },
+    { "id": "hall", "x": 1300, "y": 280, "battle": "telka-hall" }
   ]
 }

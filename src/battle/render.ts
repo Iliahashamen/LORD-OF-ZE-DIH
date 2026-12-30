@@ -77,24 +77,56 @@ export function drawBattle(ctx: CanvasRenderingContext2D, sim: BattleSim, cam: C
     const u = Math.min(1, shot.t / Math.max(0.001, shot.dur));
     const from = tileToWorld(shot.sx, shot.sy);
     const to = tileToWorld(shot.tx, shot.ty);
-    const x = from.x + (to.x - from.x) * u;
-    const y = from.y + (to.y - from.y) * u - Math.sin(u * Math.PI) * (18 + Math.hypot(to.x - from.x, to.y - from.y) * 0.08);
-    const ang = Math.atan2(to.y - from.y, to.x - from.x);
+    const span = Math.hypot(to.x - from.x, to.y - from.y);
+    const lift = 46 + span * 0.22;
+    const point = (along: number) => ({
+      x: from.x + (to.x - from.x) * along,
+      y: from.y + (to.y - from.y) * along - Math.sin(along * Math.PI) * lift - 10,
+    });
     ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(ang);
-    ctx.strokeStyle = '#d8c7a0';
+    ctx.strokeStyle = 'rgba(244, 228, 180, 0.38)';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.moveTo(-7, 0);
-    ctx.lineTo(6, 0);
+    for (let step = 0; step <= 16; step++) {
+      const sample = point(step / 16);
+      if (step === 0) ctx.moveTo(sample.x, sample.y);
+      else ctx.lineTo(sample.x, sample.y);
+    }
     ctx.stroke();
-    ctx.fillStyle = '#8a8170';
+    ctx.strokeStyle = 'rgba(255, 240, 196, 0.9)';
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.moveTo(8, 0);
-    ctx.lineTo(4, -2);
-    ctx.lineTo(4, 2);
+    for (let step = 0; step <= 12; step++) {
+      const sample = point((u * step) / 12);
+      if (step === 0) ctx.moveTo(sample.x, sample.y);
+      else ctx.lineTo(sample.x, sample.y);
+    }
+    ctx.stroke();
+    const here = point(u);
+    const next = point(Math.min(1, u + 0.04));
+    const ang = Math.atan2(next.y - here.y, next.x - here.x);
+    ctx.translate(here.x, here.y);
+    ctx.rotate(ang);
+    ctx.strokeStyle = '#f0e2b8';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-14, 0);
+    ctx.lineTo(10, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#c4b48a';
+    ctx.beginPath();
+    ctx.moveTo(14, 0);
+    ctx.lineTo(8, -3.2);
+    ctx.lineTo(8, 3.2);
     ctx.fill();
+    ctx.strokeStyle = '#8a6a3a';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-14, 0);
+    ctx.lineTo(-9, -3);
+    ctx.moveTo(-14, 0);
+    ctx.lineTo(-9, 3);
+    ctx.stroke();
     ctx.restore();
   }
   for (const fx of sim.fx) {

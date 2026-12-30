@@ -1,7 +1,7 @@
 import type { Settings } from "../save/storage";
 import { onGameCue, type GameCueDetail } from "../game/events";
 import { createAudioManager, type AudioManager } from "./index";
-import type { SoundId, VoiceLang } from "./types";
+import type { SoundId } from "./types";
 
 type SfxName =
   | "click"
@@ -55,17 +55,6 @@ const CUE_TO_SOUND: Record<string, SoundId> = {
   collapse: "building_collapse",
 };
 
-const CUE_TO_VO: Record<string, SoundId> = {
-  resource_attack: "vo_resource_attack",
-  under_attack: "vo_base_under_attack",
-  building_complete: "vo_building_complete",
-  unit_trained: "vo_unit_ready",
-  levelup: "vo_hero_level",
-  power_ready: "vo_power_ready",
-  victory: "vo_victory",
-  defeat: "vo_defeat",
-};
-
 /**
  * Drop-in replacement for the core stub engine.
  * main.ts keeps calling unlock / apply / play. Game cues are also honored
@@ -77,14 +66,9 @@ export class AudioEngine {
   private lastFightMs = 0;
   private inMatch = false;
   private lastPlayed = new Map<SoundId, number>();
-  private lastVoMs = Number.NEGATIVE_INFINITY;
-  private language: VoiceLang = "en";
-
   constructor(settings: Settings) {
-    this.language = settings.lang === "ru" ? "ru" : "en";
     this.manager = createAudioManager({
       baseUrl: "./audio",
-      language: this.language,
       settings: {
         master: settings.master,
         music: settings.music,
@@ -98,8 +82,6 @@ export class AudioEngine {
   }
 
   apply(settings: Settings): void {
-    this.language = settings.lang === "ru" ? "ru" : "en";
-    this.manager.setLanguage(this.language);
     this.manager.applySettings({
       master: settings.master,
       music: settings.music,
@@ -117,8 +99,6 @@ export class AudioEngine {
 
   play(name: SfxName, x?: number, listenerX?: number): void {
     this.playSound(CORE_TO_SOUND[name], x, listenerX);
-    const vo = this.voForPlay(name);
-    if (vo) this.speak(vo);
   }
 
   private handleCue(cue: string, detail?: GameCueDetail): void {
@@ -127,34 +107,10 @@ export class AudioEngine {
     if ((cue === "arrow" || cue === "fire" || cue === "fire_arrow") && (kind === "fire" || cue !== "arrow")) {
       sound = "fire_arrow_shot";
     }
-    if (cue === "under_attack" && (kind === "mine" || kind === "sawmill" || kind === "crystal")) {
-      this.speak("vo_resource_attack");
-    }
     if (sound) this.playSound(sound, detail?.x, undefined, detail?.z, kind);
-    const vo = CUE_TO_VO[cue];
-    if (vo) this.speak(vo);
     if (cue === "fire_arrow" || kind === "fire") {
       this.playSound("fire_arrow_hit", detail?.x, undefined, detail?.z);
     }
-  }
-
-  private voForPlay(name: SfxName): SoundId | null {
-    if (name === "built") return "vo_building_complete";
-    if (name === "train") return "vo_unit_ready";
-    if (name === "level") return "vo_hero_level";
-    if (name === "alert") return "vo_base_under_attack";
-    if (name === "victory") return "vo_victory";
-    if (name === "defeat") return "vo_defeat";
-    return null;
-  }
-
-  private speak(id: SoundId): void {
-    const now = performance.now();
-    if (now - this.lastVoMs < 4200) return;
-    this.lastVoMs = now;
-    void this.manager.preloadGame();
-    this.manager.setLanguage(this.language);
-    this.manager.play(id);
   }
 
   private playSound(id: SoundId, x?: number, listenerX?: number, z?: number, kind?: string): void {

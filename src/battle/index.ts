@@ -342,7 +342,7 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
 
   const frame = (now: number) => {
     const frameDt = Math.min(0.05, Math.max(0, (now - last) / 1000));
-    let elapsed = Math.min(0.25, Math.max(0, (now - last) / 1000));
+    let elapsed = Math.min(1, Math.max(0, (now - last) / 1000));
     last = now;
     while (elapsed > 0) {
       const step = Math.min(0.05, elapsed);

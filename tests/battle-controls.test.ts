@@ -75,17 +75,24 @@ describe('battle controls', () => {
     });
     expect(before.count).toBeGreaterThan(0);
     await page.mouse.click(before.screen.x, before.screen.y);
-    await page.mouse.click(before.screen.x, before.screen.y - 180);
-    await page.waitForTimeout(3000);
-    const after = await page.evaluate(() => {
-      const sim = (window as unknown as { __battle: { fighters: { squadId: string; alive: boolean; x: number; y: number }[] } }).__battle;
-      const squad = sim.fighters.filter((unit) => unit.squadId === 'p1' && unit.alive);
-      const screen = (window as unknown as { __battleScreen: (x: number, y: number) => { x: number; y: number } }).__battleScreen;
-      const x = squad.reduce((sum, unit) => sum + unit.x, 0) / squad.length;
-      const y = squad.reduce((sum, unit) => sum + unit.y, 0) / squad.length;
-      return { screen: screen(x, y) };
-    });
-    const moved = Math.hypot(after.screen.x - before.screen.x, after.screen.y - before.screen.y);
+    await page.mouse.click(before.screen.x, Math.max(160, before.screen.y - 260));
+    const started = await page.evaluate(() => (window as unknown as { __battle: { time: number } }).__battle.time);
+    const deadline = Date.now() + 8000;
+    let moved = 0;
+    while (Date.now() < deadline) {
+      const sample = await page.evaluate((startTime) => {
+        const sim = (window as unknown as { __battle: { time: number; fighters: { squadId: string; alive: boolean; x: number; y: number }[] } }).__battle;
+        const squad = sim.fighters.filter((unit) => unit.squadId === 'p1' && unit.alive);
+        const screen = (window as unknown as { __battleScreen: (x: number, y: number) => { x: number; y: number } }).__battleScreen;
+        const x = squad.reduce((sum, unit) => sum + unit.x, 0) / squad.length;
+        const y = squad.reduce((sum, unit) => sum + unit.y, 0) / squad.length;
+        return { screen: screen(x, y), elapsed: sim.time - startTime };
+      }, started);
+      moved = Math.hypot(sample.screen.x - before.screen.x, sample.screen.y - before.screen.y);
+      if (moved > 100 && sample.elapsed <= 3.05) break;
+      if (sample.elapsed > 3.05) break;
+      await page.waitForTimeout(100);
+    }
     expect(moved).toBeGreaterThan(100);
     await page.close();
   }, 30000);

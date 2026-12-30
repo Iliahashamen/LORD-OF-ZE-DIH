@@ -19,7 +19,7 @@ export const GEM_POWERS: Record<GemPowerId, GemPower> = {
   crownSight: {
     id: 'crownSight',
     name: { en: 'Crown Sight', ru: 'Венец зрения' },
-    desc: { en: 'See the next enemy squad before it sees you.', ru: 'Увидеть вражью дружину раньше, чем она вас.' },
+    desc: { en: 'See the next enemy squad before it sees you.', ru: 'Увидеть вражий отряд раньше, чем он вас.' },
     gems: 2,
   },
   warHorn: {
@@ -30,8 +30,8 @@ export const GEM_POWERS: Record<GemPowerId, GemPower> = {
   },
   gemWard: {
     id: 'gemWard',
-    name: { en: 'Gem Ward', ru: 'Самоцветный оберег' },
-    desc: { en: 'A thin purple skin. Softens the next ugly surprise.', ru: 'Тонкая лиловая кожа. Смягчает следующий гадкий сюрприз.' },
+    name: { en: 'Gem Ward', ru: 'Оберег из камней' },
+    desc: { en: 'A thin purple skin. Softens the next ugly surprise.', ru: 'Плёнка фиолетовых камней смягчает гадкий сюрприз.' },
     gems: 3,
   },
 };

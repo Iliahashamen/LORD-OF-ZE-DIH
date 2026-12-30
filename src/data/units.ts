@@ -24,7 +24,7 @@ export const UNITS: Record<UnitId, UnitType> = {
     name: { en: 'Militia', ru: 'Ополчение' },
     blurb: {
       en: 'Farm boys with sharp sticks and dull courage. Cheap meat for the first ditch.',
-      ru: 'Деревенские с палками. Дешёвое мясо для первого рва.',
+      ru: 'Деревенские с палками. Дешёвое мясо в первый ров.',
     },
     role: 'militia',
     hp: 42,
@@ -45,7 +45,7 @@ export const UNITS: Record<UnitId, UnitType> = {
     name: { en: 'Swordsmen', ru: 'Мечники' },
     blurb: {
       en: 'Line infantry that wants a fair fight and usually gets a muddy one.',
-      ru: 'Линейная пехота. Хотят честный бой, получают грязный.',
+      ru: 'Строй пехоты. Просят честный бой, получают грязь.',
     },
     role: 'infantry',
     hp: 72,
@@ -66,7 +66,7 @@ export const UNITS: Record<UnitId, UnitType> = {
     name: { en: 'Archers', ru: 'Лучники' },
     blurb: {
       en: 'Pierce cloth and pride from a safe, cowardly, winning distance.',
-      ru: 'Дырявят ткань и гордость с безопасной подлой дистанции.',
+      ru: 'Дырявят ткань и спесь с безопасной подлой дали.',
     },
     role: 'ranged',
     hp: 46,
@@ -87,7 +87,7 @@ export const UNITS: Record<UnitId, UnitType> = {
     name: { en: 'Spearmen', ru: 'Копейщики' },
     blurb: {
       en: 'A hedge of points. Cavalry learns manners the hard, wet way.',
-      ru: 'Изгородь из жал. Конница учится манерам мокро и больно.',
+      ru: 'Частокол из жал. Конница учится манерам кровью.',
     },
     role: 'spear',
     hp: 66,
@@ -108,7 +108,7 @@ export const UNITS: Record<UnitId, UnitType> = {
     name: { en: 'Knights', ru: 'Рыцари' },
     blurb: {
       en: 'Heavy horse. They crush doors, skulls, and the army food bill.',
-      ru: 'Тяжёлая конница. Ломают двери, черепа и продовольственный счёт.',
+      ru: 'Тяжёлая конница. Крушат двери, черепа и счёт за еду.',
     },
     role: 'cavalry',
     hp: 124,
@@ -129,7 +129,7 @@ export const UNITS: Record<UnitId, UnitType> = {
     name: { en: 'Monk', ru: 'Монах' },
     blurb: {
       en: 'A healer with a staff and opinions. Patches holes the swordsmen keep opening.',
-      ru: 'Лекарь с посохом и мнением. Штопает дыры, которые открывают мечники.',
+      ru: 'Лекарь с посохом и характером. Штопает дыры после мечников.',
     },
     role: 'healer',
     hp: 36,
@@ -151,7 +151,7 @@ export const UNITS: Record<UnitId, UnitType> = {
     name: { en: 'Grunts', ru: 'Рубаки' },
     blurb: {
       en: 'Orc line troops. Loud, loyal, and only mostly housebroken.',
-      ru: 'Орочья линия. Орёт, служит и почти приучена к дому.',
+      ru: 'Орочий отряд. Орёт, служит и почти домашний.',
     },
     role: 'infantry',
     hp: 82,
@@ -172,7 +172,7 @@ export const UNITS: Record<UnitId, UnitType> = {
     name: { en: 'Axe throwers', ru: 'Метатели топоров' },
     blurb: {
       en: 'They throw the axe, then the insult, then themselves if the axe misses.',
-      ru: 'Сначала топор, потом оскорбление, потом сами, если топор мимо.',
+      ru: 'Сначала топор, потом мат, потом сами, если топор мимо.',
     },
     role: 'ranged',
     hp: 52,
@@ -193,7 +193,7 @@ export const UNITS: Record<UnitId, UnitType> = {
     name: { en: 'Brutes', ru: 'Громилы' },
     blurb: {
       en: 'Walking masonry. Crush plate, gates, and anyone who packed light armor.',
-      ru: 'Ходячая кладка. Крошат латы, ворота и всех, кто оделся легко.',
+      ru: 'Ходячая кладка. Крошат латы, ворота и лёгкую броню.',
     },
     role: 'heavy',
     hp: 168,
@@ -214,7 +214,7 @@ export const UNITS: Record<UnitId, UnitType> = {
     name: { en: 'Wolf riders', ru: 'Всадники на волках' },
     blurb: {
       en: 'Fast teeth on four legs plus one idiot with a spear. Hunt archers.',
-      ru: 'Быстрые зубы на четырёх лапах плюс идиот с копьём. Режут лучников.',
+      ru: 'Зубы на четырёх лапах и дурак с копьём. Режут лучников.',
     },
     role: 'cavalry',
     hp: 74,
@@ -235,7 +235,7 @@ export const UNITS: Record<UnitId, UnitType> = {
     name: { en: 'Shaman', ru: 'Шаман' },
     blurb: {
       en: 'Spits blessings, bones, and the occasional tooth. Keeps the warband standing.',
-      ru: 'Плюётся благословениями, костями и редким зубом. Держит ватагу на ногах.',
+      ru: 'Плюётся костями и зубами. Держит отряд орков на ногах.',
     },
     role: 'healer',
     hp: 40,

@@ -2,7 +2,7 @@ import { loadSettings, storeSettings, type Settings } from '../save/storage';
 import { getLang, setLang, t, type MsgKey } from '../i18n';
 import { AudioEngine } from '../audio/engine';
 import { drawMap, drawSprite, loadArt } from './art';
-import { drawBattleScene, finishFrame, paintGround, paintKeep, paintSpot, paintTree } from './scene';
+import { drawBattleScene, drawOverview, finishFrame, paintGround, paintKeep, paintSpot, paintTree } from './scene';
 import { Battle, towerCost, type Faction, type ItemId, type PowerId, type TowerLine } from './battle';
 import { applyIncome, battleTier, clearCampaign, comebackGold, equipItem, freshCampaign, grantDrop, incomeRate, loadCampaign, recruitInTown, spotUnlocked, storeCampaign, townUnlocked, type ConquestSave } from './campaign';
 import { placeCheck, type BattleMap } from './path';
@@ -277,8 +277,8 @@ function startBattle(id: string): void {
 }
 
 function worldClick(x: number, y: number): void {
-  const wx = (x - window.innerWidth / 2) / cam.zoom + cam.x;
-  const wy = (y - window.innerHeight / 2) / cam.zoom + cam.y;
+  const wx = (x - window.innerWidth / 2) / viewZoom() + cam.x;
+  const wy = (y - window.innerHeight / 2) / viewZoom() + cam.y;
   const town = world.towns.find((item) => Math.hypot(item.x - wx, item.y - wy) < 70);
   if (!town) return;
   if (town.locked || !townOpen(town.id)) return;
@@ -345,13 +345,16 @@ canvas.addEventListener('pointermove', (event) => {
   if (screen === 'world' && touches.size === 2) {
     const [a, b] = [...touches.values()];
     const dist = Math.hypot(a.x - b.x, a.y - b.y);
-    if (pinch > 0) zoomGoal = Math.max(0.16, Math.min(2.4, zoomGoal * (dist / pinch)));
+    if (pinch > 0) {
+      zoomGoal = Math.max(0.12, Math.min(3, zoomGoal * (dist / pinch)));
+      if (zoomGoal >= 1) zoomGoal = Math.round(zoomGoal);
+    }
     pinch = dist;
     return;
   }
   if (drag && screen === 'world') {
-    const nextX = drag.cx - (event.clientX - drag.x) / cam.zoom;
-    const nextY = drag.cy - (event.clientY - drag.y) / cam.zoom;
+    const nextX = drag.cx - (event.clientX - drag.x) / viewZoom();
+    const nextY = drag.cy - (event.clientY - drag.y) / viewZoom();
     panVel.x = (nextX - cam.x) * 12;
     panVel.y = (nextY - cam.y) * 12;
     cam.x = nextX;
@@ -369,7 +372,8 @@ canvas.addEventListener('pointerup', (event) => {
 canvas.addEventListener('wheel', (event) => {
   if (screen !== 'world') return;
   event.preventDefault();
-  zoomGoal = Math.max(0.16, Math.min(2.4, zoomGoal * (event.deltaY > 0 ? 0.9 : 1.11)));
+  zoomGoal = Math.max(0.12, Math.min(3, zoomGoal * (event.deltaY > 0 ? 0.88 : 1.14)));
+  if (zoomGoal >= 1) zoomGoal = Math.round(zoomGoal);
 }, { passive: false });
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 window.addEventListener('keydown', (event) => {
@@ -392,9 +396,13 @@ function waveSummary(plan: string[]): string {
   return [...counts.entries()].map(([kind, count]) => `${count} ${t(`td.kind.${kind}` as MsgKey)}`).join(' · ');
 }
 
+function viewZoom(): number {
+  return cam.zoom >= 1 ? Math.max(1, Math.round(cam.zoom)) : cam.zoom;
+}
+
 function onWorldScreen(x: number, y: number): boolean {
-  const sx = (x - cam.x) * cam.zoom + window.innerWidth / 2;
-  const sy = (y - cam.y) * cam.zoom + window.innerHeight / 2;
+  const sx = (x - cam.x) * viewZoom() + window.innerWidth / 2;
+  const sy = (y - cam.y) * viewZoom() + window.innerHeight / 2;
   return sx > -80 && sy > -80 && sx < window.innerWidth + 80 && sy < window.innerHeight + 80;
 }
 
@@ -417,11 +425,14 @@ function drawWorld(time: number): void {
   ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
   ctx.save();
   ctx.translate(window.innerWidth / 2, window.innerHeight / 2);
-  ctx.scale(cam.zoom, cam.zoom);
+  ctx.scale(viewZoom(), viewZoom());
   ctx.translate(-cam.x, -cam.y);
-  const near = cam.zoom >= 0.55;
+  const near = cam.zoom >= 0.7;
   ctx.imageSmoothingEnabled = !near;
-  if (!drawMap(ctx, near ? 'map.world.bg' : 'map.world.overview', world.width, world.height)) paintGround(ctx, world.width, world.height, 3);
+  if (!drawMap(ctx, near ? 'map.world.bg' : 'map.world.overview', world.width, world.height)) {
+    if (near) paintGround(ctx, world.width, world.height, 3);
+    else drawOverview(ctx, world.width, world.height);
+  }
   ctx.strokeStyle = '#c4a15a';
   ctx.lineWidth = 10;
   ctx.beginPath();

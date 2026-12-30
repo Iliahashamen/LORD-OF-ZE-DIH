@@ -40,6 +40,20 @@ function hill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h:
 
 const grounds = new Map<string, HTMLCanvasElement>();
 
+let overview: HTMLCanvasElement | null = null;
+
+export function drawOverview(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  if (!overview) {
+    overview = document.createElement('canvas');
+    overview.width = Math.max(1, Math.floor(w / 4));
+    overview.height = Math.max(1, Math.floor(h / 4));
+    const mini = overview.getContext('2d')!;
+    paintGround(mini, overview.width, overview.height, 3);
+  }
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(overview, 0, 0, w, h);
+}
+
 export function paintGround(ctx: CanvasRenderingContext2D, w: number, h: number, seed: number, water: { x: number; y: number; w: number; h: number }[] = []): void {
   const cacheKey = `${Math.round(w)}x${Math.round(h)}:${seed}`;
   let canvas = grounds.get(cacheKey);

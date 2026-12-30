@@ -129,6 +129,7 @@ export class BattleSim {
   selected = '';
   selection: string[] = [];
   readonly reserves: ReserveSquad[] = [];
+  deployGhost: { squadId: string; x: number; y: number } | null = null;
   paused = false;
   time = 0;
   result: BattleResult | null = null;
@@ -275,6 +276,18 @@ export class BattleSim {
     return true;
   }
 
+  playerDeployed(): boolean {
+    return this.fighters.some((unit) => unit.side === 'player' && unit.alive);
+  }
+
+  enemyHolding(): boolean {
+    return !this.playerDeployed() || this.time < 20;
+  }
+
+  enemyAdvanceIn(): number {
+    return Math.max(0, Math.ceil(20 - this.time));
+  }
+
   deployAll(): void {
     const ids = this.rosterIds();
     ids.forEach((id, index) => {
@@ -402,7 +415,7 @@ export class BattleSim {
           breached: false,
         });
       });
-      if (side === 'enemy') this.orders.set(squad.id, { x: lane, y: originY + 2, target: null });
+      if (side === 'enemy') this.orders.delete(squad.id);
     });
   }
 
@@ -420,6 +433,13 @@ export class BattleSim {
 
   private thinkEnemy(): void {
     const enemyIds = [...new Set(this.fighters.filter((unit) => unit.side === 'enemy' && unit.alive).map((unit) => unit.squadId))];
+    if (this.enemyHolding()) {
+      for (const squadId of enemyIds) this.orders.delete(squadId);
+      for (const unit of this.fighters) {
+        if (unit.side === 'enemy') unit.moving = false;
+      }
+      return;
+    }
     const line = this.config.map.id === 'hall' ? 7.5 : 18.7;
     for (const squadId of enemyIds) {
       const members = this.fighters.filter((unit) => unit.squadId === squadId && unit.alive);

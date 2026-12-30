@@ -158,10 +158,14 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
         <button data-done="1">${t('menu.continue')}</button>
       </div>` : '';
     const hint = !hintGone && performance.now() < hintUntil ? `<div class="bt-hint">${t('battle.hint')}</div>` : '';
+    const advance = sim.enemyHolding()
+      ? `<div class="bt-advance">${sim.enemyAdvanceIn() > 0 ? t('battle.advanceIn', { n: sim.enemyAdvanceIn() }) : t('battle.advanceHold')}</div>`
+      : '';
     const ability = sim.heroOnField() ? `<button data-ability="1">${abilityLabel()}</button>` : '';
+    const deployAll = sim.reserves.some((squad) => squad.soldiers.length > 0) ? `<button data-deploy-all="1" class="bt-deploy-all">${t('battle.deployAll')}</button>` : '';
     ui.innerHTML = `<div class="bt-top"><div class="bt-shield"><em>${t('battle.attacker')}</em><strong data-count="player">${player}</strong></div><b>${district}</b><div class="bt-shield enemy"><em>${t('battle.defender')}</em><strong data-count="enemy">${enemy}</strong></div></div>
-      ${hint}
-      <div class="bt-bottom"><div class="bt-hero"><img src="./assets/battle/portraits/${heroPortrait}.png" alt="" /><span>${heroName}</span></div><div class="bt-cards">${cards}</div>${ability}<canvas class="bt-minimap" width="160" height="96"></canvas></div>
+      ${hint}${advance}
+      <div class="bt-bottom"><div class="bt-hero"><img src="./assets/battle/portraits/${heroPortrait}.png" alt="" /><span>${heroName}</span></div><div class="bt-cards">${cards}</div>${deployAll}${ability}<canvas class="bt-minimap" width="160" height="96"></canvas></div>
       ${end}`;
     ui.querySelectorAll<HTMLElement>('[data-squad]').forEach((el) => {
       el.addEventListener('pointerdown', (event) => {
@@ -171,6 +175,11 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
         cardDrag = { id: el.dataset.squad!, x: event.clientX, y: event.clientY, moved: false };
         sim.select(el.dataset.squad!);
       });
+    });
+    ui.querySelector<HTMLElement>('[data-deploy-all]')?.addEventListener('click', () => {
+      sim.deployAll();
+      hideHint();
+      paintHud();
     });
     ui.querySelector<HTMLElement>('[data-ability]')?.addEventListener('click', () => {
       sim.castAbility();
@@ -239,17 +248,9 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
     pointerInside = true;
     if (cardDrag) {
       if (Math.hypot(event.clientX - cardDrag.x, event.clientY - cardDrag.y) > 6) cardDrag.moved = true;
-      let ghost = document.querySelector<HTMLElement>('.bt-ghost');
       if (cardDrag.moved) {
-        if (!ghost) {
-          ghost = document.createElement('div');
-          ghost.className = 'bt-ghost';
-          const portrait = cardDrag.id === 'hero' ? 'hero' : (sim.reserves.find((squad) => squad.id === cardDrag!.id)?.kind ?? 'warrior');
-          ghost.innerHTML = `<img src="./assets/battle/portraits/${portrait}.png" alt="" />`;
-          document.body.appendChild(ghost);
-        }
-        ghost.style.left = `${event.clientX}px`;
-        ghost.style.top = `${event.clientY}px`;
+        const world = tileAt(event.clientX, event.clientY);
+        sim.deployGhost = { squadId: cardDrag.id, x: world.x, y: world.y };
       }
       return;
     }
@@ -270,7 +271,7 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
     if (cardDrag) {
       const drop = cardDrag;
       cardDrag = null;
-      document.querySelector('.bt-ghost')?.remove();
+      sim.deployGhost = null;
       if (drop.moved) {
         const overField = event.clientY < window.innerHeight - 156 && event.clientY > 72;
         if (overField) {
@@ -341,7 +342,7 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
 
   const frame = (now: number) => {
     const frameDt = Math.min(0.05, Math.max(0, (now - last) / 1000));
-    let elapsed = Math.min(0.25, Math.max(0, (now - last) / 1000));
+    let elapsed = Math.min(1, Math.max(0, (now - last) / 1000));
     last = now;
     while (elapsed > 0) {
       const step = Math.min(0.05, elapsed);
@@ -394,6 +395,15 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
     if (!sim.heroOnField()) ability?.remove();
     else if (!ability && !sim.result) paintHud();
     if (!hintGone && now > hintUntil) hideHint();
+    const advanceEl = ui.querySelector('.bt-advance');
+    if (sim.enemyHolding()) {
+      const text = sim.enemyAdvanceIn() > 0 ? t('battle.advanceIn', { n: sim.enemyAdvanceIn() }) : t('battle.advanceHold');
+      if (advanceEl) advanceEl.textContent = text;
+      else paintHud();
+    } else if (advanceEl) {
+      advanceEl.remove();
+    }
+    if (!sim.reserves.some((squad) => squad.soldiers.length > 0)) ui.querySelector('[data-deploy-all]')?.remove();
     const mini = ui.querySelector<HTMLCanvasElement>('.bt-minimap');
     if (mini) drawMinimap(mini.getContext('2d')!, sim, mini.width, mini.height, cam, window.innerWidth, window.innerHeight, BATTLE_INSET);
     if (sim.result && !ui.querySelector('.bt-end')) paintHud();
@@ -429,7 +439,7 @@ export function startBattle(config: BattleConfig, onBattleResult: BattleResultHa
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('blur', onBlur);
       document.removeEventListener('mouseleave', onLeave);
-      document.querySelector('.bt-ghost')?.remove();
+      sim.deployGhost = null;
     },
   };
 

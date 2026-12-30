@@ -75,17 +75,24 @@ describe('battle controls', () => {
     });
     expect(before.count).toBeGreaterThan(0);
     await page.mouse.click(before.screen.x, before.screen.y);
-    await page.mouse.click(before.screen.x, before.screen.y - 180);
-    await page.waitForTimeout(3000);
-    const after = await page.evaluate(() => {
-      const sim = (window as unknown as { __battle: { fighters: { squadId: string; alive: boolean; x: number; y: number }[] } }).__battle;
-      const squad = sim.fighters.filter((unit) => unit.squadId === 'p1' && unit.alive);
-      const screen = (window as unknown as { __battleScreen: (x: number, y: number) => { x: number; y: number } }).__battleScreen;
-      const x = squad.reduce((sum, unit) => sum + unit.x, 0) / squad.length;
-      const y = squad.reduce((sum, unit) => sum + unit.y, 0) / squad.length;
-      return { screen: screen(x, y) };
-    });
-    const moved = Math.hypot(after.screen.x - before.screen.x, after.screen.y - before.screen.y);
+    await page.mouse.click(before.screen.x, Math.max(160, before.screen.y - 260));
+    const started = await page.evaluate(() => (window as unknown as { __battle: { time: number } }).__battle.time);
+    const deadline = Date.now() + 8000;
+    let moved = 0;
+    while (Date.now() < deadline) {
+      const sample = await page.evaluate((startTime) => {
+        const sim = (window as unknown as { __battle: { time: number; fighters: { squadId: string; alive: boolean; x: number; y: number }[] } }).__battle;
+        const squad = sim.fighters.filter((unit) => unit.squadId === 'p1' && unit.alive);
+        const screen = (window as unknown as { __battleScreen: (x: number, y: number) => { x: number; y: number } }).__battleScreen;
+        const x = squad.reduce((sum, unit) => sum + unit.x, 0) / squad.length;
+        const y = squad.reduce((sum, unit) => sum + unit.y, 0) / squad.length;
+        return { screen: screen(x, y), elapsed: sim.time - startTime };
+      }, started);
+      moved = Math.hypot(sample.screen.x - before.screen.x, sample.screen.y - before.screen.y);
+      if (moved > 100 && sample.elapsed <= 3.05) break;
+      if (sample.elapsed > 3.05) break;
+      await page.waitForTimeout(100);
+    }
     expect(moved).toBeGreaterThan(100);
     await page.close();
   }, 30000);
@@ -120,6 +127,29 @@ describe('battle controls', () => {
     await page.close();
   }, 30000);
 
+  it('holds the enemy and offers deploy all before the first squad lands', async () => {
+    const page = await browser!.newPage({ viewport: { width: 1440, height: 900 } });
+    await openFarms(page);
+    expect(await page.locator('[data-deploy-all]').count()).toBe(1);
+    expect(await page.locator('.bt-advance').innerText()).toMatch(/Enemy advances in \d+s/);
+    const before = await page.evaluate(() => {
+      const sim = (window as unknown as { __battle: { fighters: { side: string; y: number }[]; time: number } }).__battle;
+      const enemies = sim.fighters.filter((unit) => unit.side === 'enemy');
+      return enemies.reduce((sum, unit) => sum + unit.y, 0) / enemies.length;
+    });
+    await page.waitForTimeout(1500);
+    const after = await page.evaluate(() => {
+      const sim = (window as unknown as { __battle: { fighters: { side: string; y: number }[] } }).__battle;
+      const enemies = sim.fighters.filter((unit) => unit.side === 'enemy');
+      return enemies.reduce((sum, unit) => sum + unit.y, 0) / enemies.length;
+    });
+    expect(Math.abs(after - before)).toBeLessThan(0.2);
+    await page.locator('[data-deploy-all]').click();
+    const live = await page.evaluate(() => (window as unknown as { __battle: { fighters: { side: string }[] } }).__battle.fighters.filter((unit) => unit.side === 'player').length);
+    expect(live).toBeGreaterThan(0);
+    await page.close();
+  }, 30000);
+
   it('deploys a squad by dragging its card onto the field', async () => {
     const page = await browser!.newPage({ viewport: { width: 1440, height: 900 } });
     await openFarms(page);
@@ -130,7 +160,9 @@ describe('battle controls', () => {
     await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
     await page.mouse.down();
     await page.mouse.move(700, 600, { steps: 10 });
-    expect(await page.locator('.bt-ghost').count()).toBe(1);
+    const ghost = await page.evaluate(() => (window as unknown as { __battle: { deployGhost: { squadId: string } | null } }).__battle.deployGhost);
+    expect(ghost?.squadId).toBe('p2');
+    expect(await page.locator('.bt-ghost').count()).toBe(0);
     await page.mouse.up();
     await page.waitForTimeout(200);
     const after = await page.evaluate(() => {

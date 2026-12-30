@@ -42,7 +42,7 @@ export function freshCampaign(faction: Faction): ConquestSave {
     gems: 2,
     soldiers: [1, 2, 3].map((id) => ({ id, rank: 1, alive: true })),
     owned: [],
-    bag: [],
+    bag: [ITEMS[faction][0]],
     equipped: [],
     hintsDone: false,
     savedAt: Date.now(),

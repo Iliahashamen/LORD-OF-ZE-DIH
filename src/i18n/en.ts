@@ -309,6 +309,9 @@ export const en = {
   'td.tip.rain': 'Gem strike. Key 1, then click.',
   'td.tip.reinforce': 'Two helpers. Key 2, then click.',
   'td.locked': 'Locked',
+  'td.loadout': 'Loadout',
+  'td.fight': 'Fight',
+  'td.noItems': 'No items yet.',
 } as const;
 
 export type MsgKey = keyof typeof en;

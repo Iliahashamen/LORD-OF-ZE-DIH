@@ -1,8 +1,9 @@
 import { loadSettings, storeSettings, type Settings } from '../save/storage';
 import { getLang, setLang, t, type MsgKey } from '../i18n';
 import { AudioEngine } from '../audio/engine';
-import { Battle, towerCost, type Faction, type TowerLine } from './battle';
-import { clearCampaign, freshCampaign, homeTown, loadCampaign, storeCampaign, type ConquestSave } from './campaign';
+import { drawMap, drawSprite, loadArt } from './art';
+import { Battle, towerCost, type Faction, type ItemId, type PowerId, type TowerLine } from './battle';
+import { applyIncome, clearCampaign, equipItem, freshCampaign, grantDrop, homeTown, incomeRate, loadCampaign, recruitInTown, storeCampaign, type ConquestSave } from './campaign';
 import { placeCheck, pointOnPath, type BattleMap } from './path';
 import world from './world.json';
 import rizhonTown from './towns/rizhon.json';
@@ -31,6 +32,7 @@ const maps: Record<string, BattleMap> = {
 };
 
 const towns = { rizhon: rizhonTown, telka: telkaTown, bomboklat: bomboklatTown };
+const HINTS: MsgKey[] = ['td.hint.1', 'td.hint.2', 'td.hint.3', 'td.hint.4'];
 
 type Screen = 'menu' | 'faction' | 'world' | 'town' | 'battle' | 'result';
 
@@ -46,6 +48,7 @@ let townId = 'rizhon';
 let battle: Battle | null = null;
 let battleId = '';
 let placing: TowerLine | null = null;
+let targeting: PowerId | null = null;
 let selectedTower = 0;
 let ghost = { x: 0, y: 0 };
 let cam = { x: 1600, y: 1000, zoom: 0.42 };
@@ -53,6 +56,9 @@ let drag: { x: number; y: number; cx: number; cy: number } | null = null;
 let last = performance.now();
 let confirmNew = false;
 let settingsOpen = false;
+let hintStep = 0;
+let dropNote = '';
+let incomeNote = 0;
 
 function resize(): void {
   canvas.width = Math.floor(window.innerWidth * devicePixelRatio);
@@ -71,6 +77,12 @@ function townOpen(id: string): boolean {
   return id === homeTown(campaign.faction) || id === 'telka';
 }
 
+function collectIncome(): void {
+  if (!campaign) return;
+  incomeNote = applyIncome(campaign);
+  save();
+}
+
 function settingsHtml(): string {
   return `<div class="screen dim"><div class="modal panel"><div class="stack">
     <label>${t('settings.music')} <input data-set="music" type="range" min="0" max="1" step="0.05" value="${settings.music}" /></label>
@@ -81,22 +93,37 @@ function settingsHtml(): string {
   </div></div></div>`;
 }
 
+function hintHtml(): string {
+  if (!campaign || campaign.hintsDone || screen === 'menu' || screen === 'faction' || screen === 'result') return '';
+  const key = HINTS[Math.min(hintStep, HINTS.length - 1)];
+  return `<div class="td-hint"><b>${t('hint.title')}</b><span>${t(key)}</span><button data-act="hint-next">${hintStep >= HINTS.length - 1 ? t('hint.done') : t('hint.next')}</button><button data-act="hint-skip">${t('hint.skip')}</button></div>`;
+}
+
 function renderUi(): void {
-  const gold = campaign?.gold ?? 0;
+  const gold = campaign ? Math.floor(campaign.gold) : 0;
   const soldiers = campaign?.soldiers.filter((soldier) => soldier.alive).length ?? 0;
   if (screen === 'menu') {
     ui.innerHTML = `<div class="screen menu-screen"><div class="menu-card panel"><h1 class="title">${t('game.title')}</h1><div class="stack">${campaign ? `<button data-act="continue">${t('menu.continue')}</button><button class="ghost" data-act="new">${t('menu.newGame')}</button>` : `<button data-act="play">${t('menu.play')}</button>`}<button class="ghost" data-act="settings">${t('menu.settings')}</button><button class="ghost" data-act="lang">${getLang() === 'en' ? 'RU' : 'EN'}</button></div></div></div>${settingsOpen ? settingsHtml() : ''}${confirmNew ? `<div class="screen dim"><div class="modal panel"><p>${t('menu.startOverBody')}</p><button data-act="confirm-new">${t('menu.confirm')}</button></div></div>` : ''}`;
   } else if (screen === 'faction') {
     ui.innerHTML = `<div class="screen"><div class="menu-card panel"><h1 class="title">${t('setup.yourFaction')}</h1><div class="stack"><button data-act="humans">${t('faction.humans')}</button><button data-act="orcs">${t('faction.orcs')}</button><button class="ghost" disabled>${t('faction.aliens')}</button><button class="ghost" disabled>${t('faction.cyborgs')}</button></div></div></div>`;
   } else if (screen === 'world' || screen === 'town') {
-    ui.innerHTML = `<div class="td-bar"><b>${campaign?.faction === 'humans' ? t('town.rizhon') : t('town.bomboklat')}</b><span>${t('hud.gold')} ${gold}</span><span>${t('td.soldiers')} ${soldiers}</span><span>${t('hud.gems')} ${campaign?.gems ?? 0}</span><button data-act="menu">${t('hud.menu')}</button></div>${screen === 'town' ? `<button class="td-back" data-act="world">${t('menu.back')}</button>` : ''}${confirmNew ? `<div class="screen dim"><div class="modal panel"><p>${t('menu.startOverBody')}</p><button data-act="confirm-new">${t('menu.confirm')}</button></div></div>` : ''}`;
+    const bag = campaign?.bag.map((item) => `<button data-equip="${item}">${t(`td.item.${item}` as MsgKey)}</button>`).join('') ?? '';
+    const worn = campaign?.equipped.map((item) => t(`td.item.${item}` as MsgKey)).join(', ') || '—';
+    ui.innerHTML = `<div class="td-bar"><b>${campaign?.faction === 'humans' ? t('town.rizhon') : t('town.bomboklat')}</b><span>${t('hud.gold')} ${gold}</span><span>${t('td.soldiers')} ${soldiers}</span><span>${t('hud.gems')} ${campaign?.gems ?? 0}</span><span>${t('td.income')} ${campaign ? incomeRate(campaign).toFixed(1) : '0'}</span><button data-act="menu">${t('hud.menu')}</button></div>
+      ${screen === 'town' ? `<button class="td-back" data-act="world">${t('menu.back')}</button><div class="td-town"><button data-act="town-recruit">${t('td.recruit')}</button><span>${t('td.items')}: ${worn}</span>${bag}</div>` : ''}
+      ${incomeNote >= 1 ? `<div class="toast">${t('td.income')} +${Math.floor(incomeNote)}</div>` : ''}
+      ${hintHtml()}`;
   } else if (screen === 'battle' && battle) {
     const lines: TowerLine[] = ['ranged', 'barracks', 'magic', 'artillery'];
-    ui.innerHTML = `<div class="td-bar"><span>${t('hud.gold')} ${Math.floor(battle.gold)}</span><span>${t('td.lives')} ${battle.lives}</span><span>${t('td.wave')} ${battle.wave}/${battle.map.waves}</span><span>${t('td.soldiers')} ${battle.freeSoldiers().length}</span><button data-act="wave">${t('td.callWave')}</button><button data-act="recruit">${t('td.recruit')}</button></div>
-      <div class="td-dock">${lines.map((line) => `<button data-tower="${line}">${t(`td.tower.${battle!.faction}.${line}` as MsgKey)}<small>${towerCost(line)}</small></button>`).join('')}</div>
-      ${selectedTower ? `<div class="td-ring"><button data-act="upgrade">${t('td.upgrade')}</button><button data-act="sell">${t('td.sell')}</button><button data-act="priority">${t('td.priority')}</button></div>` : ''}`;
+    const preview = battle.preview().slice(0, 6).map((kind) => t(`td.kind.${kind}` as MsgKey)).join(' · ');
+    ui.innerHTML = `<div class="td-bar"><span>${t('hud.gold')} ${Math.floor(battle.gold)}</span><span>${t('td.lives')} ${battle.lives}</span><span>${t('td.wave')} ${battle.wave}/${battle.map.waves}</span><span>${t('td.soldiers')} ${battle.freeSoldiers().length}</span><span>${t('hud.gems')} ${battle.gems}</span><button data-act="wave">${t('td.callWave')}</button><button data-act="recruit">${t('td.recruit')}</button></div>
+      <div class="td-preview">${t('td.nextWave')}: ${preview || '—'}</div>
+      <div class="td-dock">${lines.map((line) => `<button data-tower="${line}">${t(`td.tower.${battle!.faction}.${line}` as MsgKey)}<small>${towerCost(line)}</small></button>`).join('')}<button data-act="ability">${t('td.ability')}</button><button data-act="rain">${t('td.rain')}</button><button data-act="reinforce">${t('td.reinforce')}</button></div>
+      ${selectedTower ? `<div class="td-ring"><button data-act="upgrade">${t('td.upgrade')}</button><button data-act="sell">${t('td.sell')}</button><button data-act="priority">${t('td.priority')}</button></div>` : ''}
+      ${hintHtml()}`;
   } else if (screen === 'result' && battle) {
-    ui.innerHTML = `<div class="screen"><div class="menu-card panel"><h1 class="title">${battle.result === 'win' ? t('end.victory') : t('end.defeat')}</h1><p>${battle.result === 'win' ? t('td.spotTaken') : t('td.raidFailed')}</p><button data-act="town">${t('menu.back')}</button></div></div>`;
+    const stars = battle.result === 'win' ? (battle.lives >= 18 ? 3 : battle.lives >= 10 ? 2 : 1) : 0;
+    ui.innerHTML = `<div class="screen"><div class="menu-card panel result-ring ${battle.result === 'win' ? '' : 'lose'}"><div class="result-word">${battle.result === 'win' ? t('end.victorious') : t('end.defeated')}</div><p>${battle.result === 'win' ? t('td.announceWin') : t('td.announceLose')}</p><p>${t('td.lives')} ${battle.lives} · ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p>${dropNote ? `<p>${dropNote}</p>` : ''}<button data-act="town">${t('menu.back')}</button></div></div>`;
   }
   ui.querySelectorAll<HTMLElement>('[data-act]').forEach((el) => el.addEventListener('click', () => act(el.dataset.act!)));
   ui.querySelectorAll<HTMLInputElement>('[data-set]').forEach((el) => el.addEventListener('input', () => {
@@ -109,8 +136,13 @@ function renderUi(): void {
   }));
   ui.querySelectorAll<HTMLElement>('[data-tower]').forEach((el) => el.addEventListener('click', () => {
     placing = el.dataset.tower as TowerLine;
+    targeting = null;
     selectedTower = 0;
     audio.play('click');
+  }));
+  ui.querySelectorAll<HTMLElement>('[data-equip]').forEach((el) => el.addEventListener('click', () => {
+    if (campaign && equipItem(campaign, el.dataset.equip as ItemId)) save();
+    renderUi();
   }));
 }
 
@@ -126,8 +158,10 @@ function act(name: string): void {
     campaign = null;
     confirmNew = false;
     screen = 'faction';
-  } else if (name === 'continue') screen = 'world';
-  else if (name === 'settings') settingsOpen = true;
+  } else if (name === 'continue') {
+    collectIncome();
+    screen = 'world';
+  } else if (name === 'settings') settingsOpen = true;
   else if (name === 'close-settings') settingsOpen = false;
   else if (name === 'lang') {
     settings = { ...settings, lang: getLang() === 'en' ? 'ru' : 'en' };
@@ -135,22 +169,28 @@ function act(name: string): void {
     storeSettings(settings);
   } else if (name === 'humans' || name === 'orcs') {
     campaign = freshCampaign(name);
+    hintStep = 0;
     save();
     screen = 'world';
     cam = { x: 1600, y: 1000, zoom: 0.42 };
-  } else if (name === 'menu') screen = 'menu';
-  else if (name === 'world') screen = 'world';
+  } else if (name === 'menu') {
+    collectIncome();
+    screen = 'menu';
+  } else if (name === 'world') screen = 'world';
   else if (name === 'town') {
-    if (battle && campaign) {
-      campaign.gold = Math.floor(battle.gold);
-      campaign.soldiers = battle.soldiers;
-      if (battle.result === 'win' && !campaign.owned.includes(battleId)) campaign.owned.push(battleId);
-      save();
-    }
+    settleBattle();
     screen = 'town';
   } else if (name === 'wave') battle?.callWave();
   else if (name === 'recruit' && battle && campaign) {
-    if (battle.recruit()) campaign.soldiers = battle.soldiers;
+    if (battle.recruit()) {
+      campaign.soldiers = battle.soldiers;
+      audio.play('train');
+    }
+  } else if (name === 'town-recruit' && campaign) {
+    if (recruitInTown(campaign)) {
+      save();
+      audio.play('train');
+    }
   } else if (name === 'upgrade' && battle) battle.upgrade(selectedTower);
   else if (name === 'sell' && battle) {
     battle.sell(selectedTower);
@@ -158,18 +198,46 @@ function act(name: string): void {
   } else if (name === 'priority' && battle) {
     const tower = battle.towers.find((item) => item.id === selectedTower);
     if (tower) tower.priority = tower.priority === 'first' ? 'strong' : tower.priority === 'strong' ? 'close' : 'first';
+  } else if (name === 'ability') battle?.castAbility();
+  else if (name === 'rain' || name === 'reinforce') targeting = name;
+  else if (name === 'hint-next' && campaign) {
+    hintStep += 1;
+    if (hintStep >= HINTS.length) campaign.hintsDone = true;
+    save();
+  } else if (name === 'hint-skip' && campaign) {
+    campaign.hintsDone = true;
+    save();
   }
   renderUi();
+}
+
+function settleBattle(): void {
+  if (!battle || !campaign) return;
+  campaign.gold = Math.floor(battle.gold);
+  campaign.gems = battle.gems;
+  campaign.soldiers = battle.soldiers.filter((soldier) => soldier.alive);
+  if (campaign.soldiers.length === 0) campaign.soldiers = [{ id: 1, rank: 1, alive: true }];
+  if (battle.result === 'win' && !campaign.owned.includes(battleId)) campaign.owned.push(battleId);
+  const drop = grantDrop(campaign, battle.result === 'win');
+  dropNote = drop ? t(`td.item.${drop}` as MsgKey) : '';
+  if (battle.result === 'lose' && campaign.equipped.length && Math.random() < 0.4) {
+    const lost = campaign.equipped.pop()!;
+    dropNote = t(`td.item.${lost}` as MsgKey);
+  }
+  save();
 }
 
 function startBattle(id: string): void {
   if (!campaign) return;
   const map = maps[id];
-  battle = new Battle(map, campaign.faction, campaign.gold, campaign.soldiers);
+  battle = new Battle(map, campaign.faction, campaign.gold, campaign.gems, campaign.soldiers, campaign.equipped);
   battleId = id;
   placing = null;
+  targeting = null;
   selectedTower = 0;
+  dropNote = '';
   screen = 'battle';
+  audio.play('alert');
   renderUi();
 }
 
@@ -206,6 +274,13 @@ canvas.addEventListener('pointerdown', (event) => {
     ghost = point;
     if (event.button === 2) {
       placing = null;
+      targeting = null;
+      return;
+    }
+    if (targeting) {
+      if (battle.castPower(targeting, point.x, point.y) && campaign) campaign.gems = battle.gems;
+      targeting = null;
+      renderUi();
       return;
     }
     if (placing) {
@@ -220,10 +295,8 @@ canvas.addEventListener('pointerdown', (event) => {
     }
     const tower = battle.towers.find((item) => Math.hypot(item.x - point.x, item.y - point.y) < 28);
     selectedTower = tower?.id ?? 0;
-    if (!tower) {
-      battle.hero.x = point.x;
-      battle.hero.y = point.y;
-    }
+    if (tower?.line === 'barracks' && event.shiftKey) battle.setRally(tower.id, point.x, point.y);
+    else if (!tower) battle.moveHero(point.x, point.y);
     renderUi();
   }
 });
@@ -248,11 +321,20 @@ canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 window.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     placing = null;
+    targeting = null;
     selectedTower = 0;
     renderUi();
   }
+  if (screen === 'battle' && battle && event.key === '1') targeting = 'rain';
+  if (screen === 'battle' && battle && event.key === '2') targeting = 'reinforce';
+  if (screen === 'battle' && event.key.toLowerCase() === 'q') battle?.castAbility();
 });
 window.addEventListener('resize', resize);
+
+function townLabel(id: string): string {
+  const townKey = id === 'telka' ? 'town.telkaBib' : id === 'batyah' ? 'town.batYah' : id === 'amsterdam' ? 'town.newAmsterdam' : (`town.${id}` as MsgKey);
+  return t(townKey);
+}
 
 function drawWorld(): void {
   ctx.fillStyle = '#1d3a28';
@@ -261,8 +343,10 @@ function drawWorld(): void {
   ctx.translate(window.innerWidth / 2, window.innerHeight / 2);
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(-cam.x, -cam.y);
-  ctx.fillStyle = '#2f5a38';
-  ctx.fillRect(0, 0, world.width, world.height);
+  if (!drawMap(ctx, 'map.world.bg', world.width, world.height)) {
+    ctx.fillStyle = '#2f5a38';
+    ctx.fillRect(0, 0, world.width, world.height);
+  }
   ctx.strokeStyle = '#c4a15a';
   ctx.lineWidth = 8;
   ctx.beginPath();
@@ -272,17 +356,21 @@ function drawWorld(): void {
   ctx.stroke();
   for (const town of world.towns) {
     const open = townOpen(town.id);
-    ctx.fillStyle = town.id === 'bomboklat' ? '#8d3a32' : town.id === 'rizhon' ? '#2f5f9a' : '#6a5430';
+    const owned = campaign?.owned.some((id) => id.startsWith(town.id === 'telka' ? 'telka-' : `${town.id}-`));
+    ctx.fillStyle = owned ? '#d4b06a' : town.id === 'bomboklat' ? '#8d3a32' : town.id === 'rizhon' ? '#2f5f9a' : '#6a5430';
     ctx.beginPath();
     ctx.arc(town.x, town.y, 46, 0, Math.PI * 2);
     ctx.fill();
+    if (!drawSprite(ctx, owned ? `banner.${campaign?.faction}` : 'banner.neutral', town.x, town.y - 20, 0.8)) {
+      ctx.fillStyle = '#f3e6c8';
+      ctx.fillRect(town.x + 18, town.y - 36, 10, 22);
+    }
     ctx.fillStyle = '#f3e6c8';
     ctx.font = '28px serif';
     ctx.textAlign = 'center';
-    const townKey = town.id === 'telka' ? 'town.telkaBib' : town.id === 'batyah' ? 'town.batYah' : town.id === 'amsterdam' ? 'town.newAmsterdam' : (`town.${town.id}` as MsgKey);
-    ctx.fillText(t(townKey), town.x, town.y + 78);
+    ctx.fillText(townLabel(town.id), town.x, town.y + 78);
     if (!open || town.locked) {
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.fillStyle = '#f3e6c8';
       ctx.fillText(t('menu.comingSoon'), town.x, town.y + 108);
     }
   }
@@ -294,14 +382,17 @@ function drawTown(): void {
   ctx.fillStyle = '#243828';
   ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
   if (!town) return;
+  drawMap(ctx, town.background, window.innerWidth, window.innerHeight);
   for (const spot of town.spots) {
     const x = (spot.x / town.width) * window.innerWidth;
     const y = (spot.y / town.height) * window.innerHeight;
     const owned = campaign?.owned.includes(spot.battle);
-    ctx.fillStyle = owned ? '#d4b06a' : '#6d4a32';
-    ctx.beginPath();
-    ctx.arc(x, y, 28, 0, Math.PI * 2);
-    ctx.fill();
+    if (!drawSprite(ctx, `ui.spot.${spot.id}`, x, y, 1)) {
+      ctx.fillStyle = owned ? '#d4b06a' : '#6d4a32';
+      ctx.beginPath();
+      ctx.arc(x, y, 28, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = '#f6ead0';
     ctx.font = '18px serif';
     ctx.textAlign = 'center';
@@ -309,13 +400,26 @@ function drawTown(): void {
   }
 }
 
+function creepColor(kind: string): string {
+  if (kind === 'boss') return '#3a1020';
+  if (kind === 'siege') return '#6a4030';
+  if (kind === 'brute') return '#7a3030';
+  if (kind === 'flyer') return '#d8c48a';
+  if (kind === 'runner') return '#c4a15a';
+  return '#5a4030';
+}
+
 function drawBattle(): void {
   if (!battle) return;
   const map = battle.map;
   const sx = window.innerWidth / map.width;
   const sy = window.innerHeight / map.height;
+  const shake = battle.shake > 0 ? (Math.random() - 0.5) * 8 : 0;
+  ctx.save();
+  ctx.translate(shake, shake);
   ctx.fillStyle = '#3d5a34';
   ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+  drawMap(ctx, map.background, window.innerWidth, window.innerHeight);
   ctx.strokeStyle = '#c2a36a';
   ctx.lineWidth = map.roadWidth * sx;
   ctx.lineCap = 'round';
@@ -326,22 +430,42 @@ function drawBattle(): void {
   });
   ctx.stroke();
   for (const tower of battle.towers) {
-    ctx.fillStyle = battle.faction === 'humans' ? '#3d6cb3' : '#a33b32';
-    ctx.fillRect(tower.x * sx - 16, tower.y * sy - 22, 32, 36);
+    const key = `tower.${battle.faction}.${tower.line}.${tower.level}`;
+    if (!drawSprite(ctx, key, tower.x * sx, tower.y * sy, 0.7)) {
+      ctx.fillStyle = battle.faction === 'humans' ? '#3d6cb3' : '#a33b32';
+      ctx.fillRect(tower.x * sx - 16, tower.y * sy - 22, 32, 36);
+    }
     ctx.fillStyle = '#f3e6c8';
-    ctx.fillRect(tower.x * sx - 16, tower.y * sy - 28, 32 * (tower.hp / tower.maxHp), 4);
+    ctx.fillRect(tower.x * sx - 16, tower.y * sy - 28, 32 * Math.max(0, tower.hp / tower.maxHp), 4);
+  }
+  for (const blocker of battle.blockers) {
+    ctx.fillStyle = battle.faction === 'humans' ? '#d8e4f4' : '#f0c2b4';
+    ctx.beginPath();
+    ctx.arc(blocker.x * sx, blocker.y * sy, 7, 0, Math.PI * 2);
+    ctx.fill();
   }
   for (const creep of battle.creeps) {
     const pos = pointOnPath(map.path, creep.dist);
-    ctx.fillStyle = creep.kind === 'boss' ? '#3a1020' : '#5a4030';
-    ctx.beginPath();
-    ctx.arc(pos.x * sx, pos.y * sy, creep.kind === 'boss' ? 16 : 9, 0, Math.PI * 2);
-    ctx.fill();
+    if (!drawSprite(ctx, `unit.${battle.faction === 'humans' ? 'orcs' : 'humans'}.${creep.kind}.walk`, pos.x * sx, pos.y * sy, 0.7)) {
+      ctx.fillStyle = creepColor(creep.kind);
+      ctx.beginPath();
+      ctx.arc(pos.x * sx, pos.y * sy, creep.kind === 'boss' ? 16 : creep.kind === 'flyer' ? 8 : 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#3a1814';
+    ctx.fillRect(pos.x * sx - 10, pos.y * sy - 16, 20, 3);
+    ctx.fillStyle = '#d4543c';
+    ctx.fillRect(pos.x * sx - 10, pos.y * sy - 16, 20 * Math.max(0, creep.hp / creep.maxHp), 3);
   }
-  ctx.fillStyle = '#f0d27a';
-  ctx.beginPath();
-  ctx.arc(battle.hero.x * sx, battle.hero.y * sy, 12, 0, Math.PI * 2);
-  ctx.fill();
+  if (battle.hero.respawn <= 0) {
+    const heroKey = battle.faction === 'humans' ? 'hero.humans.kingpupsik.idle' : 'hero.orcs.zazibazazi.idle';
+    if (!drawSprite(ctx, heroKey, battle.hero.x * sx, battle.hero.y * sy, 0.7)) {
+      ctx.fillStyle = '#f0d27a';
+      ctx.beginPath();
+      ctx.arc(battle.hero.x * sx, battle.hero.y * sy, 12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   for (const shot of battle.shots) {
     ctx.strokeStyle = '#ffe7a0';
     ctx.beginPath();
@@ -349,20 +473,26 @@ function drawBattle(): void {
     ctx.lineTo(shot.tx * sx, shot.ty * sy);
     ctx.stroke();
   }
-  if (placing) {
-    const check = placeCheck(map, ghost.x, ghost.y, battle.towers);
+  ctx.fillStyle = '#f6e2a8';
+  ctx.font = '14px serif';
+  for (const item of battle.floats) ctx.fillText(item.text, item.x * sx, item.y * sy - 18);
+  if (placing || targeting) {
+    const check = placing ? placeCheck(map, ghost.x, ghost.y, battle.towers) : { ok: true };
     ctx.fillStyle = check.ok ? 'rgba(80,180,80,0.55)' : 'rgba(190,60,50,0.55)';
     ctx.beginPath();
-    ctx.arc(ghost.x * sx, ghost.y * sy, 18, 0, Math.PI * 2);
+    ctx.arc(ghost.x * sx, ghost.y * sy, targeting ? 28 : 18, 0, Math.PI * 2);
     ctx.fill();
   }
+  ctx.restore();
 }
 
 function frame(now: number): void {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (screen === 'battle' && battle) {
+    const wave = battle.wave;
     battle.tick(dt);
+    if (battle.wave !== wave) renderUi();
     if (battle.result) {
       screen = 'result';
       audio.play(battle.result === 'win' ? 'victory' : 'defeat');
@@ -384,5 +514,6 @@ export function bootTd(): void {
   document.body.style.filter = `brightness(${settings.brightness})`;
   resize();
   renderUi();
+  void loadArt().then(() => renderUi());
   requestAnimationFrame(frame);
 }

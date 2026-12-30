@@ -4,6 +4,8 @@ export type Faction = 'humans' | 'orcs';
 export type TowerLine = 'ranged' | 'barracks' | 'magic' | 'artillery';
 export type CreepKind = 'infantry' | 'runner' | 'brute' | 'siege' | 'flyer' | 'boss';
 export type Priority = 'first' | 'strong' | 'close';
+export type ItemId = 'ring' | 'bracelet' | 'yablaka' | 'sword' | 'kokayina' | 'kipa';
+export type PowerId = 'rain' | 'reinforce';
 
 export interface Soldier {
   id: number;
@@ -35,6 +37,18 @@ export interface Creep {
   reward: number;
   flying: boolean;
   siege: boolean;
+  blocked: number;
+}
+
+export interface Blocker {
+  id: number;
+  towerId: number;
+  soldierId: number;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  temp: boolean;
 }
 
 export interface Shot {
@@ -45,45 +59,92 @@ export interface Shot {
   life: number;
 }
 
+export interface FloatText {
+  x: number;
+  y: number;
+  text: string;
+  life: number;
+}
+
 const LINE_COST: Record<TowerLine, number> = { ranged: 70, barracks: 90, magic: 100, artillery: 120 };
 const LINE_RANGE: Record<TowerLine, number> = { ranged: 150, barracks: 70, magic: 140, artillery: 190 };
 const LINE_DAMAGE: Record<TowerLine, number> = { ranged: 9, barracks: 6, magic: 14, artillery: 22 };
 
+export const ITEMS: Record<Faction, ItemId[]> = {
+  humans: ['ring', 'bracelet', 'yablaka'],
+  orcs: ['sword', 'kokayina', 'kipa'],
+};
+
 export function towerCost(line: TowerLine): number {
   return LINE_COST[line];
+}
+
+export function wavePlan(wave: number, last: number): CreepKind[] {
+  const count = 4 + wave;
+  const plan: CreepKind[] = [];
+  for (let i = 0; i < count; i++) {
+    if (wave >= 8 && i % 7 === 0) plan.push('siege');
+    else if (wave >= 7 && i % 6 === 0) plan.push('flyer');
+    else if (wave >= 6 && i % 5 === 0) plan.push('brute');
+    else if (wave >= 4 && i % 4 === 0) plan.push('runner');
+    else plan.push('infantry');
+  }
+  if (wave === last) plan.push('boss');
+  return plan;
 }
 
 export class Battle {
   readonly map: BattleMap;
   readonly faction: Faction;
   gold: number;
+  gems: number;
   lives = 20;
   towers: Tower[] = [];
   creeps: Creep[] = [];
+  blockers: Blocker[] = [];
   shots: Shot[] = [];
+  floats: FloatText[] = [];
   soldiers: Soldier[];
+  items: ItemId[];
   wave = 0;
   spawnLeft = 0;
   spawnQueue: CreepKind[] = [];
-  between = 4;
+  between = 5;
   time = 0;
   result: 'win' | 'lose' | null = null;
-  hero = { x: 0, y: 0, hp: 220, maxHp: 220, cooldown: 0 };
+  hero = { x: 0, y: 0, tx: 0, ty: 0, hp: 220, maxHp: 220, cooldown: 0, respawn: 0, ability: 0 };
+  rainCd = 0;
+  reinforceCd = 0;
+  shake = 0;
   private nextId = 1;
   private pathLen: number;
 
-  constructor(map: BattleMap, faction: Faction, gold: number, soldiers: Soldier[]) {
+  constructor(map: BattleMap, faction: Faction, gold: number, gems: number, soldiers: Soldier[], items: ItemId[]) {
     this.map = map;
     this.faction = faction;
     this.gold = gold;
+    this.gems = gems;
     this.soldiers = soldiers.map((soldier) => ({ ...soldier }));
+    this.items = items.slice(0, 2);
     this.pathLen = pathLength(map.path);
     this.hero.x = map.entrance.x + 40;
     this.hero.y = map.entrance.y;
+    this.hero.tx = this.hero.x;
+    this.hero.ty = this.hero.y;
+    const top = Math.max(3, ...this.soldiers.map((soldier) => soldier.id));
+    this.nextId = top + 1;
+  }
+
+  preview(): CreepKind[] {
+    if (this.wave >= this.map.waves) return [];
+    return wavePlan(this.wave + 1, this.map.waves);
   }
 
   freeSoldiers(): Soldier[] {
-    const used = new Set(this.towers.flatMap((tower) => tower.soldiers));
+    const used = new Set([
+      ...this.towers.flatMap((tower) => tower.soldiers),
+      ...this.blockers.filter((blocker) => !blocker.temp).map((blocker) => blocker.soldierId),
+    ]);
     return this.soldiers.filter((soldier) => soldier.alive && !used.has(soldier.id));
   }
 
@@ -93,7 +154,7 @@ export class Battle {
     if (free.length < need || this.gold < LINE_COST[line]) return false;
     this.gold -= LINE_COST[line];
     const hp = 180 + (line === 'barracks' ? 40 : 0);
-    this.towers.push({
+    const tower: Tower = {
       id: this.nextId++,
       line,
       level: 1,
@@ -105,7 +166,9 @@ export class Battle {
       priority: 'first',
       soldiers: free.slice(0, need).map((soldier) => soldier.id),
       rally: { x, y: y + 36 },
-    });
+    };
+    this.towers.push(tower);
+    if (line === 'barracks') this.spawnBlockers(tower, false);
     return true;
   }
 
@@ -124,14 +187,78 @@ export class Battle {
     if (index < 0) return false;
     const tower = this.towers[index];
     this.gold += Math.round((LINE_COST[tower.line] + (tower.level - 1) * 60) * 0.7);
+    this.blockers = this.blockers.filter((blocker) => blocker.towerId !== tower.id || blocker.temp);
     this.towers.splice(index, 1);
     return true;
+  }
+
+  setRally(id: number, x: number, y: number): void {
+    const tower = this.towers.find((item) => item.id === id);
+    if (!tower || tower.line !== 'barracks') return;
+    tower.rally = { x, y };
+    for (const blocker of this.blockers) {
+      if (blocker.towerId === id) {
+        blocker.x = x;
+        blocker.y = y;
+      }
+    }
   }
 
   recruit(): boolean {
     if (this.gold < 40) return false;
     this.gold -= 40;
     this.soldiers.push({ id: this.nextId++, rank: 1, alive: true });
+    return true;
+  }
+
+  moveHero(x: number, y: number): void {
+    this.hero.tx = x;
+    this.hero.ty = y;
+  }
+
+  castAbility(): boolean {
+    if (this.hero.respawn > 0 || this.hero.ability > 0) return false;
+    this.hero.ability = 12;
+    if (this.faction === 'humans') {
+      this.hero.hp = Math.min(this.hero.maxHp, this.hero.hp + 70);
+      for (const blocker of this.blockers) blocker.hp = Math.min(blocker.maxHp, blocker.hp + 30);
+    } else {
+      for (const creep of this.creeps) {
+        const pos = pointOnPath(this.map.path, creep.dist);
+        if (Math.hypot(pos.x - this.hero.x, pos.y - this.hero.y) < 90) this.hurt(creep, 46);
+      }
+    }
+    this.shake = 0.18;
+    return true;
+  }
+
+  castPower(power: PowerId, x: number, y: number): boolean {
+    if (this.gems < 1) return false;
+    if (power === 'rain' && this.rainCd > 0) return false;
+    if (power === 'reinforce' && this.reinforceCd > 0) return false;
+    this.gems -= 1;
+    if (power === 'rain') {
+      this.rainCd = 16;
+      for (const creep of this.creeps) {
+        const pos = pointOnPath(this.map.path, creep.dist);
+        if (Math.hypot(pos.x - x, pos.y - y) < 110) this.hurt(creep, this.faction === 'orcs' ? 38 : 28);
+      }
+      this.shake = 0.22;
+    } else {
+      this.reinforceCd = 18;
+      for (let i = 0; i < 2; i++) {
+        this.blockers.push({
+          id: this.nextId++,
+          towerId: 0,
+          soldierId: 0,
+          x: x + i * 16,
+          y,
+          hp: 70,
+          maxHp: 70,
+          temp: true,
+        });
+      }
+    }
     return true;
   }
 
@@ -145,9 +272,13 @@ export class Battle {
   tick(dt: number): void {
     if (this.result) return;
     this.time += dt;
+    this.shake = Math.max(0, this.shake - dt);
+    this.rainCd = Math.max(0, this.rainCd - dt);
+    this.reinforceCd = Math.max(0, this.reinforceCd - dt);
+    this.hero.ability = Math.max(0, this.hero.ability - dt);
     if (!this.spawnQueue.length && this.creeps.length === 0) {
       if (this.wave >= this.map.waves) {
-        this.result = 'win';
+        this.finishWin();
         return;
       }
       this.between -= dt;
@@ -156,11 +287,17 @@ export class Battle {
     this.spawnLeft -= dt;
     if (this.spawnQueue.length && this.spawnLeft <= 0) {
       this.spawn(this.spawnQueue.shift()!);
-      this.spawnLeft = 0.55;
+      this.spawnLeft = 0.5;
     }
+    this.moveBlockers(dt);
     for (const creep of this.creeps) {
+      if (creep.blocked > 0) {
+        creep.blocked -= dt;
+        continue;
+      }
       creep.dist += creep.speed * dt;
       if (creep.siege) this.siegeHit(creep, dt);
+      this.fightBlockers(creep, dt);
       if (creep.dist >= this.pathLen) {
         creep.hp = 0;
         this.lives -= creep.kind === 'boss' ? 3 : 1;
@@ -169,53 +306,105 @@ export class Battle {
     this.shoot(dt);
     this.heroTick(dt);
     this.creeps = this.creeps.filter((creep) => creep.hp > 0);
+    this.blockers = this.blockers.filter((blocker) => {
+      if (blocker.hp > 0) return true;
+      if (!blocker.temp) {
+        const soldier = this.soldiers.find((item) => item.id === blocker.soldierId);
+        if (soldier) soldier.alive = false;
+      }
+      return false;
+    });
     for (const tower of [...this.towers]) {
       if (tower.hp > 0) continue;
       for (const id of tower.soldiers) {
         const soldier = this.soldiers.find((item) => item.id === id);
         if (soldier) soldier.alive = false;
       }
+      this.blockers = this.blockers.filter((blocker) => blocker.towerId !== tower.id);
       this.towers = this.towers.filter((item) => item.id !== tower.id);
+      this.shake = 0.25;
     }
     if (this.lives <= 0) this.result = 'lose';
     for (const shot of this.shots) shot.life -= dt;
     this.shots = this.shots.filter((shot) => shot.life > 0);
+    for (const item of this.floats) item.life -= dt;
+    this.floats = this.floats.filter((item) => item.life > 0);
+  }
+
+  private finishWin(): void {
+    this.result = 'win';
+    for (const soldier of this.soldiers) {
+      if (soldier.alive) soldier.rank = Math.min(5, soldier.rank + 1);
+    }
   }
 
   private beginWave(): void {
     this.wave += 1;
-    const count = 4 + this.wave;
-    this.spawnQueue = [];
-    for (let i = 0; i < count; i++) {
-      if (this.wave >= 4 && i % 4 === 0) this.spawnQueue.push('runner');
-      else if (this.wave >= 6 && i % 5 === 0) this.spawnQueue.push('brute');
-      else if (this.wave >= 7 && i % 6 === 0) this.spawnQueue.push('flyer');
-      else if (this.wave >= 8 && i % 7 === 0) this.spawnQueue.push('siege');
-      else this.spawnQueue.push('infantry');
-    }
-    if (this.wave === this.map.waves) this.spawnQueue.push('boss');
-    this.spawnLeft = 0.2;
+    this.spawnQueue = wavePlan(this.wave, this.map.waves);
+    this.spawnLeft = 0.15;
   }
 
   private spawn(kind: CreepKind): void {
-    const hp = kind === 'boss' ? 420 : kind === 'brute' || kind === 'siege' ? 90 : kind === 'runner' ? 28 : 40;
+    const hp = kind === 'boss' ? 420 : kind === 'brute' || kind === 'siege' ? 96 : kind === 'runner' ? 28 : kind === 'flyer' ? 34 : 42;
     this.creeps.push({
       id: this.nextId++,
       kind,
-      hp: hp + this.wave * 6,
-      maxHp: hp + this.wave * 6,
+      hp: hp + this.wave * 7,
+      maxHp: hp + this.wave * 7,
       dist: 0,
-      speed: kind === 'runner' ? 78 : kind === 'boss' ? 28 : kind === 'flyer' ? 62 : 42,
-      reward: kind === 'boss' ? 40 : kind === 'brute' ? 12 : 6,
+      speed: kind === 'runner' ? 82 : kind === 'boss' ? 26 : kind === 'flyer' ? 64 : kind === 'siege' ? 30 : 42,
+      reward: kind === 'boss' ? 46 : kind === 'siege' || kind === 'brute' ? 14 : 6,
       flying: kind === 'flyer',
       siege: kind === 'siege' || kind === 'brute' || kind === 'boss',
+      blocked: 0,
     });
+  }
+
+  private spawnBlockers(tower: Tower, temp: boolean): void {
+    for (const soldierId of tower.soldiers) {
+      this.blockers.push({
+        id: this.nextId++,
+        towerId: tower.id,
+        soldierId,
+        x: tower.rally.x,
+        y: tower.rally.y,
+        hp: 80,
+        maxHp: 80,
+        temp,
+      });
+    }
+  }
+
+  private moveBlockers(dt: number): void {
+    for (const blocker of this.blockers) {
+      const tower = this.towers.find((item) => item.id === blocker.towerId);
+      const goal = tower?.rally ?? { x: blocker.x, y: blocker.y };
+      const dx = goal.x - blocker.x;
+      const dy = goal.y - blocker.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 2) {
+        blocker.x += (dx / dist) * 70 * dt;
+        blocker.y += (dy / dist) * 70 * dt;
+      }
+    }
+  }
+
+  private fightBlockers(creep: Creep, dt: number): void {
+    if (creep.flying) return;
+    const pos = pointOnPath(this.map.path, creep.dist);
+    const blocker = this.blockers.find((item) => item.hp > 0 && Math.hypot(item.x - pos.x, item.y - pos.y) < 28);
+    if (!blocker) return;
+    creep.blocked = 0.05;
+    blocker.hp -= (creep.kind === 'boss' ? 22 : 10) * dt;
+    creep.hp -= 8 * dt;
   }
 
   private siegeHit(creep: Creep, dt: number): void {
     const at = pointOnPath(this.map.path, creep.dist);
-    const tower = this.towers.find((item) => Math.hypot(item.x - at.x, item.y - at.y) < 70);
-    if (tower) tower.hp -= (creep.kind === 'boss' ? 18 : 8) * dt;
+    const tower = this.towers.find((item) => Math.hypot(item.x - at.x, item.y - at.y) < 78);
+    if (!tower) return;
+    const resist = this.items.includes('bracelet') ? 0.7 : 1;
+    tower.hp -= (creep.kind === 'boss' ? 20 : creep.kind === 'siege' ? 14 : 8) * dt * resist;
   }
 
   private shoot(dt: number): void {
@@ -224,17 +413,19 @@ export class Battle {
       if (tower.cooldown > 0) continue;
       const target = this.pick(tower);
       if (!target) continue;
-      const damage = LINE_DAMAGE[tower.line] * (1 + (tower.level - 1) * 0.45) * (tower.line === 'magic' ? 1.15 : 1);
+      const rank = Math.max(1, ...tower.soldiers.map((id) => this.soldiers.find((soldier) => soldier.id === id)?.rank ?? 1));
+      const itemBonus = (this.items.includes('ring') || this.items.includes('sword') ? 1.2 : 1) * (1 + (rank - 1) * 0.08);
+      const damage = LINE_DAMAGE[tower.line] * (1 + (tower.level - 1) * 0.45) * (tower.line === 'magic' ? 1.15 : 1) * itemBonus;
       if (tower.line === 'artillery') {
         const at = pointOnPath(this.map.path, target.dist);
         for (const creep of this.creeps) {
           const pos = pointOnPath(this.map.path, creep.dist);
-          if (Math.hypot(pos.x - at.x, pos.y - at.y) < 48) this.hurt(creep, damage * 0.7);
+          if (Math.hypot(pos.x - at.x, pos.y - at.y) < 52) this.hurt(creep, damage * 0.75);
         }
       } else this.hurt(target, damage);
       const pos = pointOnPath(this.map.path, target.dist);
       this.shots.push({ x: tower.x, y: tower.y, tx: pos.x, ty: pos.y, life: 0.12 });
-      tower.cooldown = tower.line === 'artillery' ? 1.3 : 0.7;
+      tower.cooldown = tower.line === 'artillery' ? 1.25 : 0.65;
     }
   }
 
@@ -260,22 +451,48 @@ export class Battle {
 
   private hurt(creep: Creep, damage: number): void {
     creep.hp -= damage;
-    if (creep.hp <= 0) this.gold += creep.reward;
+    if (creep.hp <= 0) {
+      const bonus = this.items.includes('kipa') ? 2 : 0;
+      this.gold += creep.reward + bonus;
+      const pos = pointOnPath(this.map.path, creep.dist);
+      this.floats.push({ x: pos.x, y: pos.y, text: `+${creep.reward + bonus}`, life: 0.7 });
+    }
   }
 
   private heroTick(dt: number): void {
-    this.hero.cooldown = Math.max(0, this.hero.cooldown - dt);
-    if (this.hero.hp <= 0) {
-      this.hero.hp = 0;
+    if (this.hero.respawn > 0) {
+      this.hero.respawn -= dt;
+      if (this.hero.respawn <= 0) {
+        this.hero.hp = this.hero.maxHp;
+        this.hero.x = this.map.entrance.x + 40;
+        this.hero.y = this.map.entrance.y;
+      }
       return;
     }
-    const target = this.creeps.find((creep) => {
+    const speed = this.items.includes('kokayina') ? 150 : 110;
+    const dx = this.hero.tx - this.hero.x;
+    const dy = this.hero.ty - this.hero.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 2) {
+      this.hero.x += (dx / dist) * speed * dt;
+      this.hero.y += (dy / dist) * speed * dt;
+    }
+    this.hero.cooldown = Math.max(0, this.hero.cooldown - dt);
+    const near = this.creeps.filter((creep) => {
       const pos = pointOnPath(this.map.path, creep.dist);
-      return Math.hypot(pos.x - this.hero.x, pos.y - this.hero.y) < 46;
+      return Math.hypot(pos.x - this.hero.x, pos.y - this.hero.y) < 42;
     });
+    if (near.length) this.hero.hp -= (near[0].kind === 'boss' ? 16 : 7) * dt;
+    if (this.items.includes('yablaka')) this.hero.hp = Math.min(this.hero.maxHp, this.hero.hp + 4 * dt);
+    if (this.hero.hp <= 0) {
+      this.hero.hp = 0;
+      this.hero.respawn = 8;
+      return;
+    }
+    const target = near[0];
     if (target && this.hero.cooldown <= 0) {
-      this.hurt(target, 16);
-      this.hero.cooldown = 0.6;
+      this.hurt(target, this.items.includes('sword') ? 26 : 16);
+      this.hero.cooldown = 0.55;
     }
   }
 }

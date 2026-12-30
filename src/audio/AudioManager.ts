@@ -450,10 +450,6 @@ export class AudioManager {
   }
 
   private pickFile(def: { id: SoundId; files: string[] }): string {
-    if (def.id.startsWith("vo_")) {
-      const match = def.files.find((file) => file.includes(`/vo/${this.language}/`) || file.startsWith(`vo/${this.language}/`));
-      return match ?? def.files[0]!;
-    }
     return def.files[Math.floor(Math.random() * def.files.length)] ?? def.files[0]!;
   }
 

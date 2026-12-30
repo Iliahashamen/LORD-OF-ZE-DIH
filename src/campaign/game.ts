@@ -37,7 +37,8 @@ import {
 } from '../render/projection';
 import { heal, healCost, livingCount, recruit, recruitCost } from './roster';
 import { clearCampaign, loadCampaign, storeCampaign } from './save';
-import { drawSprite, drawTile, loadCampaignSprites } from './sprites';
+import { CHIMNEYS, peasantFacing, peasantFrame, spawnPeasants, tickPeasants, type Peasant } from './life';
+import { drawFrame, drawSprite, drawTile, drawWavingBanner, loadCampaignSprites } from './sprites';
 import { freshCampaign } from './state';
 import type { BattleResult, CampaignState, DistrictId, PlaceableKind, SquadType } from './types';
 
@@ -65,6 +66,8 @@ const keys = new Set<string>();
 let lastFrame = performance.now();
 let paused = false;
 const fromMenu = new URLSearchParams(location.search).get('town') === '1';
+const peasants: Peasant[] = spawnPeasants();
+let townTime = 0;
 
 function resize(): void {
   canvas.width = Math.floor(window.innerWidth * devicePixelRatio);
@@ -96,18 +99,31 @@ function project(x: number, y: number, z = 0): { x: number; y: number } {
 
 const SCENERY = [
   { key: 'scenery.tree', x: 4.5, y: 8.3 },
+  { key: 'scenery.treeB', x: 0.8, y: 4.2 },
+  { key: 'scenery.treeC', x: 6.2, y: 3.6 },
+  { key: 'scenery.tree', x: 9.6, y: 8.8 },
+  { key: 'scenery.treeB', x: 12.4, y: 6.8 },
+  { key: 'scenery.treeC', x: 0.9, y: 10.2 },
+  { key: 'scenery.tree', x: 12.8, y: 10.4 },
   { key: 'scenery.house', x: 1.7, y: 8.5 },
   { key: 'scenery.stone', x: 5.1, y: 6.2 },
   { key: 'scenery.hut', x: 1.5, y: 6.3 },
   { key: 'scenery.gable', x: 6.9, y: 5.4 },
   { key: 'scenery.bush', x: 2.6, y: 4.6 },
+  { key: 'scenery.bush', x: 7.6, y: 9.4 },
+  { key: 'scenery.bush', x: 11.4, y: 8.1 },
 ];
 
 function onRoad(x: number, y: number): boolean {
   const campRoad = y === 7 && x >= 3 && x <= 10;
   const farmRoad = x === 8 && y >= 4 && y <= 7;
   const hallRoad = x === 10 && y >= 3 && y <= 7;
-  return campRoad || farmRoad || hallRoad;
+  const yard = y === 8 && x >= 2 && x <= 5;
+  return campRoad || farmRoad || hallRoad || yard;
+}
+
+function onDirt(x: number, y: number): boolean {
+  return (x + y * 3) % 7 === 0 && !onRoad(x, y);
 }
 
 function drawCell(x: number, y: number, fill: string, tile: string): void {
@@ -176,8 +192,8 @@ function drawTown(): void {
   for (let y = 0; y < MAP.h; y++) {
     for (let x = 0; x < MAP.w; x++) {
       const field = FIELDS.some((spot) => Math.hypot(spot.x - x, spot.y - y) < spot.r);
-      const tile = onRoad(x, y) ? 'tile.road' : field ? 'tile.field' : (x + y) % 2 === 0 ? 'tile.grass' : 'tile.grassB';
-      drawCell(x, y, field ? '#a8943e' : '#4a7a3e', tile);
+      const tile = onRoad(x, y) ? 'tile.road' : field ? 'tile.field' : onDirt(x, y) ? 'tile.dirt' : (x + y) % 2 === 0 ? 'tile.grass' : 'tile.grassB';
+      drawCell(x, y, field ? '#8a7a3a' : '#4a5a38', tile);
     }
   }
 
@@ -187,6 +203,7 @@ function drawTown(): void {
   const drawables = depthByFootY([
     ...state.buildings.map((building) => ({ y: building.y, kind: 'b' as const, building })),
     ...SCENERY.map((item) => ({ y: item.y, kind: 's' as const, item })),
+    ...peasants.map((item) => ({ y: item.y, kind: 'p' as const, item })),
     ...(['farms', 'hall'] as DistrictId[]).map((id) => ({ y: DISTRICT_POS[id].y, kind: 'd' as const, id })),
   ]);
 
@@ -203,6 +220,13 @@ function drawTown(): void {
     } else if (item.kind === 's') {
       const p = project(item.item.x, item.item.y);
       drawSprite(ctx, item.item.key, p.x, p.y, cam.zoom);
+    } else if (item.kind === 'p') {
+      const p = project(item.item.x, item.item.y);
+      const facing = peasantFacing(item.item);
+      if (!drawFrame(ctx, `unit.peasant.${facing}`, peasantFrame(item.item), 8, p.x, p.y, cam.zoom * 0.92)) {
+        ctx.fillStyle = '#c4b48a';
+        ctx.fillRect(p.x - 4, p.y - 14, 8, 14);
+      }
     } else {
       const pos = DISTRICT_POS[item.id];
       const p = project(pos.x, pos.y);
@@ -218,7 +242,7 @@ function drawTown(): void {
         ctx.lineWidth = 3;
         ctx.strokeRect(p.x - 28, p.y - 56, 56, 60);
       }
-      if (status === 'conquered') drawSprite(ctx, 'banner.player', p.x + 18, p.y - 8, cam.zoom);
+      if (status === 'conquered') drawWavingBanner(ctx, 'banner.player', p.x + 22, p.y - 4, cam.zoom * 1.15, townTime);
       ctx.restore();
       outlined(districtName(item.id), p.x, p.y + 16, status === 'locked' ? '#9aa0a6' : '#f4fbff');
       outlined(status === 'locked' ? t('camp.locked') : status === 'next' ? t('camp.attack') : t('camp.held'), p.x, p.y + 30, '#ffe08a');
@@ -242,6 +266,29 @@ function drawTown(): void {
     ctx.globalAlpha = 0.8;
     drawSprite(ctx, `building.${placing}`, p.x, p.y, cam.zoom);
     ctx.restore();
+  }
+
+  drawSmoke();
+  const keepFlag = state.buildings.find((building) => building.kind === 'keep');
+  if (keepFlag) {
+    const p = project(keepFlag.x + 0.15, keepFlag.y - 0.15);
+    drawWavingBanner(ctx, 'banner.player', p.x + 18 * cam.zoom, p.y - 52 * cam.zoom, cam.zoom, townTime);
+  }
+}
+
+function drawSmoke(): void {
+  for (const chimney of CHIMNEYS) {
+    const base = project(chimney.x, chimney.y);
+    for (let i = 0; i < 4; i++) {
+      const t = (townTime * 0.55 + i * 0.28 + chimney.x) % 1.2;
+      const p = project(chimney.x, chimney.y, chimney.lift * 64 + t * 28);
+      const alpha = Math.max(0, 0.42 - t * 0.22);
+      ctx.fillStyle = `rgba(210, 204, 192, ${alpha})`;
+      ctx.beginPath();
+      ctx.ellipse(p.x + Math.sin(townTime * 2 + i) * 4, p.y, 5 + t * 7, 4 + t * 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    void base;
   }
 }
 
@@ -579,7 +626,11 @@ export function bootCampaign(): void {
       requestAnimationFrame(loop);
       return;
     }
-    if (screen === 'town') panCamera(dt);
+    townTime += dt;
+    if (screen === 'town') {
+      panCamera(dt);
+      tickPeasants(peasants, dt);
+    }
     cam.x = snap(cam.x);
     cam.y = snap(cam.y);
     cam.zoom = tweenZoom(cam.zoom, cam.zoomGoal, dt);
@@ -601,6 +652,10 @@ export function bootCampaign(): void {
     openArmyPrep,
     getState: () => state,
     getCamera: () => ({ ...cam }),
+    setZoom: (zoom: number) => {
+      cam.zoom = zoom;
+      cam.zoomGoal = zoom;
+    },
     showTown: () => {
       if (!state) state = freshCampaign();
       screen = 'town';

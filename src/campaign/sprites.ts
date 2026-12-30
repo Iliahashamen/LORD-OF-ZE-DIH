@@ -3,6 +3,7 @@ const KEYS = [
   'tile.grassB',
   'tile.field',
   'tile.road',
+  'tile.dirt',
   'building.keep',
   'building.farm',
   'building.market',
@@ -12,6 +13,8 @@ const KEYS = [
   'district.hall',
   'banner.player',
   'scenery.tree',
+  'scenery.treeB',
+  'scenery.treeC',
   'scenery.house',
   'scenery.stone',
   'scenery.gable',
@@ -19,6 +22,10 @@ const KEYS = [
   'scenery.bush',
   'unit.infantry',
   'unit.archers',
+  'unit.peasant.s',
+  'unit.peasant.e',
+  'unit.peasant.w',
+  'unit.peasant.n',
 ] as const;
 
 const FILES: Record<(typeof KEYS)[number], string> = {
@@ -26,6 +33,7 @@ const FILES: Record<(typeof KEYS)[number], string> = {
   'tile.grassB': 'assets/campaign/tile-grass-b.png',
   'tile.field': 'assets/campaign/tile-field.png',
   'tile.road': 'assets/campaign/tile-road.png',
+  'tile.dirt': 'assets/campaign/tile-dirt.png',
   'building.keep': 'assets/campaign/keep.png',
   'building.farm': 'assets/campaign/farm.png',
   'building.market': 'assets/campaign/market.png',
@@ -35,6 +43,8 @@ const FILES: Record<(typeof KEYS)[number], string> = {
   'district.hall': 'assets/campaign/district-hall.png',
   'banner.player': 'assets/campaign/banner.png',
   'scenery.tree': 'assets/campaign/tree.png',
+  'scenery.treeB': 'assets/campaign/tree-b.png',
+  'scenery.treeC': 'assets/campaign/tree-c.png',
   'scenery.house': 'assets/campaign/house.png',
   'scenery.stone': 'assets/campaign/house-stone.png',
   'scenery.gable': 'assets/campaign/house-gable.png',
@@ -42,6 +52,10 @@ const FILES: Record<(typeof KEYS)[number], string> = {
   'scenery.bush': 'assets/campaign/tree-bush.png',
   'unit.infantry': 'assets/campaign/infantry.png',
   'unit.archers': 'assets/campaign/archers.png',
+  'unit.peasant.s': 'assets/campaign/peasant-walk-s.png',
+  'unit.peasant.e': 'assets/campaign/peasant-walk-e.png',
+  'unit.peasant.w': 'assets/campaign/peasant-walk-w.png',
+  'unit.peasant.n': 'assets/campaign/peasant-walk-n.png',
 };
 
 const images = new Map<string, HTMLImageElement>();
@@ -71,6 +85,57 @@ export function drawSprite(
   const w = img.naturalWidth * scale;
   const h = img.naturalHeight * scale;
   ctx.drawImage(img, Math.round(x - w / 2), Math.round(y - h), w, h);
+  return true;
+}
+
+export function drawFrame(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  frame: number,
+  frames: number,
+  x: number,
+  y: number,
+  scale = 1,
+): boolean {
+  const img = images.get(key);
+  if (!img || !img.naturalWidth) return false;
+  const fw = img.naturalWidth / frames;
+  const fh = img.naturalHeight;
+  const w = fw * scale;
+  const h = fh * scale;
+  ctx.drawImage(img, frame * fw, 0, fw, fh, Math.round(x - w / 2), Math.round(y - h), w, h);
+  return true;
+}
+
+export function drawWavingBanner(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  x: number,
+  y: number,
+  scale: number,
+  time: number,
+): boolean {
+  const img = images.get(key);
+  if (!img || !img.naturalWidth) return false;
+  const w = img.naturalWidth * scale;
+  const h = img.naturalHeight * scale;
+  const slices = 8;
+  for (let i = 0; i < slices; i++) {
+    const sx = (img.naturalWidth / slices) * i;
+    const sw = img.naturalWidth / slices;
+    const wave = Math.sin(time * 4 + i * 0.7) * 2.2 * scale;
+    ctx.drawImage(
+      img,
+      sx,
+      0,
+      sw,
+      img.naturalHeight,
+      Math.round(x - w / 2 + (w / slices) * i),
+      Math.round(y - h + wave),
+      Math.ceil(w / slices) + 1,
+      h,
+    );
+  }
   return true;
 }
 

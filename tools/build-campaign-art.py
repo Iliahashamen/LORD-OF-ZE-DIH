@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import tarfile
 from pathlib import Path
 
@@ -72,11 +73,14 @@ def ground_tile(kind: str, seed: int, size: int = 64) -> Image.Image:
     n3 = noise(size, size, 2, seed + 23)
     mix = 0.5 * n1 + 0.32 * n2 + 0.18 * n3
     if kind == "grass":
-        c0 = np.array([78, 92, 52], dtype=np.float32)
-        c1 = np.array([112, 118, 70], dtype=np.float32)
+        c0 = np.array([62, 74, 46], dtype=np.float32)
+        c1 = np.array([92, 98, 62], dtype=np.float32)
+    elif kind == "dirt":
+        c0 = np.array([92, 74, 52], dtype=np.float32)
+        c1 = np.array([122, 98, 68], dtype=np.float32)
     else:
-        c0 = np.array([112, 96, 70], dtype=np.float32)
-        c1 = np.array([140, 122, 90], dtype=np.float32)
+        c0 = np.array([104, 86, 60], dtype=np.float32)
+        c1 = np.array([132, 110, 78], dtype=np.float32)
     rgb = c0 + (c1 - c0) * mix[..., None]
     tile = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
     return grade(tile, sat=0.9, warm=0.8, contrast=0.98)
@@ -91,6 +95,18 @@ def single_tower(path: Path, height: int) -> Image.Image:
     image = open_png(path)
     crop = image.crop((0, 0, min(104, image.width), image.height))
     return grade(scale_to_height(trim(crop, pad=1), height))
+
+
+def farmer_strip(sheet: Image.Image, frames: list[dict], height: int) -> Image.Image:
+    cells = []
+    for frame in frames:
+        crop = sheet.crop((frame["x"], frame["y"], frame["x"] + frame["w"], frame["y"] + frame["h"]))
+        cells.append(grade(scale_to_height(crop, height)))
+    cell_w = max(cell.width for cell in cells)
+    strip = canvas(cell_w * len(cells), height)
+    for index, cell in enumerate(cells):
+        paste(strip, cell, index * cell_w + (cell_w - cell.width) // 2, height - cell.height)
+    return strip
 
 
 def one_ladder(path: Path, height: int) -> Image.Image:
@@ -125,8 +141,9 @@ def main() -> None:
 
     ground_tile("grass", 3).save(out / "tile-grass.png")
     ground_tile("grass", 19).save(out / "tile-grass-b.png")
-    ground_tile("road", 7).save(out / "tile-road.png")
-    wheat = grade(open_png(kit / "ground/wheat_field_tile.png"), sat=0.82, warm=0.9)
+    ground_tile("dirt", 7).save(out / "tile-road.png")
+    ground_tile("dirt", 29).save(out / "tile-dirt.png")
+    wheat = grade(open_png(kit / "ground/wheat_field_tile.png"), sat=0.7, warm=0.85, contrast=0.94)
     wheat.resize((64, 64), Image.Resampling.LANCZOS).save(out / "tile-field.png")
 
     house_front = prepared(kit / "buildings/house_halftimber_front_b.png", 112)
@@ -141,7 +158,11 @@ def main() -> None:
     banner = prepared(kit / "props/banner_blue.png", 64)
     ladder = one_ladder(kit / "props/ladder.png", 58)
     tree = prepared(kit / "buildings/tree_14.png", 78)
+    tree_b = prepared(kit / "buildings/tree_08.png", 72)
+    tree_c = prepared(kit / "buildings/tree_05.png", 68)
     bush = prepared(kit / "buildings/tree_02.png", 42)
+    farmer_sheet = open_png(kit / "units/peasant_farmer/peasant_farmer_neutral.png")
+    farmer_json = json.loads((kit / "units/peasant_farmer/peasant_farmer_neutral.json").read_text())
     wheat_patch = wheat.resize((78, 78), Image.Resampling.LANCZOS)
 
     farm = canvas(170, 124)
@@ -186,7 +207,11 @@ def main() -> None:
     house_gable.save(out / "hut.png")
     house_gable.save(out / "house-gable.png")
     tree.save(out / "tree.png")
+    tree_b.save(out / "tree-b.png")
+    tree_c.save(out / "tree-c.png")
     bush.save(out / "tree-bush.png")
+    for facing in ("s", "e", "w", "n"):
+        farmer_strip(farmer_sheet, farmer_json["animations"][f"walk_{facing}"]["frames"], 36).save(out / f"peasant-walk-{facing}.png")
 
     print("wrote", out)
 

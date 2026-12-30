@@ -3,7 +3,10 @@
   "tile.grassB": "assets/campaign/tile-grass-b.png",
   "tile.field": "assets/campaign/tile-field.png",
   "tile.road": "assets/campaign/tile-road.png",
+  "tile.dirt": "assets/campaign/tile-dirt.png",
   "scenery.tree": "assets/campaign/tree.png",
+  "scenery.treeB": "assets/campaign/tree-b.png",
+  "scenery.treeC": "assets/campaign/tree-c.png",
   "scenery.house": "assets/campaign/house.png",
   "scenery.stone": "assets/campaign/house-stone.png",
   "scenery.gable": "assets/campaign/house-gable.png",
@@ -18,5 +21,9 @@
   "district.hall": "assets/campaign/district-hall.png",
   "banner.player": "assets/campaign/banner.png",
   "unit.infantry": "assets/campaign/infantry.png",
-  "unit.archers": "assets/campaign/archers.png"
+  "unit.archers": "assets/campaign/archers.png",
+  "unit.peasant.s": "assets/campaign/peasant-walk-s.png",
+  "unit.peasant.e": "assets/campaign/peasant-walk-e.png",
+  "unit.peasant.w": "assets/campaign/peasant-walk-w.png",
+  "unit.peasant.n": "assets/campaign/peasant-walk-n.png"
 }

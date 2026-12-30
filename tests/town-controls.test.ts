@@ -133,6 +133,18 @@ describe('RIZHON town controls', () => {
     const en = await openTown('en', true);
     expect(await en.locator('.camp-coach').getAttribute('data-coach')).toBe('1');
     expect(await en.locator('.camp-coach').innerText()).toMatch(/1\/3/);
+    const coach = await en.locator('.camp-coach').boundingBox();
+    const build = await en.locator('.camp-build').boundingBox();
+    const hall = await en.evaluate(() => {
+      const canvas = document.querySelector('canvas');
+      return canvas ? { w: canvas.clientWidth, h: canvas.clientHeight } : { w: 0, h: 0 };
+    });
+    expect(coach?.x ?? 99).toBeLessThan(24);
+    expect((coach?.y ?? 0) + (coach?.height ?? 0)).toBeLessThanOrEqual((build?.y ?? 0) + 2);
+    expect(coach?.y ?? 0).toBeGreaterThan(hall.h * 0.45);
+    const coachFont = await en.locator('.camp-coach button[data-act="coach-next"]').evaluate((el) => getComputedStyle(el).fontFamily);
+    expect(coachFont).toMatch(/Lozd Text|Palatino|serif/i);
+    expect(coachFont).not.toMatch(/Pixel|Press Start/i);
     await en.click('button[data-act="coach-next"]');
     expect(await en.locator('.camp-coach').innerText()).toMatch(/2\/3/);
     await en.click('button[data-act="coach-next"]');
@@ -147,5 +159,51 @@ describe('RIZHON town controls', () => {
     await ru.click('button[data-act="coach-skip"]');
     expect(await ru.locator('.camp-coach').count()).toBe(0);
     await ru.close();
+  }, 40000);
+
+  it('keeps the Camp panel, toast, farm sprite, and town assets usable', async () => {
+    const failed: string[] = [];
+    const page = await browser!.newPage({ viewport: { width: 1280, height: 720 } });
+    page.on('response', (res) => {
+      if (res.status() >= 400) failed.push(`${res.status()} ${res.url()}`);
+    });
+    await page.addInitScript(() => {
+      localStorage.clear();
+      localStorage.setItem('lozd-settings-v1', JSON.stringify({ master: 0.8, music: 0.55, sfx: 0.8, mute: true, brightness: 1, quality: 'low', lang: 'en' }));
+      localStorage.setItem('lozd-town-coach-v1', 'done');
+    });
+    await page.goto(`${BASE}/?campaign=1&town=1&faction=humans`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.camp-bar', { timeout: 8000 });
+    await page.waitForTimeout(400);
+    const attack = page.locator('button[data-attack="farms"]');
+    const attackBox = await attack.boundingBox();
+    expect(attackBox).toBeTruthy();
+    expect((attackBox?.y ?? 0) + (attackBox?.height ?? 0)).toBeLessThanOrEqual(720);
+    expect(attackBox?.y ?? 0).toBeGreaterThan(72);
+
+    const goldBefore = await page.evaluate(() => (window as unknown as { __campaign: { getState: () => { resources: { gold: number } } } }).__campaign.getState().resources.gold);
+    await page.click('button[data-build="farm"]');
+    const spots = [[540, 420], [500, 460], [580, 390], [470, 400], [610, 450]];
+    let placed = false;
+    for (const [x, y] of spots) {
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(40);
+      const ghost = await page.evaluate(() => (window as unknown as { __campaign: { getGhost: () => { ok: boolean } } }).__campaign.getGhost());
+      if (!ghost.ok) continue;
+      await page.mouse.click(x, y);
+      placed = true;
+      break;
+    }
+    expect(placed).toBe(true);
+    await page.waitForSelector('.camp-toast');
+    expect(await page.locator('.camp-toast').innerText()).toMatch(/Built/);
+    const goldAfter = await page.evaluate(() => (window as unknown as { __campaign: { getState: () => { resources: { gold: number }; buildings: { kind: string }[] } } }).__campaign.getState());
+    expect(goldAfter.resources.gold).toBeLessThan(goldBefore);
+    expect(goldAfter.buildings.some((building) => building.kind === 'farm')).toBe(true);
+    const toast = await page.locator('.camp-toast').boundingBox();
+    const bar = await page.locator('.camp-bar').boundingBox();
+    expect((toast?.y ?? 0)).toBeGreaterThanOrEqual((bar?.y ?? 0) + (bar?.height ?? 0) - 1);
+    expect(failed).toEqual([]);
+    await page.close();
   }, 25000);
 });

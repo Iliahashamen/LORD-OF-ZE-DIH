@@ -516,32 +516,19 @@ function drawTown(): void {
       const age = born == null ? 1 : Math.min(1, (townTime - born) / 1.15);
       if (born != null && age >= 1) rising.delete(item.building.id);
       ctx.save();
-      ctx.globalAlpha = 0.22 + 0.78 * age;
-      const scale = cam.zoom * (0.28 + 0.72 * age);
+      ctx.globalAlpha = 0.62 + 0.38 * age;
+      const scale = cam.zoom * (0.82 + 0.18 * age);
+      if (age < 1) {
+        const rise = Math.max(28 * cam.zoom, 120 * cam.zoom * age);
+        ctx.beginPath();
+        ctx.rect(p.x - 90 * cam.zoom, p.y - rise, 180 * cam.zoom, rise + 8 * cam.zoom);
+        ctx.clip();
+      }
       if (!drawSprite(ctx, `building.${item.building.kind}`, p.x, p.y, scale)) {
         ctx.fillStyle = '#6a5a48';
         ctx.fillRect(p.x - 16, p.y - 36, 32, 24);
         ctx.fillStyle = '#8a4030';
         ctx.fillRect(p.x - 18, p.y - 48, 36, 14);
-      }
-      if (age < 1) {
-        const post = 30 * cam.zoom;
-        const rise = Math.max(18 * cam.zoom, 70 * cam.zoom * age);
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = `rgba(78, 60, 38, ${0.82 * (1 - age * 0.4)})`;
-        ctx.fillRect(p.x - post, p.y - 8 * cam.zoom, post * 2, 12 * cam.zoom);
-        ctx.strokeStyle = `rgba(232, 206, 148, ${0.98 - 0.25 * age})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(p.x - post, p.y);
-        ctx.lineTo(p.x - post, p.y - rise);
-        ctx.moveTo(p.x + post, p.y);
-        ctx.lineTo(p.x + post, p.y - rise);
-        ctx.moveTo(p.x - post, p.y - rise);
-        ctx.lineTo(p.x + post, p.y - rise);
-        ctx.moveTo(p.x - post, p.y - rise * 0.5);
-        ctx.lineTo(p.x + post, p.y - rise * 0.5);
-        ctx.stroke();
       }
       ctx.restore();
       outlined(buildingName(item.building.kind), p.x, p.y + 14);
@@ -662,6 +649,7 @@ function renderUi(): void {
     const next = nextDistrict(camp);
     ui.innerHTML = `<div class="camp-bar"><b>${t('camp.town')}</b><span>${t('hud.gold')} ${Math.floor(camp.resources.gold)}</span><span>${t('camp.food')} ${Math.floor(camp.resources.food)}</span><span>${t('camp.gems')} ${camp.resources.gems}</span><span>${t('camp.squad')} ${livingCount(camp)}</span>${fromMenu ? `<button data-act="world">${t('menu.back')}</button>` : ''}<button data-act="menu">${t('hud.menu')}</button></div>
       <div class="camp-panel">
+        <div class="camp-panel-scroll">
         <b>${t('camp.manage')}</b>
         <p>${t('camp.income')}</p>
         <span class="camp-income">${incomeLines()}</span>
@@ -682,6 +670,7 @@ function renderUi(): void {
         <span>${camp.bag.map(itemName).join(', ') || t('td.noItems')}</span>
         <div class="row">${camp.bag.map((item) => `<button data-equip="${item}">${t('td.equip')} ${itemName(item)}</button>`).join('')}</div>
         ${camp.won ? `<p>${t('camp.won')}</p>` : `<p>${t('camp.next')}: ${next ? districtName(next) : '—'}</p>`}
+        </div>
         ${next === 'farms' ? `<button class="camp-attack" data-attack="farms">${t('camp.attackFarms')}</button>` : ''}
         ${next === 'hall' ? `<button class="camp-attack" data-attack="hall">${t('camp.attack')} ${districtName('hall')}</button>` : ''}
       </div>
@@ -690,7 +679,7 @@ function renderUi(): void {
         return `<button data-build="${kind}" title="${why ?? t(`camp.fx.${kind}` as MsgKey)}" ${why ? 'disabled' : ''}>${why ?? `${buildingName(kind)} ${BUILDINGS[kind].gold}${t('camp.goldShort')} ${BUILDINGS[kind].food}${t('camp.foodShort')}`}</button>`;
       }).join('')}<button data-act="cancel">${t('camp.cancel')}</button></div>
       ${toast ? `<div class="camp-toast">${toast}</div>` : ''}
-      <div class="camp-hint">${placing ? t('camp.placeHint') : hoverHint || t('camp.townHint')}</div>
+      <div class="camp-hint${coachStep ? ' camp-hint-coach' : ''}">${placing ? t('camp.placeHint') : hoverHint || t('camp.townHint')}</div>
       ${placing && !ghost.ok ? `<div class="camp-place-tip" style="left:${pointer.x + 16}px;top:${pointer.y - 28}px">${t(`camp.why.${ghost.reason}` as MsgKey)}</div>` : ''}
       ${!placing && hoverHint ? `<div class="camp-hover-tip" style="left:${pointer.x + 16}px;top:${pointer.y - 28}px">${hoverHint}</div>` : ''}
       ${coachStep ? `<div class="camp-coach" data-coach="${coachStep}"><p>${t(`camp.coach.${coachStep}` as MsgKey)}</p><div class="row"><button data-act="coach-next">${t('camp.coach.next')}</button><button data-act="coach-skip">${t('camp.coach.skip')}</button></div></div>` : ''}`;

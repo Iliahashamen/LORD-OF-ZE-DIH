@@ -8,6 +8,7 @@ import {
   worldToScreen,
   type Camera,
 } from '../render/projection';
+import { CASTLE_GATE_X, CASTLE_TOWER_X, CASTLE_WALL_Y, onBattleRoad } from './maps';
 import type { BattleSim, Fighter } from './sim';
 import {
   battleArtReady,
@@ -19,17 +20,19 @@ import {
   type PropImage,
   type UnitSheet,
 } from './sprites';
+import { getLang } from '../i18n';
 
 export type { Camera };
 export { worldToScreen };
 
-const HOUSES = ['prop.house', 'prop.houseB', 'prop.houseC'] as const;
+const HOUSES = ['prop.house', 'prop.houseB', 'prop.houseC', 'prop.farmhouse', 'prop.hut', 'prop.storehouse'] as const;
+const TREES = ['prop.tree', 'prop.treeB', 'prop.treeC', 'prop.treeSmall'] as const;
 
 export function drawBattle(ctx: CanvasRenderingContext2D, sim: BattleSim, cam: Camera, viewW: number, viewH: number): void {
   const zoom = drawZoom(cam.zoom);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.fillStyle = '#243024';
+  ctx.fillStyle = '#4a5636';
   ctx.fillRect(0, 0, viewW, viewH);
   ctx.save();
   ctx.translate(viewW / 2, viewH / 2);
@@ -39,9 +42,19 @@ export function drawBattle(ctx: CanvasRenderingContext2D, sim: BattleSim, cam: C
   drawGround(ctx, sim, zoom);
 
   const drawables: { y: number; draw: () => void }[] = [];
+  if (sim.config.map.id === 'hall') drawCastleWall(ctx, sim, zoom);
   for (const block of sim.config.map.obstacles) {
+    if (block.kind === 'wall' || block.kind === 'tower' || block.kind === 'gate') continue;
     const world = tileToWorld(block.x, block.y);
     drawables.push({ y: depthOf(world.x, world.y), draw: () => drawObstacle(ctx, block.x, block.y, block.kind, sim.time, zoom) });
+  }
+  if (sim.config.map.id === 'hall') {
+    const gate = tileToWorld(CASTLE_GATE_X[0] + 0.5, CASTLE_WALL_Y);
+    drawables.push({ y: depthOf(gate.x, gate.y) + 8, draw: () => drawGatehouse(ctx, sim.time, zoom) });
+    for (const tx of CASTLE_TOWER_X) {
+      const tower = tileToWorld(tx, CASTLE_WALL_Y);
+      drawables.push({ y: depthOf(tower.x, tower.y) + 10, draw: () => drawTower(ctx, tx, zoom) });
+    }
   }
   for (const unit of sim.fighters) {
     if (!unit.alive && unit.fade <= 0) continue;
@@ -78,31 +91,87 @@ export function drawBattle(ctx: CanvasRenderingContext2D, sim: BattleSim, cam: C
     ctx.textAlign = 'center';
     ctx.lineWidth = 4;
     ctx.strokeStyle = '#1b140e';
-    ctx.strokeText('PAUSED', viewW / 2, 88);
+    ctx.strokeText(getLang() === 'ru' ? 'ПАУЗА' : 'PAUSED', viewW / 2, 88);
     ctx.fillStyle = '#f3ead4';
-    ctx.fillText('PAUSED', viewW / 2, 88);
+    ctx.fillText(getLang() === 'ru' ? 'ПАУЗА' : 'PAUSED', viewW / 2, 88);
   }
 }
 
 function drawGround(ctx: CanvasRenderingContext2D, sim: BattleSim, zoom: number): void {
-  const grass = propImage('terrain.grass');
+  const grasses = [propImage('terrain.grass'), propImage('terrain.grassB'), propImage('terrain.grassC')].filter(Boolean) as PropImage[];
   const dirt = propImage('terrain.dirt');
-  const wheat = propImage('terrain.wheat');
-  for (let y = 0; y < sim.config.map.height; y++) {
-    for (let x = 0; x < sim.config.map.width; x++) {
-      const tile = sim.config.map.id === 'farms' && (x < 6 || x > sim.config.map.width - 7) ? wheat ?? grass : grass;
-      if (tile) drawTile(ctx, tile, x * TILE, y * TILE, TILE, TILE, zoom);
-      else {
-        ctx.fillStyle = (x + y) % 2 === 0 ? '#4d6a3c' : '#455f36';
-        ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
-      }
+  const wheat = propImage('terrain.wheatPatch') ?? propImage('terrain.wheat');
+  const map = sim.config.map;
+  ctx.fillStyle = '#4c5838';
+  ctx.fillRect(-TILE * 4, -TILE * 4, (map.width + 8) * TILE, (map.height + 8) * TILE);
+  for (let y = -3; y < map.height + 3; y++) {
+    for (let x = -3; x < map.width + 3; x++) {
+      const tile = grasses[(x * 3 + y * 5 + 8) % Math.max(1, grasses.length)] ?? grasses[0];
+      if (tile) drawTile(ctx, tile, x * TILE - 2, y * TILE - 2, TILE + 4, TILE + 4, zoom);
     }
   }
   if (dirt) {
-    for (let y = 0; y < sim.config.map.height; y++) {
-      drawTile(ctx, dirt, 15 * TILE, y * TILE, TILE * 2, TILE, zoom);
+    for (let y = -2; y < map.height + 2; y++) {
+      for (let x = -2; x < map.width + 2; x++) {
+        if (!onBattleRoad(map.id, x, y)) continue;
+        ctx.globalAlpha = 0.88;
+        drawTile(ctx, dirt, x * TILE - 4, y * TILE - 2, TILE + 8, TILE + 4, zoom);
+        ctx.globalAlpha = 0.28;
+        drawTile(ctx, dirt, x * TILE - 10, y * TILE + 8, TILE + 20, TILE - 12, zoom);
+        ctx.globalAlpha = 1;
+      }
     }
   }
+  if (wheat) {
+    const patches = map.id === 'farms'
+      ? [[0.6, 7.6, 250], [24.2, 7.8, 260], [1.4, 13.6, 230], [24.8, 14.0, 240]]
+      : [[0.8, 12.2, 200], [25.6, 12.6, 210], [2.4, 18.0, 170]];
+    for (const [px, py, size] of patches) {
+      const aspect = wheat.width / wheat.height;
+      const h = size / aspect;
+      ctx.drawImage(wheat.image, wheat.sx, wheat.sy, wheat.width, wheat.height, px * TILE, py * TILE, size, h);
+    }
+  }
+}
+
+function drawCastleWall(ctx: CanvasRenderingContext2D, sim: BattleSim, zoom: number): void {
+  const wall = propImage('prop.wall');
+  if (!wall) return;
+  const footY = tileToWorld(0, CASTLE_WALL_Y).y + 18;
+  const mapW = sim.config.map.width * TILE;
+  const height = fitSource(62, wall.height, zoom);
+  const width = height * (wall.width / wall.height);
+  const step = width * 0.78;
+  for (let x = -width; x < mapW + width; x += step) {
+    const mid = x + width / 2;
+    const gateWorld = tileToWorld(CASTLE_GATE_X[0] + 0.5, CASTLE_WALL_Y).x;
+    if (Math.abs(mid - gateWorld) < 78) continue;
+    ctx.drawImage(wall.image, wall.sx, wall.sy, wall.width, wall.height, x, footY - height, width, height);
+  }
+  const ladder = propImage('prop.ladder');
+  if (ladder) {
+    for (const lx of [4, 8, 12, 19, 23, 27]) {
+      const view = tileToWorld(lx, CASTLE_WALL_Y);
+      drawProp(ctx, ladder, view.x, view.y + 20, 46, zoom);
+    }
+  }
+}
+
+function drawTower(ctx: CanvasRenderingContext2D, x: number, zoom: number): void {
+  const tower = propImage('prop.tower');
+  const view = tileToWorld(x, CASTLE_WALL_Y);
+  contactShadow(ctx, view.x, view.y + 16, 28, 10);
+  if (tower) drawProp(ctx, tower, view.x, view.y + 22, 118, zoom);
+}
+
+function drawGatehouse(ctx: CanvasRenderingContext2D, time: number, zoom: number): void {
+  const gate = propImage('prop.gate');
+  const view = tileToWorld(CASTLE_GATE_X[0] + 0.5, CASTLE_WALL_Y);
+  contactShadow(ctx, view.x, view.y + 18, 70, 16);
+  if (gate) drawProp(ctx, gate, view.x, view.y + 28, 168, zoom);
+  const banner = propImage('prop.bannerEnemy');
+  const wave = Math.sin(time * 3) * 2;
+  if (banner) drawProp(ctx, banner, view.x + 42, view.y - 92 + wave, 40, zoom);
 }
 
 function drawTile(ctx: CanvasRenderingContext2D, prop: PropImage, x: number, y: number, w: number, h: number, zoom: number): void {
@@ -135,38 +204,40 @@ function houseFor(x: number, y: number): PropImage | undefined {
   return propImage(HOUSES[(x + y) % HOUSES.length]) ?? propImage('prop.house');
 }
 
+function treeFor(x: number, y: number): PropImage | undefined {
+  return propImage(TREES[(x * 2 + y) % TREES.length]) ?? propImage('prop.tree');
+}
+
 function drawObstacle(ctx: CanvasRenderingContext2D, x: number, y: number, kind: string, time: number, zoom: number): void {
   const view = tileToWorld(x, y);
   const footX = view.x;
   const footY = view.y + 14;
   if (!battleArtReady()) return;
   if (kind === 'tree') {
-    const tree = propImage((x + y) % 2 === 0 ? 'prop.tree' : 'prop.treeSmall') ?? propImage('prop.tree');
+    const tree = treeFor(x, y);
     contactShadow(ctx, footX, footY, 22, 8);
-    if (tree) drawProp(ctx, tree, footX, footY, 78, zoom);
+    if (tree) drawProp(ctx, tree, footX, footY, 86, zoom);
     return;
   }
   if (kind === 'rock') {
-    const rock = propImage('prop.treeSmall');
+    const bush = propImage('prop.bush') ?? propImage('prop.treeSmall');
     contactShadow(ctx, footX, footY, 16, 6);
-    if (rock) drawProp(ctx, rock, footX, footY, 28, zoom);
+    if (bush) drawProp(ctx, bush, footX, footY, 36, zoom);
     return;
   }
-  if (kind === 'gate' && y !== 10) return;
-  const tower = kind === 'wall' && (y === 2 || y === 20);
-  const key = kind === 'gate' ? 'prop.gate' : tower ? 'prop.tower' : kind === 'wall' ? 'prop.wall' : 'prop.house';
-  const prop = kind === 'building' ? houseFor(x, y) : propImage(key) ?? houseFor(x, y);
-  const want = kind === 'wall' ? (tower ? 78 : 50) : kind === 'gate' ? 118 : 96;
-  contactShadow(ctx, footX, footY + 2, kind === 'wall' ? 28 : 46, kind === 'wall' ? 9 : 14);
+  if (kind === 'fence') {
+    const fence = propImage('prop.fence');
+    if (fence) drawProp(ctx, fence, footX, footY, 28, zoom);
+    return;
+  }
+  const prop = kind === 'building' ? houseFor(x, y) : houseFor(x, y);
+  const want = kind === 'building' ? 108 : 96;
+  contactShadow(ctx, footX, footY + 2, 46, 14);
   if (prop) drawProp(ctx, prop, footX, footY, want, zoom);
-  if (kind === 'building' || kind === 'gate') {
-    const banner = propImage(kind === 'gate' ? 'prop.bannerEnemy' : 'prop.banner');
+  if (kind === 'building') {
+    const banner = propImage('prop.banner');
     const wave = Math.sin(time * 3 + x) * 2;
     if (banner) drawProp(ctx, banner, footX + 18, footY - want + 28 + wave, 36, zoom);
-  }
-  if (kind === 'wall' && (y === 6 || y === 16)) {
-    const ladder = propImage('prop.ladder');
-    if (ladder) drawProp(ctx, ladder, footX + 10, footY, 42, zoom);
   }
 }
 
@@ -200,7 +271,7 @@ function drawUnit(ctx: CanvasRenderingContext2D, sim: BattleSim, unit: Fighter, 
   const view = tileToWorld(unit.x, unit.y);
   const sheet = unitSheet(unit.side, unit.kind);
   const selected = unit.squadId === sim.selected && unit.side === 'player';
-  const wantH = unit.kind === 'boss' || unit.kind === 'hero' ? 62 : unit.kind === 'lancer' ? 58 : 50;
+  const wantH = unit.kind === 'boss' || unit.kind === 'hero' ? 70 : unit.kind === 'lancer' ? 64 : 58;
   ctx.save();
   ctx.globalAlpha = unit.alive ? 1 : Math.max(0, unit.fade);
   contactShadow(ctx, view.x, view.y + 6, unit.kind === 'boss' || unit.kind === 'lancer' ? 18 : 13, 5);
@@ -229,7 +300,7 @@ function drawUnit(ctx: CanvasRenderingContext2D, sim: BattleSim, unit: Fighter, 
     const reach = fallback && unit.swing > 0 ? lunge : lunge * 0.35;
     ctx.save();
     ctx.translate(view.x + Math.cos(angle) * (reach + recoil), view.y + bob + Math.sin(angle) * (reach + recoil));
-    if (unit.hurt > 0) ctx.filter = 'brightness(1.35)';
+    ctx.filter = unit.hurt > 0 ? 'brightness(1.45)' : 'brightness(1.12) saturate(0.92)';
     ctx.drawImage(
       mip.source,
       frame.x * scale,
@@ -266,7 +337,7 @@ export function drawMinimap(ctx: CanvasRenderingContext2D, sim: BattleSim, w: nu
   ctx.fillStyle = '#4d6840';
   ctx.fillRect(2, 2, w - 4, h - 4);
   for (const block of sim.config.map.obstacles) {
-    ctx.fillStyle = block.kind === 'wall' || block.kind === 'building' || block.kind === 'gate' ? '#8a8070' : '#2f4a2c';
+    ctx.fillStyle = block.kind === 'wall' || block.kind === 'tower' || block.kind === 'building' || block.kind === 'gate' ? '#8a8070' : '#2f4a2c';
     ctx.fillRect(block.x * sx, block.y * sy, 3, 3);
   }
   for (const unit of sim.fighters) {

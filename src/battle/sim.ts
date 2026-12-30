@@ -106,18 +106,18 @@ export class BattleSim {
     this.heroId = resolveHeroId(config.hero.id);
     this.relics = resolveRelics(config.items);
     this.abilityCooldowns = heroAbilities(this.heroId).map(() => 0);
-    this.spawn(config.playerSquads, 'player', 7);
+    this.spawn(config.playerSquads, 'player', 19);
     this.fighters.push({
       id: 'hero',
       squadId: 'hero',
       soldierId: config.hero.id,
       side: 'player',
       kind: 'hero',
-      x: 6.2,
-      y: 12,
+      x: 15.6,
+      y: 20.4,
       hp: config.hero.hp,
       maxHp: config.hero.maxHp,
-      facing: 0,
+      facing: 6,
       cooldown: 0,
       alive: config.hero.hp > 0,
       hurt: 0,
@@ -125,7 +125,7 @@ export class BattleSim {
       swing: 0,
       fade: 1,
     });
-    this.spawn(config.enemySquads, 'enemy', 26);
+    this.spawn(config.enemySquads, 'enemy', 11);
     this.selected = config.playerSquads[0]?.id ?? 'hero';
     this.advanceIdleSquads();
     this.applyYablaka();
@@ -200,11 +200,12 @@ export class BattleSim {
     if (!enemyLeft || !playerLeft) this.result = this.buildResult(!enemyLeft && playerLeft);
   }
 
-  private spawn(squads: BattleSquad[], side: Side, originX: number): void {
+  private spawn(squads: BattleSquad[], side: Side, originY: number): void {
     squads.forEach((squad, squadIndex) => {
-      const slots = formationSlots(squad.soldiers.length, formationOf(squad.kind, squad.formation), side === 'player' ? 0 : 4);
+      const slots = formationSlots(squad.soldiers.length, formationOf(squad.kind, squad.formation), side === 'player' ? 6 : 2);
       const midX = slots.reduce((sum, slot) => sum + slot.x, 0) / Math.max(1, slots.length);
       const midY = slots.reduce((sum, slot) => sum + slot.y, 0) / Math.max(1, slots.length);
+      const lane = 15.6 + (squadIndex - (squads.length - 1) / 2) * 3.4;
       squad.soldiers.forEach((soldier, index) => {
         const slot = slots[index] ?? { x: 0, y: 0 };
         this.fighters.push({
@@ -213,11 +214,11 @@ export class BattleSim {
           soldierId: soldier.id,
           side,
           kind: squad.kind,
-          x: originX + slot.x - midX,
-          y: 8 + squadIndex * 2.4 + slot.y - midY,
+          x: lane + slot.x - midX,
+          y: originY + slot.y - midY,
           hp: soldier.hp,
           maxHp: soldier.maxHp,
-          facing: side === 'player' ? 0 : 4,
+          facing: side === 'player' ? 6 : 2,
           cooldown: 0,
           alive: soldier.hp > 0,
           hurt: 0,
@@ -226,7 +227,7 @@ export class BattleSim {
           fade: 1,
         });
       });
-      if (side === 'enemy') this.orders.set(squad.id, { x: originX - 6, y: 8 + squadIndex * 2.2, target: null });
+      if (side === 'enemy') this.orders.set(squad.id, { x: lane, y: originY + 5, target: null });
     });
   }
 
@@ -338,7 +339,7 @@ export class BattleSim {
       const dx = unit.x - block.x;
       const dy = unit.y - block.y;
       const dist = Math.hypot(dx, dy);
-      const radius = block.kind === 'wall' ? 0.7 : 0.85;
+      const radius = block.kind === 'wall' || block.kind === 'tower' ? 0.62 : block.kind === 'fence' ? 0.45 : 0.85;
       if (dist < radius) {
         const push = dist < 0.05 ? 1 : (radius - dist) / Math.max(dist, 0.05);
         unit.x += (dx || 0.1) * push;

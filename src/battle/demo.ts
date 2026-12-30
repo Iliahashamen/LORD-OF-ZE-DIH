@@ -11,11 +11,11 @@ function squad(id: string, kind: UnitKind, count: number, hp: number): BattleSqu
 
 export function demoBattle(districtId: DistrictId): BattleConfig {
   const enemies = districtId === 'hall'
-    ? [squad('e1', 'warrior', 4, 40), squad('e2', 'archer', 3, 28), squad('boss', 'boss', 1, 220)]
-    : [squad('e1', 'pawn', 4, 26), squad('e2', 'warrior', 2, 40)];
+    ? [squad('e1', 'warrior', 8, 40), squad('e2', 'archer', 6, 28), squad('e3', 'pawn', 6, 26), squad('boss', 'boss', 1, 220)]
+    : [squad('e1', 'pawn', 8, 26), squad('e2', 'warrior', 6, 40), squad('e3', 'archer', 4, 28)];
   return {
     districtId,
-    playerSquads: [squad('p1', 'warrior', 4, 46), squad('p2', 'archer', 3, 30), squad('p3', 'pawn', 4, 28)],
+    playerSquads: [squad('p1', 'warrior', 8, 46), squad('p2', 'archer', 6, 30), squad('p3', 'pawn', 8, 28), squad('p4', 'lancer', 4, 52)],
     hero: { id: 'king-pupsik', name: 'KING PUPSIK', hp: 110, maxHp: 110 },
     items: ['ring'],
     enemySquads: enemies,

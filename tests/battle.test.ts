@@ -24,18 +24,21 @@ describe('top-down battle', () => {
   it('advances warriors and pawns toward the enemy instead of the left edge', () => {
     const sim = new BattleSim(demoBattle('farms'));
     const start = sim.fighters.filter((unit) => unit.side === 'player' && (unit.kind === 'warrior' || unit.kind === 'pawn'));
-    const startX = start.reduce((sum, unit) => sum + unit.x, 0) / start.length;
+    const startY = start.reduce((sum, unit) => sum + unit.y, 0) / start.length;
     for (let i = 0; i < 30; i++) sim.tick(0.05);
     const later = sim.fighters.filter((unit) => unit.alive && unit.side === 'player' && (unit.kind === 'warrior' || unit.kind === 'pawn'));
-    const laterX = later.reduce((sum, unit) => sum + unit.x, 0) / later.length;
-    expect(laterX).toBeGreaterThan(startX + 1);
-    expect(Math.min(...later.map((unit) => unit.x))).toBeGreaterThan(3);
+    const laterY = later.reduce((sum, unit) => sum + unit.y, 0) / later.length;
+    expect(laterY).toBeLessThan(startY - 1);
+    expect(Math.max(...later.map((unit) => unit.y))).toBeLessThan(22);
   });
 
   it('ships a wall and gate on the Town Hall map', () => {
     const map = battleMapFor('hall');
     expect(map.obstacles.some((item) => item.kind === 'wall')).toBe(true);
     expect(map.obstacles.some((item) => item.kind === 'gate')).toBe(true);
+    const wallYs = new Set(map.obstacles.filter((item) => item.kind === 'wall' || item.kind === 'tower' || item.kind === 'gate').map((item) => item.y));
+    expect(wallYs.size).toBe(1);
+    expect(map.obstacles.filter((item) => item.kind === 'gate').every((item) => item.x === 15 || item.x === 16)).toBe(true);
   });
 
   it('lets a scripted army win Farms and reports the result contract', () => {

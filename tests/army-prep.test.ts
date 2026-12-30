@@ -4,9 +4,7 @@ import { demoContext, openSession, sessionFood, toggleItem, toggleSquad, tryFigh
 describe('army prep session', () => {
   it('caps Farms at three squads and counts food', () => {
     let session = openSession('rizhon-farms', demoContext('humans'));
-    session = toggleSquad(session, 'militia');
-    session = toggleSquad(session, 'swordsmen');
-    session = toggleSquad(session, 'archers');
+    expect(session.selected.map((squad) => squad.unitId)).toEqual(['militia', 'swordsmen', 'archers']);
     expect(session.selected).toHaveLength(3);
     expect(sessionFood(session)).toBe(5);
     session = toggleSquad(session, 'spearmen');
@@ -16,6 +14,8 @@ describe('army prep session', () => {
 
   it('lets the Castle gate take four squads and two relics', () => {
     let session = openSession('castle-gate', demoContext('orcs'));
+    expect(session.selected).toHaveLength(4);
+    session = { ...session, selected: [] };
     for (const unit of ['grunts', 'axeThrowers', 'brutes', 'wolfRiders'] as const) {
       session = toggleSquad(session, unit);
     }
@@ -35,7 +35,8 @@ describe('army prep session', () => {
   });
 
   it('refuses Fight with an empty army', () => {
-    const fight = tryFight(openSession('farms', demoContext('humans')));
+    const session = { ...openSession('farms', demoContext('humans')), selected: [] };
+    const fight = tryFight(session);
     expect(fight.loadout).toBeNull();
     expect(fight.session.note).toBe('needSquad');
   });

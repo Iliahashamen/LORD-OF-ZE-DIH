@@ -12,7 +12,7 @@ import type { ArmyPrepLoadout, PlayableFactionId, RelicId, SquadCard, UnitId } f
 import { makeSquadCard } from './data/army';
 
 const UNIT_OF: Record<PlayableFactionId, Record<SquadType, UnitId>> = {
-  humans: { infantry: 'militia', archers: 'archers', lancers: 'spearmen', cavalry: 'knights' },
+  humans: { infantry: 'swordsmen', archers: 'archers', lancers: 'spearmen', cavalry: 'knights' },
   orcs: { infantry: 'grunts', archers: 'axeThrowers', lancers: 'brutes', cavalry: 'wolfRiders' },
 };
 

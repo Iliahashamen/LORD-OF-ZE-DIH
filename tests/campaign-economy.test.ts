@@ -11,7 +11,7 @@ describe('campaign economy', () => {
     const state = freshCampaign();
     expect(state.resources).toEqual(START);
     expect(state.roster.squads).toHaveLength(3);
-    expect(livingCount(state)).toBe(10);
+    expect(livingCount(state)).toBe(18);
     expect(nextDistrict(state)).toBe('farms');
     expect(districtStatus(state, 'hall')).toBe('locked');
   });

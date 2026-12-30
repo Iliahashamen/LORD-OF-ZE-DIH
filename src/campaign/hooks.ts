@@ -19,7 +19,7 @@ import type { ArmyPrepContext } from '../army-prep/state';
 import type { BattleResult, CampaignState, DistrictId, Squad, SquadType } from './types';
 
 const UNIT_OF: Record<PlayableFactionId, Record<SquadType, UnitId>> = {
-  humans: { infantry: 'militia', archers: 'archers', lancers: 'spearmen', cavalry: 'knights' },
+  humans: { infantry: 'swordsmen', archers: 'archers', lancers: 'spearmen', cavalry: 'knights' },
   orcs: { infantry: 'grunts', archers: 'axeThrowers', lancers: 'wolfRiders', cavalry: 'brutes' },
 };
 

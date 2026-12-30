@@ -59,12 +59,25 @@ export function demoContext(faction: PlayableFactionId = 'humans'): ArmyPrepCont
   };
 }
 
+export function defaultArmy(ctx: ArmyPrepContext, districtRaw: string): SquadCard[] {
+  const cap = armyCapForDistrict(districtRaw);
+  const picked: SquadCard[] = [];
+  const seen = new Set<string>();
+  for (const squad of ctx.roster) {
+    if (picked.length >= cap) break;
+    if (squad.count <= 0 || seen.has(squad.unitId)) continue;
+    seen.add(squad.unitId);
+    picked.push({ ...squad });
+  }
+  return picked;
+}
+
 export function openSession(districtRaw: string, ctx: ArmyPrepContext = demoContext()): ArmyPrepSession {
   const districtId = resolveDistrictId(districtRaw);
   return {
     districtId,
     ctx,
-    selected: [],
+    selected: defaultArmy(ctx, districtId),
     heroId: ctx.heroId,
     items: ctx.items.slice(0, 2),
     note: '',

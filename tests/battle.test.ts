@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { demoBattle } from '../src/battle/demo';
+import { buildBattleConfig } from '../src/data/battleConfig';
+import { defaultHeroId } from '../src/data/heroes';
+import { demoContext, openSession, tryFight } from '../src/army-prep/state';
+import { freshCampaign } from '../src/campaign/state';
+import { armyPrepContext } from '../src/campaign/hooks';
 import { facing8, tileToWorld, worldToTile } from '../src/render/projection';
 import { battleMapFor } from '../src/battle/maps';
 import { BattleSim, formationSlots } from '../src/battle/sim';
@@ -40,6 +45,40 @@ describe('top-down battle', () => {
     expect(wallYs.size).toBe(1);
     expect(map.obstacles.filter((item) => item.kind === 'gate').every((item) => item.x === 15 || item.x === 16)).toBe(true);
   });
+
+  it('lets a first-time default army win Farms without extra orders', () => {
+    const fight = tryFight(openSession('farms', demoContext('humans')));
+    expect(fight.battle).toBeTruthy();
+    const built = fight.battle!;
+    const sim = new BattleSim({
+      districtId: 'farms',
+      playerSquads: built.playerSquads.map((squad) => ({ id: squad.id, kind: squad.kind, soldiers: squad.soldiers })),
+      enemySquads: built.enemySquads.map((squad) => ({ id: squad.id, kind: squad.kind, soldiers: squad.soldiers })),
+      hero: { id: 'king-pupsik', name: built.hero.name, hp: built.hero.hp, maxHp: built.hero.maxHp },
+      items: [],
+      map: battleMapFor('farms'),
+    });
+    for (let i = 0; i < 12000 && !sim.result; i++) sim.tick(0.05);
+    expect(sim.result?.won).toBe(true);
+    expect(sim.result?.duration).toBeLessThan(600);
+
+    const campaign = freshCampaign('humans');
+    const prep = tryFight(openSession('farms', armyPrepContext(campaign, 'humans')));
+    expect(prep.loadout?.squads).toHaveLength(3);
+    const campaignBattle = buildBattleConfig(prep.loadout!, 'humans');
+    const campaignSim = new BattleSim({
+      districtId: 'farms',
+      playerSquads: campaignBattle.playerSquads.map((squad) => ({ id: squad.id, kind: squad.kind, soldiers: squad.soldiers })),
+      enemySquads: campaignBattle.enemySquads.map((squad) => ({ id: squad.id, kind: squad.kind, soldiers: squad.soldiers })),
+      hero: { id: 'king-pupsik', name: campaignBattle.hero.name, hp: campaignBattle.hero.hp, maxHp: campaignBattle.hero.maxHp },
+      items: [],
+      map: battleMapFor('farms'),
+    });
+    for (let i = 0; i < 12000 && !campaignSim.result; i++) campaignSim.tick(0.05);
+    expect(campaignSim.result?.won).toBe(true);
+    expect(campaignSim.result?.duration).toBeLessThan(600);
+    expect(defaultHeroId('humans')).toBe('kingPupsik');
+  }, 20000);
 
   it('lets a scripted army win Farms and reports the result contract', () => {
     const sim = new BattleSim(demoBattle('farms'));

@@ -115,7 +115,7 @@ describe('button labels stay on one line', () => {
             await clickSel(page, '.prep-fight');
           }
         }
-        await page.waitForSelector('.bt-bottom', { timeout: 8000, state: 'attached' });
+        await page.waitForSelector('.bt-bottom', { timeout: 20000, state: 'visible' });
         await check('battle');
         await page.close();
         expect(screens).toEqual([]);

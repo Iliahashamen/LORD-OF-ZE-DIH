@@ -123,7 +123,7 @@ function renderUi(): void {
       ${hintHtml()}`;
   } else if (screen === 'result' && battle) {
     const stars = battle.result === 'win' ? (battle.lives >= 18 ? 3 : battle.lives >= 10 ? 2 : 1) : 0;
-    ui.innerHTML = `<div class="screen"><div class="menu-card panel result-ring ${battle.result === 'win' ? '' : 'lose'}"><div class="result-word">${battle.result === 'win' ? t('end.victorious') : t('end.defeated')}</div><p>${battle.result === 'win' ? t('td.announceWin') : t('td.announceLose')}</p><p>${t('td.lives')} ${battle.lives} · ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p>${dropNote ? `<p>${dropNote}</p>` : ''}<button data-act="town">${t('menu.back')}</button></div></div>`;
+    ui.innerHTML = `<div class="screen"><div class="menu-card panel td-result"><div class="result-ring ${battle.result === 'win' ? '' : 'lose'}"><div class="result-word">${battle.result === 'win' ? t('end.victorious') : t('end.defeated')}</div></div><p>${battle.result === 'win' ? t('td.announceWin') : t('td.announceLose')}</p><p>${t('td.lives')} ${battle.lives} · ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p>${dropNote ? `<p>${dropNote}</p>` : ''}<button data-act="town">${t('menu.back')}</button></div></div>`;
   }
   ui.querySelectorAll<HTMLElement>('[data-act]').forEach((el) => el.addEventListener('click', () => act(el.dataset.act!)));
   ui.querySelectorAll<HTMLInputElement>('[data-set]').forEach((el) => el.addEventListener('input', () => {

@@ -1,4 +1,5 @@
 import { drawLayer, drawMap, drawSprite, hasArt } from './art';
+import { drawFittedText } from '../ui/fit-text';
 import { drawTilemap } from './tilemap';
 import type { Battle, Faction } from './battle';
 import { distanceToPath, placeCheck, pointOnPath, type BattleMap } from './path';
@@ -577,10 +578,9 @@ export function drawBattleScene(
     ctx.lineTo(shot.tx * sx, shot.ty * sy);
     ctx.stroke();
   }
-  ctx.fillStyle = '#ffe08a';
-  ctx.font = '16px "Lozd Pixel", monospace';
-  ctx.textAlign = 'center';
-  for (const item of battle.floats) ctx.fillText(item.text, item.x * sx, item.y * sy - 22 - (0.7 - item.life) * 16);
+  for (const item of battle.floats) {
+    drawFittedText(ctx, item.text, item.x * sx - 40, item.y * sy - 36 - (0.7 - item.life) * 16, 80, 22, 'light', 'Lozd Pixel', 16, 2);
+  }
 
   if (placing || targeting) {
     const check = placing ? placeCheck(map, ghost.x, ghost.y, battle.towers) : { ok: true };

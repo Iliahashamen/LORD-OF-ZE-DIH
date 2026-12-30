@@ -1,4 +1,4 @@
-import { paintPixelTitles } from './pixel-text';
+import { paintFittedText } from './fit-text';
 
 type Slice = { top: number; right: number; bottom: number; left: number };
 
@@ -207,7 +207,7 @@ const SELECTOR = [
 
 export function paintUi(root: ParentNode): void {
   root.querySelectorAll<HTMLElement>(SELECTOR).forEach((el) => paintElement(el));
-  paintPixelTitles(root);
+  paintFittedText(root);
 }
 
 let watching = false;

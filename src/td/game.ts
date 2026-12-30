@@ -2,6 +2,7 @@ import { loadSettings, storeSettings, type Settings } from '../save/storage';
 import { getLang, setLang, t, type MsgKey } from '../i18n';
 import { AudioEngine } from '../audio/engine';
 import { paintUi, watchUi } from '../ui/nine';
+import { drawFittedText } from '../ui/fit-text';
 import { applyUiTheme } from '../ui/theme';
 import { drawMap, drawSprite, loadArt } from './art';
 import { biomeForTown, drawBattleScene, drawOverview, finishFrame, paintGround, paintKeep, paintSpot, paintTree, paintWorldFallback } from './scene';
@@ -611,18 +612,12 @@ function drawWorld(time: number): void {
     }
     if (detail > 0.05) {
       ctx.globalAlpha = detail;
-      ctx.font = '16px "Lozd Pixel", monospace';
-      ctx.textAlign = 'center';
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = '#1a3040';
-      ctx.fillStyle = '#f3e6c8';
       const labelY = town.y + 188;
-      ctx.strokeText(townLabel(town.id), town.x, labelY);
-      ctx.fillText(townLabel(town.id), town.x, labelY);
+      const name = townLabel(town.id);
+      drawFittedText(ctx, name, town.x - 160, labelY - 18, 320, 28, 'light', 'Lozd Pixel', 16, 4);
       if (!open) {
         const lock = town.locked ? t('menu.comingSoon') : t('td.locked');
-        ctx.strokeText(lock, town.x, labelY + 28);
-        ctx.fillText(lock, town.x, labelY + 28);
+        drawFittedText(ctx, lock, town.x - 160, labelY + 12, 320, 28, 'light', 'Lozd Pixel', 16, 4);
       }
       ctx.globalAlpha = 1;
     }
@@ -662,11 +657,9 @@ function drawTown(time: number): void {
       ctx.arc(x, y, 36 + Math.sin(time * 4) * 3, 0, Math.PI * 2);
       ctx.stroke();
     }
-    ctx.fillStyle = '#f6ead0';
-    ctx.font = '16px "Lozd Pixel", monospace';
-    ctx.textAlign = 'center';
     const order = town.spots.indexOf(spot) + 1;
-    ctx.fillText(open || owned ? `${order} ${t(`td.spot.${spot.id}` as MsgKey)}` : t('td.locked'), x, y + 48);
+    const spotLabel = open || owned ? `${order} ${t(`td.spot.${spot.id}` as MsgKey)}` : t('td.locked');
+    drawFittedText(ctx, spotLabel, x - 120, y + 28, 240, 28, 'light', 'Lozd Pixel', 16, 4);
   }
   ctx.restore();
   finishFrame(ctx, window.innerWidth, window.innerHeight);

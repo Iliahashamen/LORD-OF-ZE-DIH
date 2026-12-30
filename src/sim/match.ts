@@ -29,6 +29,9 @@ import {
   FIRE_ARROW_DPS,
   FIRE_ARROW_BURN,
   FLING_GRAVITY,
+  GEM_INCOME_PERIOD,
+  TIMELINE_PERIOD,
+  POWERS,
   ECO_MAX_LEVEL,
   HIGH_GROUND_DELTA,
   HIGH_GROUND_RANGE,
@@ -50,7 +53,7 @@ import {
   counterMultiplier,
   xpForLevel,
 } from '../data/balance';
-import type { BuildingKind, FactionId, ItemId, TeamId, UnitKind, UpgradeId } from '../data/ids';
+import type { BuildingKind, FactionId, ItemId, PowerId, TeamId, UnitKind, UpgradeId } from '../data/ids';
 import { itemById } from '../data/items';
 import { generateValley, heightAt, isWalkableTerrain, terrainAt, worldToCell, type ValleyMap } from '../data/map';
 import { NavGrid } from './path';
@@ -88,6 +91,9 @@ export class Match {
   fogVisible: Uint8Array;
   fogExplored: Uint8Array;
   treesChanged = 0;
+  private gemClock = 0;
+  private timelineClock = 0;
+  private reveals: { team: TeamId; x: number; z: number; radius: number; until: number }[] = [];
   private nextId = 1;
   private gatherClock = 0;
   private crystalClock = 0;
@@ -112,8 +118,8 @@ export class Match {
     this.fogVisible = new Uint8Array(MAP_CELLS * MAP_CELLS);
     this.fogExplored = new Uint8Array(MAP_CELLS * MAP_CELLS);
     this.players = [
-      { team: 0, faction: config.playerFaction, gold: START_GOLD, gems: START_GEMS, upgrades: [], items: [], heroId: null, heroDead: false, isAI: false },
-      { team: 1, faction: config.enemyFaction, gold: START_GOLD, gems: START_GEMS, upgrades: [], items: [], heroId: null, heroDead: false, isAI: true },
+      { team: 0, faction: config.playerFaction, gold: START_GOLD, gems: START_GEMS, upgrades: [], items: [], heroId: null, heroDead: false, isAI: false, powerCd: { volley: 0, heal: 0, reveal: 0, summon: 0 } },
+      { team: 1, faction: config.enemyFaction, gold: START_GOLD, gems: START_GEMS, upgrades: [], items: [], heroId: null, heroDead: false, isAI: true, powerCd: { volley: 0, heal: 0, reveal: 0, summon: 0 } },
     ];
     this.stats = {
       time: 0,
@@ -122,10 +128,14 @@ export class Match {
       unitsTrained: [0, 0],
       buildingsLost: [0, 0],
       kills: [0, 0],
+      timeline: [],
     };
+    this.sampleTimeline();
     this.aiWaveAt = DIFFICULTY[config.difficulty].gracePeriod;
     this.spawnStart();
     this.updateFog();
+    this.stats.timeline = [];
+    this.sampleTimeline();
   }
 
   building(id: number): Building | undefined {
@@ -203,6 +213,8 @@ export class Match {
         return this.useItem(team, cmd.item ?? 'yablaka');
       case 'ability':
         return this.castAbility(team, cmd.slot ?? 0, cmd.x, cmd.z, cmd.targetId);
+      case 'power':
+        return this.castPower(team, cmd.power ?? 'volley', cmd.x, cmd.z);
       default:
         return false;
     }
@@ -217,7 +229,14 @@ export class Match {
     this.attackAlert[1] = Math.max(0, this.attackAlert[1] - dt);
     this.gatherClock += dt;
     this.crystalClock += dt;
+    this.gemClock += dt;
+    this.timelineClock += dt;
     this.aiClock += dt;
+    for (const player of this.players) {
+      for (const power of Object.keys(player.powerCd) as PowerId[]) {
+        player.powerCd[power] = Math.max(0, player.powerCd[power] - dt);
+      }
+    }
 
     this.rebuildHash();
     this.tickConstruction(dt);
@@ -239,6 +258,10 @@ export class Match {
     }
 
     this.updateFog();
+    if (this.timelineClock >= TIMELINE_PERIOD) {
+      this.timelineClock = 0;
+      this.sampleTimeline();
+    }
     this.checkEnd();
   }
 
@@ -343,7 +366,12 @@ export class Match {
       unit.flingVz ??= 0;
       unit.airborne ??= 0;
       unit.flingY ??= 0;
+      unit.beast ??= false;
     }
+    for (const player of match.players) {
+      player.powerCd ??= { volley: 0, heal: 0, reveal: 0, summon: 0 };
+    }
+    match.stats.timeline ??= [];
     if (data.trees) {
       for (let i = 0; i < match.map.trees.length; i++) match.map.trees[i].alive = data.trees[i] !== false;
     }
@@ -453,6 +481,7 @@ export class Match {
       flingVz: 0,
       airborne: 0,
       flingY: 0,
+      beast: false,
       command: UNIT_STATS[faction][kind].cap,
       bannerBearer: false,
       armorTier: 1,
@@ -822,6 +851,71 @@ export class Match {
         this.events.push({ type: 'gem', team, amount, x: node.x, z: node.z });
       }
     }
+    if (this.gemClock >= GEM_INCOME_PERIOD) {
+      this.gemClock = 0;
+      const hall = this.buildings.find((b) => b.alive && b.team === 0 && b.kind === 'townhall');
+      if (hall) {
+        this.players[0].gems += 1;
+        this.stats.gemsGathered[0] += 1;
+        this.events.push({ type: 'gem', team: 0, amount: 1, x: hall.x, z: hall.z });
+      }
+    }
+  }
+
+  powersHud(team: TeamId): { id: PowerId; gems: number; cooldown: number; left: number }[] {
+    return (Object.keys(POWERS) as PowerId[]).map((id) => ({
+      id,
+      gems: POWERS[id].gems,
+      cooldown: POWERS[id].cooldown,
+      left: this.players[team].powerCd[id],
+    }));
+  }
+
+  private sampleTimeline(): void {
+    this.stats.timeline.push({
+      t: this.time,
+      gold: [this.stats.goldGathered[0], this.stats.goldGathered[1]],
+      gems: [this.stats.gemsGathered[0], this.stats.gemsGathered[1]],
+      army: [this.unitUsed(0), this.unitUsed(1)],
+      kills: [this.stats.kills[0], this.stats.kills[1]],
+    });
+    if (this.stats.timeline.length > 360) this.stats.timeline.shift();
+  }
+
+  private castPower(team: TeamId, power: PowerId, x?: number, z?: number): boolean {
+    const player = this.players[team];
+    const def = POWERS[power];
+    if (!def || player.powerCd[power] > 0 || player.gems < def.gems) return false;
+    const hall = this.buildings.find((b) => b.alive && b.team === team && b.kind === 'townhall');
+    const cx = x ?? hall?.x ?? 0;
+    const cz = z ?? hall?.z ?? 0;
+    player.gems -= def.gems;
+    player.powerCd[power] = def.cooldown;
+    if (power === 'volley') {
+      for (const unit of this.units) {
+        if (!unit.alive || unit.team === team) continue;
+        if (Math.hypot(unit.x - cx, unit.z - cz) <= def.radius) this.hurt(unit, 28, { team, kind: 'archer', faction: player.faction, soften: 0 } as Unit);
+      }
+      this.events.push({ type: 'hit', x: cx, z: cz, amount: 28, fire: false });
+    } else if (power === 'heal') {
+      for (const unit of this.units) {
+        if (!unit.alive || unit.team !== team) continue;
+        if (Math.hypot(unit.x - cx, unit.z - cz) <= def.radius) unit.hp = Math.min(unit.maxHp, unit.hp + 46);
+      }
+    } else if (power === 'reveal') {
+      this.reveals.push({ team, x: cx, z: cz, radius: def.radius, until: this.time + 8 });
+      this.updateFog();
+    } else {
+      const beast = this.spawnUnit(team, 'heavy', cx, cz);
+      beast.beast = true;
+      beast.command = 0;
+      beast.maxHp = Math.round(beast.maxHp * 2.4);
+      beast.hp = beast.maxHp;
+      beast.bannerBearer = true;
+    }
+    this.events.push({ type: 'power', team, power, x: cx, z: cz });
+    this.events.push({ type: 'notify', key: `notify.power.${power}` });
+    return true;
   }
 
   private tickUnits(dt: number): void {
@@ -905,7 +999,7 @@ export class Match {
     u.facing = Math.atan2(prey.x - u.x, prey.z - u.z);
     if (u.cooldown > 0) return;
     const fire = this.hasFire(u);
-    let dmg = stats.damage * (1 + (u.level - 1) * 0.08);
+    let dmg = stats.damage * (1 + (u.level - 1) * 0.08) * (u.beast ? 1.8 : 1);
     if (u.command === 1 && stats.members > 1) dmg /= stats.members;
     if (u.bannerBearer) dmg *= 1.12;
     if (u.rallyBuff > 0) dmg *= 1.3;
@@ -1379,6 +1473,10 @@ export class Match {
         }
       }
     };
+    for (const spot of this.reveals) {
+      if (spot.team === 0 && spot.until > this.time) reveal(spot.x, spot.z, spot.radius);
+    }
+    this.reveals = this.reveals.filter((spot) => spot.until > this.time);
     for (const u of this.units) if (u.alive && u.team === 0) reveal(u.x, u.z, this.sight(u));
     for (const b of this.buildings) {
       if (!b.alive || b.team !== 0) continue;

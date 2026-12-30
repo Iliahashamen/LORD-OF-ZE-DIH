@@ -1,4 +1,4 @@
-import type { BuildingKind, Difficulty, FactionId, UnitKind, UpgradeId } from './ids';
+import type { BuildingKind, Difficulty, FactionId, PowerId, UnitKind, UpgradeId } from './ids';
 
 export const TICK = 0.05;
 export const MAP_CELLS = 80;
@@ -39,6 +39,15 @@ export const BURN_TIME = 3.2;
 export const FIRE_ARROW_DPS = 8;
 export const FIRE_ARROW_BURN = 4.4;
 export const FLING_GRAVITY = 18;
+export const GEM_INCOME_PERIOD = 28;
+export const TIMELINE_PERIOD = 2;
+
+export const POWERS: Record<PowerId, { gems: number; cooldown: number; radius: number }> = {
+  volley: { gems: 4, cooldown: 26, radius: 8 },
+  heal: { gems: 3, cooldown: 22, radius: 9 },
+  reveal: { gems: 2, cooldown: 18, radius: 20 },
+  summon: { gems: 8, cooldown: 55, radius: 4 },
+};
 export const HIGH_GROUND_RANGE = 1.18;
 export const HIGH_GROUND_DELTA = 0.55;
 

@@ -36,6 +36,7 @@ let setup = { playerFaction: 'humans' as FactionId, enemyFaction: 'orcs' as Fact
 let buildKind: BuildingKind | null = null;
 let freeBuild: BuildingKind | null = null;
 let abilityAim: 0 | 1 | null = null;
+let powerAim: 'volley' | 'heal' | 'reveal' | 'summon' | null = null;
 let groups = new Map<string, number[]>();
 let toastTimer = 0;
 let powerAnnounced = false;
@@ -234,6 +235,12 @@ function selectAt(cx: number, cy: number, additive: boolean): void {
     abilityAim = null;
     return;
   }
+  if (powerAim !== null) {
+    const ok = match.issue(0, { type: 'power', power: powerAim, x: ground.x, z: ground.z });
+    if (!ok) toast(t('notify.powerWait'));
+    powerAim = null;
+    return;
+  }
   let best: { id: number; d: number } | null = null;
   for (const u of match.units) {
     if (!u.alive || u.team !== 0 || u.npc) continue;
@@ -385,6 +392,12 @@ function onKey(key: string, ctrl: boolean): void {
     issue({ type: 'stance' });
     return;
   }
+  const powers: Record<string, 'volley' | 'heal' | 'reveal' | 'summon'> = { z: 'volley', x: 'heal', n: 'reveal', u: 'summon' };
+  if (powers[key]) {
+    powerAim = powers[key];
+    toast(t(`power.${powers[key]}` as MsgKey));
+    return;
+  }
   if (hot[key]) {
     if (hot[key] === 'wall' || hot[key] === 'gate' || hot[key] === 'tower' || hot[key] === 'catapult') freeBuild = hot[key];
     else buildKind = hot[key];
@@ -476,6 +489,7 @@ function handleEvents(): void {
       toast(t('notify.heroLevel'));
     }
     else if (ev.type === 'underAttack') { audio.play('alert'); toast(t('notify.underAttack'), true); }
+    else if (ev.type === 'power' && ev.team === 0) emitGameCue('levelup', { x: ev.x, z: ev.z, kind: ev.power });
     else if (ev.type === 'notify' && ev.key) toast(t(ev.key as MsgKey));
     else if (ev.type === 'end') {
       audio.play(ev.winner === 0 ? 'victory' : 'defeat');

@@ -28,4 +28,6 @@ export type ItemId =
 
 export type UpgradeId = 'fireSwords' | 'fireArrows';
 
+export type PowerId = 'volley' | 'heal' | 'reveal' | 'summon';
+
 export type TerrainKind = 'grass' | 'forest' | 'water' | 'bridge' | 'ford' | 'mountain';

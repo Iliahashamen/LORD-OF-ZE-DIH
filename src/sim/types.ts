@@ -1,4 +1,4 @@
-import type { BuildingKind, Difficulty, FactionId, ItemId, TeamId, UnitKind, UpgradeId } from '../data/ids';
+import type { BuildingKind, Difficulty, FactionId, ItemId, PowerId, TeamId, UnitKind, UpgradeId } from '../data/ids';
 
 export type OrderKind = 'idle' | 'move' | 'attack' | 'attackMove' | 'gather' | 'build';
 
@@ -83,6 +83,7 @@ export interface Unit {
   flingVz: number;
   airborne: number;
   flingY: number;
+  beast: boolean;
 }
 
 export type FogState = 'hidden' | 'explored' | 'visible';
@@ -115,6 +116,15 @@ export interface PlayerState {
   heroId: number | null;
   heroDead: boolean;
   isAI: boolean;
+  powerCd: Record<PowerId, number>;
+}
+
+export interface StatSample {
+  t: number;
+  gold: [number, number];
+  gems: [number, number];
+  army: [number, number];
+  kills: [number, number];
 }
 
 export interface MatchStats {
@@ -124,6 +134,7 @@ export interface MatchStats {
   unitsTrained: [number, number];
   buildingsLost: [number, number];
   kills: [number, number];
+  timeline: StatSample[];
 }
 
 export type GameEvent =
@@ -133,6 +144,7 @@ export type GameEvent =
   | { type: 'hit'; x: number; z: number; amount: number; fire: boolean }
   | { type: 'shot'; x: number; z: number; kind: 'arrow' | 'tower' | 'fire' | 'sword' }
   | { type: 'fling'; id: number; x: number; z: number; force: number }
+  | { type: 'power'; team: TeamId; power: PowerId; x: number; z: number }
   | { type: 'death'; id: number; x: number; z: number; building: boolean }
   | { type: 'built'; id: number; x: number; z: number }
   | { type: 'placed'; id: number }
@@ -165,7 +177,8 @@ export interface Command {
     | 'useItem'
     | 'recruitHero'
     | 'rally'
-    | 'stop';
+    | 'stop'
+    | 'power';
   ids?: number[];
   x?: number;
   z?: number;
@@ -177,4 +190,5 @@ export interface Command {
   upgrade?: UpgradeId;
   slot?: 0 | 1;
   item?: ItemId;
+  power?: PowerId;
 }

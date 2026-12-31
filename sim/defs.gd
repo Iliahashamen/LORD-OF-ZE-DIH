@@ -8,9 +8,9 @@ const START_RES := {"gold": 320, "food": 120, "wood": 190, "stone": 90}
 ## size: soldiers per squad. r: body radius. siege: multiplier against buildings.
 ## kb: knockback strength. pop: population used by the squad.
 const UNITS := {
-	# DYSON and ILLYOS, the builder (his kind is still called v_builder)
+	# DYSON and the builders. The first one is ILLYOS; the others look just like him.
 	"dyson": {"team": 0, "sprite": "dyson", "size": 1, "hp": 900, "atk": 46, "armor": 9, "range": 0, "speed": 96, "cd": 1.1, "r": 13, "kb": 30, "siege": 0.8, "hero": true, "scale": 1.18},
-	"v_builder": {"team": 0, "sprite": "illyos", "size": 1, "hp": 300, "atk": 6, "armor": 2, "range": 0, "speed": 96, "cd": 1.4, "r": 9, "worker": true},
+	"v_builder": {"team": 0, "sprite": "illyos", "size": 1, "hp": 300, "atk": 6, "armor": 2, "range": 0, "speed": 96, "cd": 1.4, "r": 9, "worker": true, "cost": {"gold": 60, "food": 30}, "time": 10.0, "pop": 0},
 	# Human squads
 	"footmen": {"team": 0, "sprite": "swordsman", "size": 12, "hp": 95, "atk": 13, "armor": 3, "range": 0, "speed": 82, "cd": 1.1, "r": 9, "cost": {"gold": 80, "food": 45}, "time": 13.0, "pop": 12},
 	"archers": {"team": 0, "sprite": "archer", "size": 10, "hp": 62, "atk": 14, "armor": 1, "range": 330, "speed": 82, "cd": 1.7, "r": 9, "cost": {"gold": 100, "food": 40, "wood": 25}, "time": 15.0, "pop": 10},
@@ -44,7 +44,7 @@ const UNITS := {
 ## w,h: footprint in px (centered on the building's base point). Production is per 10 s by tier.
 ## unlock: district that must be captured first.
 const BUILDINGS := {
-	"camp": {"sprite": "camp", "w": 170, "h": 90, "hp": 8000, "radius": 680, "pop": 40, "prod": {"gold": [10, 15, 20], "food": [5, 7, 9], "wood": [5, 7, 9], "stone": [3, 5, 7]}, "trains": [], "cost": {"gold": 200, "wood": 150, "stone": 100}, "shoot": {"atk": 24, "range": 360, "cd": 0.9}},
+	"camp": {"sprite": "camp", "w": 170, "h": 90, "hp": 8000, "radius": 680, "pop": 40, "prod": {"gold": [10, 15, 20], "food": [5, 7, 9], "wood": [5, 7, 9], "stone": [3, 5, 7]}, "trains": ["v_builder"], "cost": {"gold": 200, "wood": 150, "stone": 100}, "shoot": {"atk": 24, "range": 360, "cd": 0.9}},
 	"house": {"sprite": "house", "w": 96, "h": 64, "hp": 700, "radius": 0, "cost": {"gold": 60, "wood": 40}, "time": 7.0, "pop": 14},
 	"goldmine": {"works": "gold", "sprite": "goldmine", "w": 116, "h": 70, "hp": 900, "radius": 150, "cost": {"gold": 90, "wood": 60}, "time": 9.0, "prod": {"gold": [13, 22, 34]}},
 	"farm": {"works": "food", "sprite": "farm", "w": 190, "h": 110, "hp": 700, "radius": 160, "cost": {"gold": 70, "wood": 30}, "time": 7.0, "prod": {"food": [14, 23, 34]}},
@@ -55,7 +55,7 @@ const BUILDINGS := {
 	"tower": {"sprite": "tower", "w": 62, "h": 46, "hp": 1300, "radius": 330, "cost": {"gold": 90, "wood": 30, "stone": 60}, "time": 9.0, "unlock": "farms", "shoot": {"atk": 26, "range": 330, "cd": 1.1}},
 	"siegeyard": {"from": 1, "sprite": "siegeyard", "w": 150, "h": 84, "hp": 1300, "radius": 0, "cost": {"gold": 180, "wood": 110, "stone": 70}, "time": 13.0, "trains": ["knights", "catapult"]},
 	"smithy": {"sprite": "smithy", "w": 124, "h": 76, "hp": 1100, "radius": 0, "cost": {"gold": 160, "wood": 60, "stone": 60}, "time": 11.0, "unlock": "market", "smith": true},
-	"humanhall": {"sprite": "humanhall", "w": 250, "h": 130, "hp": 6000, "radius": 700, "pop": 100, "prod": {"gold": [20, 30, 42]}, "trains": ["footmen", "archers", "pikemen", "knights", "catapult"], "cost": {"gold": 350, "wood": 200, "stone": 200}, "shoot": {"atk": 30, "range": 380, "cd": 0.8}},
+	"humanhall": {"sprite": "humanhall", "w": 250, "h": 130, "hp": 6000, "radius": 700, "pop": 100, "prod": {"gold": [20, 30, 42]}, "trains": ["v_builder", "footmen", "archers", "pikemen", "knights", "catapult"], "cost": {"gold": 350, "wood": 200, "stone": 200}, "shoot": {"atk": 30, "range": 380, "cd": 0.8}},
 	"market": {"sprite": "orc_market", "w": 180, "h": 100, "hp": 2000, "radius": 0, "cost": {"gold": 220, "wood": 80, "stone": 60}, "prod": {"gold": [10, 18, 28]}, "pop": 20},
 	# Orc-held buildings (never placeable)
 	"orc_mine": {"sprite": "orc_mine", "w": 116, "h": 70, "hp": 900, "radius": 0, "enemy": true, "works": "gold"},
@@ -293,6 +293,11 @@ static func open(d: Dictionary) -> bool:
 ## Buildings ILLYOS can put up here.
 static func build_list() -> Array:
 	return BUILD_ORDER.filter(func(k: String) -> bool: return open(BUILDINGS[k]))
+
+
+## How many builders may live in this city, ILLYOS included.
+static func builders() -> int:
+	return mini(2 + stage_no(), 3)
 
 
 static func trains(kind: String) -> Array:

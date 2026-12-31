@@ -25,7 +25,10 @@ static func dark(sim: Object) -> Texture2D:
 		var im := Image.create_from_data(sim.fog_w, sim.fog_h, false, Image.FORMAT_LA8, a)
 		im.resize(sim.fog_w / 2, sim.fog_h / 2, Image.INTERPOLATE_BILINEAR)       # round edges instead of steps
 		im.resize(sim.fog_w * 2, sim.fog_h * 2, Image.INTERPOLATE_CUBIC)
-		_dark = ImageTexture.create_from_image(im)
+		if _dark != null and _dark.get_size() == Vector2(im.get_size()):
+			_dark.update(im)                     # the same picture again, no new one in the graphics memory
+		else:
+			_dark = ImageTexture.create_from_image(im)
 	return _dark
 
 

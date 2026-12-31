@@ -108,8 +108,7 @@ hud_level,Level %s,Уровень %s
 hud_level_s,Level %s,Ур. %s
 hud_army,Army,Армия
 hud_army_d,Select every soldier,Выбрать всех солдат
-hud_builder,ILLYOS,ILLYOS
-hud_builder_d,"Select ILLYOS, he builds everything","Выбрать ILLYOS, он строит всё"
+hud_builds,Building,Строит
 hud_deploy_all,Deploy All,Всех в бой
 hud_deploy_all_d,Send every waiting squad to the camp gates. You can also drag a card onto the field.,Вывести все ждущие отряды к лагерю. Карту можно и перетащить на поле.
 hud_reserve,Drag to field,Тащи на поле
@@ -249,8 +248,10 @@ g_orc_hide,Orc Hide,Шкуры орков
 g_orc_hide_d,Army armor +3. Do not ask whose hide.,"Броня армии +3. Чья шкура, лучше не спрашивать."
 u_dyson,DYSON BELL,DYSON BELL
 u_dyson_d,"The old ruler of DIH. Protect him: if he falls for good, it is over.","Бывший правитель DIH. Береги его: погибнет совсем, и всё кончено."
-u_v_builder,ILLYOS,ILLYOS
-u_v_builder_d,"Drunk, homeless, and the best builder on DIH. Raises and repairs everything.","Пьян, бездомен и лучший строитель на DIH. Всё построит и починит."
+u_v_builder,Builder,Строитель
+u_v_builder_d,Builds and repairs by himself. Several builders work faster.,Сам строит и чинит. Вместе строители работают быстрее.
+u_illyos,ILLYOS,ILLYOS
+u_illyos_d,"Drunk, homeless, and the best builder on DIH. Raises and repairs everything.","Пьян, бездомен и лучший строитель на DIH. Всё построит и починит."
 u_footmen,Footmen,Мечники
 u_footmen_d,Twelve swords. Cheap core of any army.,Двенадцать мечей. Недорогая основа армии.
 u_archers,Archers,Лучники
@@ -324,6 +325,9 @@ err_locked_townhall,Capture the Town Hall first,Сначала захвати Р
 err_place,Something is in the way,Тут что-то мешает
 err_territory,Too far from your buildings,Слишком далеко от твоих построек
 err_max,Already at the top tier,Уже высший уровень
+err_builders,This city has all the builders it can have,Больше строителей в этом городе нельзя
+toast_builder,A new builder is at work,Новый строитель взялся за дело
+toast_builder_down,A builder has fallen. Train a new one at the camp.,Строитель погиб. Обучи нового в лагере.
 err_queue,The queue is full,Очередь заполнена
 err_points,No free points,Нет свободных очков
 err_tier,Learn the previous one first,Сначала изучи предыдущее
@@ -369,7 +373,7 @@ toast_drag_card,"Drag it onto the field, or double click it",Тащи карту
 tut_1,Click DYSON or drag a box around your people to select them.,Кликни по DYSON или обведи своих людей рамкой.
 tut_2,Right click the ground to move there. Right click an orc to attack it.,Правый клик по земле: идти туда. Правый клик по орку: бить его.
 tut_3,Look around with W A S D or the arrow keys. Zoom with the wheel or a pinch.,Осмотрись: клавиши W A S D или стрелки. Приближай колёсиком или щипком.
-tut_4,"Press ILLYOS and build what you like: a mine, a farm, a sawmill or a quarry. They work by themselves.","Жми ILLYOS и строй что хочешь: шахту, ферму, лесопилку или каменоломню. Они работают сами."
+tut_4,"Pick a building below: a mine, a farm, a sawmill or a quarry. ILLYOS will put it up. No list? Press the hammer.","Выбери внизу шахту, ферму, лесопилку или каменоломню. ILLYOS построит. Нет списка? Жми молоток."
 tut_5,Dark land is land nobody has walked. Press the map button to see the whole city.,"Темно там, где ещё никто не был. Жми кнопку карты и смотри весь город."
 tut_6,Select your footmen and press G: one man steps out. Send him into the dark.,Выбери мечников и жми G: один выйдет из строя. Отправь его в темноту.
 tut_7,"Signs on the map mark gold, lost men and special items. Beat the guards and walk in.","Знаки на карте: золото, потерянные люди, редкие вещи. Побей охрану и заходи."
@@ -383,7 +387,7 @@ tut_14,"Break the town gate, beat MONACH and burn the Town Hall. R is the roar."
 tut_1_t,"Tap DYSON to select him, or press Army to take everyone.","Коснись DYSON или жми «Армия», чтобы взять всех."
 tut_2_t,Tap the ground to move there. Tap an orc to attack it.,Коснись земли: идти туда. Коснись орка: бить его.
 tut_3_t,Drag with one finger to look around. Pinch with two fingers to zoom.,"Води одним пальцем, чтобы осмотреться. Своди два пальца для масштаба."
-tut_4_t,"Press ILLYOS, pick a mine, a farm, a sawmill or a quarry, place it and press the tick.","Жми ILLYOS, выбери шахту, ферму, лесопилку или каменоломню, поставь и жми галочку."
+tut_4_t,"Pick a mine, a farm, a sawmill or a quarry below, place it and press the tick. No list? Press the hammer.","Выбери внизу шахту, ферму, лесопилку или каменоломню, поставь и жми галочку. Нет списка? Жми молоток."
 menu_tutorial,Tutorial,Обучение
 gm_howto,How to play,Как играть
 hover_squad,"%s soldiers, health %s%%","Бойцов: %s, здоровье %s%%"
@@ -529,7 +533,7 @@ pl_warlord,Warlord Camp,Лагерь вожака
 pl_deepgold,Deep Gold,Глубокое золото
 pl_grave,Old Grave,Старая могила
 it_vodka,Strong Vodka,Крепкая водка
-it_vodka_d,ILLYOS builds twice as fast,ILLYOS строит вдвое быстрее
+it_vodka_d,Builders work twice as fast,Строители работают вдвое быстрее
 it_boots,Dry Boots,Сухие сапоги
 it_boots_d,everybody walks 10% faster,все ходят на 10% быстрее
 it_cloak,Bear Cloak,Медвежий плащ

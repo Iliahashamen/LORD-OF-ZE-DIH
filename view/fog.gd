@@ -15,7 +15,7 @@ func setup(s: Sim) -> void:
 	texture = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGB8))
 	scale = Vector2(sim.fog_w, sim.fog_h) * Defs.FOG / 4.0
 	_now = ImageTexture.create_from_image(picture(sim))
-	_was = _now
+	_was = ImageTexture.create_from_image(picture(sim))
 	var m := ShaderMaterial.new()
 	m.shader = load("res://view/fog.gdshader")
 	m.set_shader_parameter("cloud", Sprites.pic("terrain/dirt"))
@@ -43,8 +43,10 @@ func _process(dt: float) -> void:
 	if _wait <= 0.0:
 		_wait = 0.5
 		_t = 0.0
+		var old := _was                  # two pictures take turns, nothing new in the graphics memory
 		_was = _now
-		_now = ImageTexture.create_from_image(picture(sim))
+		_now = old
+		_now.update(picture(sim))
 		material.set_shader_parameter("was", _was)
 		material.set_shader_parameter("now", _now)
 	material.set_shader_parameter("mix_t", _t)

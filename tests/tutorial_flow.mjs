@@ -8,7 +8,7 @@ export default async (t) => {
   await t.shot('s1'); await t.click(...await w('q.squad("dyson").units[0].pos+Vector2(0,-15)')); await until(2);
   await t.wait(300); await t.shot('s2'); await t.rclick(...await w('Tutorial.SPOT')); await until(3); await t.wait(300); await t.shot('s3');
   await t.p.keyboard.down('KeyW'); await t.wait(500); await t.p.keyboard.up('KeyW'); await until(4); await t.wait(300);
-  const place = async (kind, n) => { await t.qa(`Game.battle.focus(Defs.CAMP_POS)\nhud._pick_builder()`); await t.wait(400); await t.shot('b' + n); await t.qa(`Game.battle.start_placement("${kind}")`); await t.wait(400);
+  const place = async (kind, n) => { await t.qa(`Game.battle.focus(Defs.CAMP_POS)\nb.select_squads([])`); await t.wait(400); await t.shot('b' + n); await t.qa(`Game.battle.start_placement("${kind}")`); await t.wait(400);
     const s = await t.qa(`return q.world(hud._tut._spot("${kind}"))`); await t.move(...s); await t.wait(500); await t.shot('p' + n); await t.click(...s); await until(n + 1); };
   await place('lumberyard', 4); await t.wait(300); await t.shot('s5');
   await t.p.keyboard.press('KeyN'); await t.wait(700); await t.shot('city0'); await t.p.keyboard.press('KeyN'); await t.wait(400); t.ok(await t.qa('return hud._city == null and not hud.get_tree().paused'), 'city map closes'); await until(6); await t.wait(300);

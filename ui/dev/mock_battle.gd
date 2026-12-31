@@ -13,6 +13,7 @@ class Sq:
 	var xp := 0
 	var rank := 0
 	var order := "idle"
+	var nick := ""
 class Bl:
 	var id := 0
 	var kind := ""
@@ -51,6 +52,7 @@ class Sim:
 	var buildings := {}
 	var units: Array = []
 	func squad_hp(id: int) -> float: return clampf(1.0 - (id % 5) * 0.19, 0.0, 1.0)
+	func builders() -> int: return 1
 	func can_afford(c: Dictionary) -> bool:
 		for k: String in c:
 			if res.get(k, 0) < c[k]: return false

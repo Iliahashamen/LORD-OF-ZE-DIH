@@ -62,6 +62,7 @@ class Squad:
 	var post := Vector2.INF   # where an orc garrison squad returns to
 	var after := Vector2.INF  # goal beyond the wall, resumed once the gate falls
 	var after_b := -1
+	var nick := ""        # a man with a name of his own: "illyos"
 	var asleep := false   # a guard with nobody near: only his breathing is counted
 	var from := -1        # squad this lone man was taken from
 
@@ -210,7 +211,7 @@ func _new_game(carry: Dictionary) -> void:
 	_ready = true
 	_rebuild_grid()
 	_dyson = _spawn_squad("dyson", 0, Defs.CAMP_POS + Vector2(0, 118)).units[0]
-	_spawn_squad("v_builder", 0, Defs.CAMP_POS + Vector2(-110, 128))
+	_spawn_squad("v_builder", 0, Defs.CAMP_POS + Vector2(-110, 128)).nick = "illyos"
 	var i := 0
 	for k: String in Defs.TOWNS[town].start:
 		_spawn_squad(k, 0, Defs.CAMP_POS + Vector2(115 + 130 * i, 150))
@@ -251,9 +252,27 @@ func build_block(kind: String) -> String:
 	return _missing(d.cost)
 
 
+## Builders alive, on their way back and in training.
+func builders() -> int:
+	var n := 0
+	for s: Squad in squads.values():
+		if s.kind == "v_builder" and not s.units.is_empty():
+			n += 1
+	for r: Array in respawn:
+		if r[0] == "v_builder":             # from saves of older builds
+			n += 1
+	for b: Bld in buildings.values():
+		if b.team == 0:
+			n += b.queue.count("v_builder")
+	return n
+
+
 func unit_cost(kind: String) -> Dictionary:
 	var c: Dictionary = Defs.UNITS[kind].cost.duplicate()
 	c.gold = int(round(c.gold * (1.0 + _fx.train_cost)))
+	if kind == "v_builder" and builders() == 0:       # nobody may get stuck without a builder
+		for k: String in c:
+			c[k] = 0
 	return c
 
 
@@ -263,7 +282,10 @@ func train_block(bid: int, kind: String) -> String:
 		return "err_locked"
 	if b.queue.size() >= 5:
 		return "err_queue"
-	if pop + int(Defs.UNITS[kind].pop) > pop_cap:
+	if kind == "v_builder":
+		if builders() >= Defs.builders():
+			return "err_builders"
+	elif pop + int(Defs.UNITS[kind].pop) > pop_cap:
 		return "err_pop"
 	return _missing(unit_cost(kind))
 
@@ -686,8 +708,6 @@ func _apply(c: Dictionary) -> void:
 				_order_group(c.ids, "attack_move", tb.pos + Vector2(0, 120))
 				return
 			for s in _mine(c.ids):
-				if Defs.UNITS[s.kind].get("worker", false):
-					continue
 				s.order = "attack"
 				s.tgt_sq = foe.id if foe != null else -1
 				s.tgt_b = tb.id if tb != null else -1
@@ -724,12 +744,6 @@ func _apply(c: Dictionary) -> void:
 			Bus.fx.emit("build_dust", c.pos, {})
 			Bus.sfx.emit("build", c.pos)
 			_send_builder()
-		"assist":
-			for s in _mine(c.ids):
-				if s.kind == "v_builder" and buildings.has(c.b) and buildings[c.b].team == 0:
-					s.order = "build"
-					s.tgt_b = c.b
-					_reset_units(s)
 		"split":
 			_split(squads.get(int(c.id)))
 		"join":
@@ -882,11 +896,12 @@ func _step_join(s: Squad) -> void:
 		_recount()
 
 
+## The squads that take orders. Builders do not, they look for work themselves.
 func _mine(ids: Array) -> Array[Squad]:
 	var out: Array[Squad] = []
 	for id: int in ids:
 		var s: Squad = squads.get(id)
-		if s != null and s.team == 0 and not reserves.has(id):
+		if s != null and s.team == 0 and not reserves.has(id) and not Defs.UNITS[s.kind].get("worker", false):
 			out.append(s)
 	return out
 
@@ -1734,7 +1749,7 @@ func _die(v: Unit, src: Unit) -> void:
 		respawn.append(["dyson", DYSON_WAIT])
 		Bus.toast.emit("toast_dyson_down", [int(DYSON_WAIT)], "warn")
 	elif Defs.UNITS[v.kind].get("worker", false):
-		respawn.append([v.kind, 25.0])
+		Bus.toast.emit("toast_builder_down", [], "warn")
 	elif v.kind == "v_healer":
 		respawn.append([v.kind, 60.0])
 	if v.sq.units.is_empty():
@@ -1818,7 +1833,7 @@ func _step_healer(u: Unit, d: Dictionary) -> void:
 	_settle(u, s.goal)
 
 
-# ILLYOS raises and repairs.
+# Builders raise and repair.
 func _step_worker(u: Unit) -> void:
 	var s := u.sq
 	if s.order in ["move", "attack_move"]:
@@ -1878,24 +1893,37 @@ func _step_worker(u: Unit) -> void:
 		return
 
 
+## Work for every builder: first a site nobody is at, then a hand for a site in progress, then repairs.
 func _send_builder() -> void:
+	var at := {}
 	for s: Squad in squads.values():
-		if s.kind != "v_builder" or s.order in ["build", "move", "attack_move"] or s.units.is_empty():
+		if s.kind == "v_builder" and s.order == "build" and not s.units.is_empty():
+			at[s.tgt_b] = int(at.get(s.tgt_b, 0)) + 1
+	for s: Squad in squads.values():
+		if s.kind != "v_builder" or s.units.is_empty() or s.order in ["move", "attack_move"]:
+			continue
+		var now: Bld = buildings.get(s.tgt_b) if s.order == "build" else null
+		if now != null and now.progress < 1.0 and at[now.id] < 2:
 			continue
 		var best: Bld = null
 		var bd := 1e9
 		for b: Bld in buildings.values():
-			if b.team != 0:
+			if b.team != 0 or now != null and (b.progress >= 1.0 or at.has(b.id)):
 				continue
 			var q := b.pos.distance_to(s.units[0].pos)
 			if b.progress >= 1.0:
 				if b.hp >= b.max_hp * 0.98 or q > 1000.0:
 					continue
-				q += 2000.0
+				q += 50000.0
+			if at.has(b.id):
+				q += 20000.0
 			if q < bd:
 				bd = q
 				best = b
 		if best != null:
+			if now != null:
+				at[now.id] -= 1
+			at[best.id] = int(at.get(best.id, 0)) + 1
 			s.order = "build"
 			s.tgt_b = best.id
 			_reset_units(s)
@@ -2055,6 +2083,13 @@ func _step_buildings() -> void:
 				b.train_t = 0.0
 				b.queue.pop_front()
 				b.costs.pop_front()
+				if k == "v_builder":                    # he walks out and gets to work at once
+					_spawn_squad(k, 0, b.pos + Vector2(0, float(Defs.BUILDINGS[b.kind].h) * 0.5 + 60.0))
+					_send_builder()
+					_recount()
+					Bus.toast.emit("toast_builder", [], "good")
+					Bus.sfx.emit("trained", b.pos)
+					continue
 				var s := _make_squad(k, 0)
 				s.rank = mini(b.tier, 2)
 				for u in s.units:
@@ -2473,7 +2508,7 @@ func _ai_buy(kind: String) -> bool:
 ## continues tick for tick like the one that was saved. The other keys are for the save list.
 const SAVE_VARS := ["tick", "state", "difficulty", "res", "xp", "level", "points", "tree", "gear", "items", "captured", "stage", "capture_t", "hold_left", "lost_t", "counter_i", "reserves", "grace", "roar_cd", "roar_t", "boss_hp", "gate_hp", "hall_hp", "frenzy", "respawn", "ai", "stats", "_next", "_cmds", "_fx", "_alarm", "_zone", "taken", "found", "seen"]
 const U_VARS := ["id", "kind", "team", "pos", "prev", "hp", "max_hp", "atk", "armor", "reach", "speed", "r", "cd", "slot", "goal", "path", "pi", "repath", "los", "stuck", "near_d", "rest", "dir", "anim", "anim_t", "wind", "kick", "air", "air0", "job"]
-const S_VARS := ["id", "kind", "team", "size0", "xp", "rank", "order", "goal", "tgt_sq", "tgt_b", "home", "raid", "think", "center", "combat", "foe", "foe_t", "post", "after", "after_b", "from", "asleep"]
+const S_VARS := ["id", "kind", "team", "size0", "xp", "rank", "order", "goal", "tgt_sq", "tgt_b", "home", "raid", "think", "center", "combat", "foe", "foe_t", "post", "after", "after_b", "from", "asleep", "nick"]
 const B_VARS := ["id", "kind", "team", "pos", "tier", "hp", "max_hp", "progress", "queue", "train_t", "worker_name", "district", "cd", "acc", "paid", "costs", "rich"]
 
 

@@ -194,10 +194,10 @@ func wants(id: String) -> bool:
 	if _done or not visible:
 		return false
 	match step:
-		4: return id == "builder" or id.begins_with("build:") and id.substr(6) in WORKS
+		4: return id == "build" or id.begins_with("build:") and id.substr(6) in WORKS
 		5: return id == "map"
 		6: return id == "scout"
-		8: return id in ["build:barracks", "builder"]
+		8: return id in ["build:barracks", "build"]
 		9: return id == "train:footmen"
 	return false
 

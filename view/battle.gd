@@ -725,6 +725,14 @@ func _click(p: Vector2, add: bool, touch: bool) -> void:
 	var own := _unit_at(p, 0, reach)
 	var foe := _unit_at(p, 1, reach)
 	var now := Time.get_ticks_msec() / 1000.0
+	if own != null and Defs.UNITS[own.kind].get("worker", false):       # he takes no orders: just have a look at him
+		if sel.is_empty() and foe == null and _building_at(p) == null:
+			select_squads([])
+			focus_sq = own.sq.id
+			Bus.sfx.emit("select", Vector2.INF)
+			Bus.selection_changed.emit()
+			return
+		own = null
 	if own != null and (foe == null or sel.is_empty()):
 		var id: int = own.sq.id
 		if id == _last_pick and now - _last_click < DOUBLE:
@@ -756,8 +764,7 @@ func _click(p: Vector2, add: bool, touch: bool) -> void:
 			Bus.selection_changed.emit()
 		return
 	var b := _building_at(p)
-	var fix := b != null and b.team == 0 and b.progress < 1.0 and _has_builder()
-	if b != null and not fix and (b.team == 0 or sel.is_empty()):
+	if b != null and (b.team == 0 or sel.is_empty()):
 		select_building(b.id)
 		return
 	if not sel.is_empty() and (touch or b != null):
@@ -767,21 +774,12 @@ func _click(p: Vector2, add: bool, touch: bool) -> void:
 		select_squads([])
 
 
-func _has_builder() -> bool:
-	return sel.any(func(id: int) -> bool: return sim.squads.has(id) and sim.squads[id].kind == "v_builder")
-
-
 func _box_select(q: Rect2, add: bool) -> void:
 	var ids: Array = sel.duplicate() if add else []
-	var workers: Array = []
 	for u in sim.units:
 		if u.team == 0 and q.has_point(u.pos + Vector2(0, -14)) and not ids.has(u.sq.id):
-			if Defs.UNITS[u.kind].get("worker", false):
-				if not workers.has(u.sq.id):
-					workers.append(u.sq.id)
-			else:
-				ids.append(u.sq.id)
-	select_squads(workers if ids.is_empty() else ids)
+			ids.append(u.sq.id)
+	select_squads(ids)
 
 
 func _order(p: Vector2, touch := false) -> void:
@@ -801,11 +799,6 @@ func _order(p: Vector2, touch := false) -> void:
 		sim.cmd({"t": "attack", "ids": sel.duplicate(), "b": b.id})
 		_mark(b.near_point(p), Color(1.0, 0.3, 0.2))
 		Bus.sfx.emit("attack_order", Vector2.INF)
-		return
-	if b != null and b.team == 0 and (b.progress < 1.0 or b.hp < b.max_hp) and _has_builder():
-		sim.cmd({"t": "assist", "ids": sel.duplicate(), "b": b.id})
-		_mark(b.near_point(p), Color(1.0, 0.85, 0.4))
-		Bus.sfx.emit("order", Vector2.INF)
 		return
 	sim.cmd({"t": "move", "ids": sel.duplicate(), "pos": p})
 	focus_sq = -1
@@ -919,7 +912,7 @@ func sparable() -> int:
 	return best
 
 
-## Orders from the maps. Squads fight what they meet; a lone scout and the builder just walk.
+## Orders from the maps. Squads fight what they meet; a lone scout just walks.
 func send_to(p: Vector2) -> void:
 	p = p.clamp(Vector2(40, 40), Defs.MAP - Vector2(40, 40))
 	var walk: Array = []
@@ -927,7 +920,7 @@ func send_to(p: Vector2) -> void:
 	for id: int in sel:
 		var s: Sim.Squad = sim.squads.get(id)
 		if s != null:
-			(walk if s.from >= 0 or s.kind == "v_builder" else fight).append(id)
+			(walk if s.from >= 0 else fight).append(id)
 	if not walk.is_empty():
 		sim.cmd({"t": "move", "ids": walk, "pos": p})
 	if not fight.is_empty():
@@ -975,7 +968,7 @@ func use_item(n: String) -> void:
 func select_squads(ids: Array) -> void:
 	sel.clear()
 	for id: int in ids:
-		if sim.squads.has(id) and not sim.reserves.has(id):
+		if sim.squads.has(id) and not sim.reserves.has(id) and not Defs.UNITS[sim.squads[id].kind].get("worker", false):
 			sel.append(id)
 	sel_building = -1
 	focus_sq = -1

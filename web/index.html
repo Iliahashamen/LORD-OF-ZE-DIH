@@ -25,6 +25,8 @@ ul{margin:0;padding-left:20px}
 #turn{display:none;position:fixed;inset:0;z-index:5;place-content:center;justify-items:center;gap:10px;padding:24px;text-align:center;background:#0d1013f2;font-size:22px;color:#e0b45c}
 #turn i{width:46px;height:78px;border:3px solid #c79a45;border-radius:9px;margin-bottom:14px;animation:turn 2.4s ease-in-out infinite}
 @keyframes turn{0%,25%{transform:none}60%,100%{transform:rotate(90deg)}}
+#halt{display:none;position:fixed;inset:0;z-index:6;place-content:center;justify-items:center;gap:6px;padding:24px;text-align:center;background:#0d1013f2}#halt h2{font-size:34px}
+#halt small,#last small{color:#a39c8b;overflow-wrap:anywhere}#last{display:none}
 @media (prefers-reduced-motion:reduce){#turn i{animation:none;transform:rotate(90deg)}}
 @media (orientation:portrait) and (pointer:coarse){body.on #turn{display:grid}}
 </style>
@@ -36,9 +38,11 @@ ul{margin:0;padding-left:20px}
 <p id="sub">Three towns: RIZHON, NEW AMSTERDAM, BOMBOKLAT</p>
 <button id="play" disabled>Loading</button>
 <div class="bar"><i id="fill"></i></div>
+<section id="last"><h2>Your battle is saved</h2><p id="lastText"></p><small id="lastWhy"></small></section>
 <section><h2 id="when">Latest build</h2><ul id="log"></ul></section>
 </main></div>
 <div id="turn" role="status"><i></i><span>Turn your phone sideways</span><span lang="ru">Поверни телефон боком</span></div>
+<div id="halt" role="alert"><h2>The game stopped</h2><p>Your battle is saved. Start again, then Single Player, Continue.<br><span lang="ru">Бой сохранён. Начни снова и выбери «Кампания», «Продолжить».</span></p><button id="again">Start again</button><small id="why"></small></div>
 <script src="engine.js"></script>
 <script>
 {
@@ -55,6 +59,20 @@ window.fetch=async(u,o)=>{const s=String(u&&u.url||u);
  if(s.endsWith("game.pck")){const b=await Promise.all(BUILD.parts.map(async p=>count(await grab(p)).arrayBuffer()));return new Response(new Blob(b))}
  return real(u,o)};
 const fail=e=>{console.error(e);$("play").textContent="Could not start";$("sub").textContent="The game did not load: "+(e&&e.message||e)+". Reload the page to try again."};
+// If the graphics or the engine give up, say so and lead back to the saved battle. The small line tells what happened.
+let began=0,gl="",halted=false;
+const store=(v)=>{try{v?localStorage.setItem("lozd-run",JSON.stringify(v)):localStorage.removeItem("lozd-run")}catch(e){}};
+const state=why=>({min:(performance.now()-began)/60000,why,gl,js:Math.round((performance.memory&&performance.memory.usedJSHeapSize||0)/1e6),size:innerWidth+"x"+innerHeight+"@"+devicePixelRatio,build:BUILD.when});
+const line=s=>[s.why,s.min.toFixed(1)+" min",s.gl,s.js+" MB",s.size,s.build].filter(Boolean).join(" | ");
+const halt=why=>{if(!began||halted)return;halted=true;const s=state(why);store(s);console.error("halt: "+line(s));$("why").textContent=line(s);$("halt").style.display="grid"};
+$("again").onclick=()=>location.reload();
+$("canvas").addEventListener("webglcontextlost",()=>halt("graphics lost"));
+const bad=e=>{const m=String(e&&e.message||e);if(/RuntimeError|memory|Aborted|unreachable/i.test((e&&e.name||"")+" "+m))halt(m.slice(0,160))};
+addEventListener("error",e=>bad(e.error||e.message));addEventListener("unhandledrejection",e=>bad(e.reason));
+addEventListener("pagehide",()=>{if(!halted)store(null)});
+const watch=()=>{began=performance.now();try{const c=$("canvas").getContext("webgl2"),x=c&&c.getExtension("WEBGL_debug_renderer_info");gl=x?c.getParameter(x.UNMASKED_RENDERER_WEBGL):""}catch(e){}
+ store(state(""));setInterval(()=>{if(!halted)store(state(""))},10000)};
+try{const s=JSON.parse(localStorage.getItem("lozd-run"));if(s&&s.min>1){$("last").style.display="block";$("lastText").textContent="The last game ended after "+Math.round(s.min)+" min. Press Play, Single Player, Continue.";$("lastWhy").textContent=line(s)}store(null)}catch(e){}
 const engine=new Engine({args:[],canvasResizePolicy:2,ensureCrossOriginIsolationHeaders:false,executable:"engine",mainPack:"game.pck",focusCanvas:true,fileSizes:{"game.pck":BUILD.pck,"engine.wasm":BUILD.wasm},gdextensionLibs:[],experimentalVK:false,serviceWorker:""});
 // The battle pictures start coming as soon as the menu files are here. The game reads /battle.pct for its loading bar and /battle.pck when it is complete.
 let inFs=false,pics=null,seen=0,said=-1;
@@ -65,7 +83,7 @@ const more=async()=>{const parts=[];for(const u of BUILD.more){for(;;){const had
 const ready=Promise.all([engine.init("engine"),engine.preloadFile("game.pck","game.pck")]);
 ready.then(()=>{more();const b=$("play");b.disabled=false;b.textContent="Play";$("fill").parentNode.style.visibility="hidden";
  b.onclick=()=>{b.disabled=true;b.textContent="Starting";
-  const c=$("canvas");engine.start({args:["--main-pack","game.pck"],canvas:c}).then(()=>{$("gate").remove();document.body.classList.add("on");c.focus();inFs=true;hand()}).catch(fail)}}).catch(fail);
+  const c=$("canvas");engine.start({args:["--main-pack","game.pck"],canvas:c}).then(()=>{$("gate").remove();document.body.classList.add("on");c.focus();inFs=true;hand();watch()}).catch(fail)}}).catch(fail);
 addEventListener("contextmenu",e=>e.preventDefault());
 }
 </script>

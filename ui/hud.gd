@@ -52,7 +52,6 @@ var _grid: Array[CmdButton] = []
 var cards: SquadCards
 var _empty: FitLabel
 var _army_btn: FitButton
-var _builder_btn: FitButton
 var _deploy_btn: FitButton
 var _deploy_glow: Panel
 var _track: PanelContainer
@@ -77,7 +76,6 @@ var _ins := Vector4.ZERO        # safe area of phones, interface units: left, to
 var _tip_age := 0.0
 var _in_window := true
 var _tip_mute: Object
-var _builder_glow: Panel
 var _paused_l: FitLabel
 var _tip: PanelContainer
 var _tip_v: VBoxContainer
@@ -457,12 +455,9 @@ func _build_bottom() -> void:
 	_empty = UiTheme.label("hud_no_squads", 16, UiTheme.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	_bottom.add_child(_empty)
 	_army_btn = _side_btn("hud_army", "army", func() -> void: _act("select_army"))
-	_builder_btn = _side_btn("hud_builder", "build", _pick_builder)
 	_deploy_btn = _side_btn("hud_deploy_all", "deploy", func() -> void: _act("deploy_all"))
 	_deploy_glow = _glow_panel()
 	_deploy_btn.add_child(_deploy_glow)
-	_builder_glow = _glow_panel()
-	_builder_btn.add_child(_builder_glow)
 
 
 func _side_btn(key: String, ic: String, act: Callable) -> FitButton:
@@ -652,9 +647,8 @@ func _layout() -> void:
 		_put(_grid[i], Rect2(x + (i % 5) * (GRID.x + 4.0), y + (i / 5) * (GRID.y + 4.0), GRID.x, GRID.y))
 	x += 5.0 * (GRID.x + 4.0) + 8.0
 	var bx := u.x - _ins.z - COL_W - 8.0
-	_put(_army_btn, Rect2(bx, y, COL_W, 44))
-	_put(_builder_btn, Rect2(bx, y + 44, COL_W, 44))
-	_put(_deploy_btn, Rect2(bx, y + 88, COL_W, 44))
+	_put(_army_btn, Rect2(bx, y, COL_W, 64))
+	_put(_deploy_btn, Rect2(bx, y + 68, COL_W, 64))
 	var step := SquadCards.CARD.x + SquadCards.GAP
 	var cw := floorf((bx - x - 14.0 + SquadCards.GAP) / step) * step - SquadCards.GAP
 	_put(cards, Rect2(x + floorf((bx - x - 10.0 - cw) * 0.5), y, cw, 132))
@@ -747,7 +741,6 @@ func _process(dt: float) -> void:
 	var pulse := 0.8 if Game.settings.reduced_motion else 0.60 + 0.40 * sin(_t * 4.0)
 	_tree_glow.modulate.a = pulse
 	_deploy_glow.modulate.a = pulse
-	_builder_glow.modulate.a = pulse
 	_city_glow.modulate.a = pulse
 
 
@@ -781,7 +774,6 @@ func _refresh() -> void:
 	if _hint.visible:
 		_hint.size.y = _hint.get_combined_minimum_size().y
 		_hint.position.y = root.size.y - BOT - _ins.w - _hint.size.y - 8.0
-	_builder_glow.visible = _tut.wants("builder") and _selected().all(func(s: Object) -> bool: return s.kind != "v_builder") and mode == ""
 	_paused_l.visible = bool(_b("paused", false)) and not has_dialog()
 	_tut.refresh()
 
@@ -832,9 +824,13 @@ func _sel_building() -> Object:
 	return bl[id] if id >= 0 and bl.has(id) else null
 
 
-## The enemy squad that was clicked while nothing of ours is selected.
+## The enemy squad or the builder that was clicked while nothing of ours is selected.
 func _looked_at() -> Object:
 	return _sv("squads", {}).get(int(_b("focus_sq", -1))) if _selected().is_empty() and _sel_building() == null else null
+
+
+static func _unit_name(s: Object) -> String:
+	return "u_" + str(s.nick if s.nick != "" else s.kind)
 
 
 func _refresh_info() -> void:
@@ -865,9 +861,9 @@ func _refresh_info() -> void:
 			hp += float(_ask("squad_hp", [s.id], 1.0))
 		hp /= sel.size()
 		if sel.size() == 1:
-			_name.say("u_" + str(q.kind))
+			_name.say(_unit_name(q))
 			if foe != null:
-				_sub.say("hud_foe")
+				_sub.say("hud_foe" if q.team == 1 else "hud_builds" if q.order == "build" else "hud_idle")
 			else:
 				_sub.say("rank_%d" % clampi(int(q.rank), 0, 3))
 			_stars.visible = foe == null
@@ -962,8 +958,7 @@ func _refresh_grid() -> void:
 	var a: Array = []
 	var sel := _selected()
 	var bl := _sel_building()
-	var only_builder: bool = sel.size() == 1 and sel[0].kind == "v_builder"
-	if _force_build or (sel.is_empty() and bl == null) or only_builder:
+	if _force_build or (sel.is_empty() and bl == null):
 		a = _cmds_build()
 	elif bl != null:
 		a = _cmds_building(bl) if bl.team == 0 and float(bl.progress) >= 1.0 else []
@@ -1018,7 +1013,7 @@ func _cmds_army() -> Array:
 			"act": func() -> void: _act("roar"), "tip": {"title": "cmd_roar", "desc": "cmd_roar_d", "key": "R"}},
 		{"id": "yab", "tex": UiTheme.icon("yablaka"), "key": "Y", "count": str(ch) if ch > 0 else "", "block": "" if ch > 0 else ("cmd_yab_none" if not got else "err_yab"),
 			"act": func() -> void: _act("use_item", ["yablaka"]), "tip": {"title": "cmd_yab", "desc": "cmd_yab_d", "key": "Y", "warn": "" if ch > 0 else ("cmd_yab_none" if not got else "err_yab")}},
-		{"id": "build", "tex": UiTheme.icon("build"), "key": "B", "act": toggle_build_menu, "tip": {"title": "cmd_build", "desc": "cmd_build_d", "key": "B"}},
+		{"id": "build", "tex": UiTheme.icon("build"), "key": "B", "act": toggle_build_menu, "glow": _tut.wants("build"), "tip": {"title": "cmd_build", "desc": "cmd_build_d", "key": "B"}},
 		{"id": "scout", "tex": UiTheme.icon("scout"), "key": "G", "block": "" if can_split else "err_split", "act": func() -> void: _act("send_one"), "glow": _tut.wants("scout"),
 			"tip": {"title": "cmd_scout", "desc": "cmd_scout_d", "key": "G", "warn": "" if can_split else "err_split"}},
 		{"id": "rejoin", "tex": UiTheme.icon("rejoin"), "key": "J", "block": "" if lone else "err_rejoin", "act": func() -> void: _act("rejoin"),
@@ -1044,7 +1039,7 @@ func _cmds_building(bl: Object) -> Array:
 	for k: String in Defs.trains(bl.kind):
 		var block := str(_ask("train_block", [id, k], ""))
 		var n := qu.count(k)
-		a.append({"id": "t:" + k, "tex": UiTheme.unit_tex(k), "photo": UiTheme.has_portrait(k), "block": block, "count": str(n) if n > 0 else "",
+		a.append({"id": "t:" + k, "tex": UiTheme.unit_tex(k), "photo": UiTheme.has_portrait(k), "block": block, "count": "%d/%d" % [int(_ask("builders", [], 0)), Defs.builders()] if k == "v_builder" else str(n) if n > 0 else "",
 			"progress": float(bl.train_t) if not qu.is_empty() and qu[0] == k else 0.0, "act": func() -> void: _act("train", [id, k]), "glow": _tut.wants("train:" + k),
 			"tip": {"title": "u_" + k, "desc": "u_%s_d" % k, "cost": _ask("unit_cost", [k], Defs.UNITS[k].get("cost", {})), "time": Defs.UNITS[k].get("time", 0.0), "pop": Defs.UNITS[k].get("pop", 0),
 				"unit": k, "warn": block}})
@@ -1090,15 +1085,12 @@ func _refresh_cards() -> void:
 	var sel: Array = _b("sel", [])
 	var groups: Dictionary = _b("groups", {}) if _b("groups", {}) is Dictionary else {}
 	var a: Array = []
-	var idle_builder := false
 	for id: Variant in sq:
 		var s: Object = sq[id]
 		if s.team != 0:
 			continue
 		var d: Dictionary = Defs.UNITS.get(s.kind, {})
-		if s.kind == "v_builder":
-			idle_builder = not (s.units as Array).is_empty()
-		if d.get("citizen", false) or (s.units as Array).is_empty() and s.kind != "dyson":
+		if d.get("worker", false) or (s.units as Array).is_empty() and s.kind != "dyson":
 			continue
 		var g := 0
 		for k: Variant in groups:
@@ -1115,17 +1107,6 @@ func _refresh_cards() -> void:
 	_empty.visible = a.is_empty()
 	_deploy_btn.disabled = reserves.is_empty()
 	_deploy_glow.visible = not reserves.is_empty()
-	_builder_btn.disabled = not idle_builder
-
-
-func _pick_builder() -> void:
-	var sq: Dictionary = _sv("squads", {})
-	for id: Variant in sq:
-		if sq[id].kind == "v_builder":
-			_act("select_squads", [[id]])
-			var u: Array = sq[id].units
-			if not u.is_empty() and not Game.battle.cam.free_rect().has_point(u[0].pos):
-				_act("focus_squad", [id])
 
 
 func card_clicked(id: int, twice: bool, add: bool) -> void:
@@ -1321,7 +1302,7 @@ func _refresh_name_box() -> void:
 		var bl: Object = b.sim.buildings.get(b.hover_b)
 		if sq != null:
 			on = true
-			_name_l.say("u_" + str(sq.kind))
+			_name_l.say(_unit_name(sq))
 			var hp := ceili(b.sim.squad_hp(sq.id) * 100.0)
 			var iron: bool = Defs.UNITS[sq.kind].get("iron", false)
 			var gob: bool = Defs.UNITS[sq.kind].get("folk", "") == "goblin"
@@ -1476,7 +1457,7 @@ func _info_tip() -> Dictionary:
 	if _looked_at() != null:
 		sel = [_looked_at()]
 	if sel.size() == 1:
-		return {"title": "u_" + str(sel[0].kind), "desc": "u_%s_d" % sel[0].kind, "unit": sel[0].kind}
+		return {"title": _unit_name(sel[0]), "desc": _unit_name(sel[0]) + "_d", "unit": sel[0].kind}
 	var bl := _sel_building()
 	if sel.is_empty() and bl != null:
 		return {"title": "b_" + str(bl.kind), "desc": "b_%s_d" % bl.kind}

@@ -64,3 +64,8 @@ Design with every hole that was found and how it was filled: https://claude.ai/a
 | Five drawings of old villagers were still in the download | Removed (sources stay in `tools/src`) |
 
 Computer players in NEW AMSTERDAM: weak on casual won in 20.4 min, good on casual 23.7, normal 28.6, hard 35.6.
+
+## Crash report after 5 minutes of play (31 December)
+- Not reproduced: 10 minutes of battle in each of the first two cities, and `tests/soak.mjs` (a computer player plus random clicks), in Chrome with a software renderer. Memory stays level. No real Windows graphics card was available.
+- Changed anyway: a battle holds about 380 MB of pictures instead of 500 MB (`tools/trim_workers.py`; soldiers of later cities are not loaded), and the dark map no longer makes a new texture twice a second.
+- If the graphics or the engine stop, `web/index.html` shows a card with the reason and a way back to the saved battle. The same line is shown on the next start if the page died without a word.

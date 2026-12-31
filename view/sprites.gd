@@ -30,7 +30,7 @@ static func wanted(town: String) -> Array:
 	for k: String in Defs.UNITS:
 		var d: Dictionary = Defs.UNITS[k]
 		var n := "units/" + str(d.sprite)
-		if not out.has(n) and (d.get("team", 0) == 0 or foes.has(k)):
+		if not out.has(n) and (d.get("team", 0) == 0 and Defs.open(d) or foes.has(k)):
 			out.append(n)
 	for f: String in ["human", str(Defs.TOWNS[town].get("folk", "orc"))]:
 		for n: String in WorkerView.LOOK[f].values():

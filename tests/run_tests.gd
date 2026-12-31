@@ -186,13 +186,78 @@ func test_builder() -> void:
 	s.cmd({"t": "place", "kind": "house", "pos": Defs.CAMP_POS + Vector2(-300, -100)})
 	run(s, 3.0)
 	kill(s, func(u: Object) -> bool: return u.kind == "v_builder")
-	run(s, 60.0)
-	eq(bld(s, "house").progress, 1.0, "a new builder comes and finishes the house")
-	eq(s.pop_cap, 54, "house gives room")
+	run(s, 1.0)
 	var camp := bld(s, "camp")
+	eq(s.builders(), 0, "ILLYOS is gone")
+	for k: String in s.res:
+		s.res[k] = 0.0
+	eq(s.train_block(camp.id, "v_builder"), "", "a player without money or builders still gets one")
+	s.cmd({"t": "train", "b": camp.id, "kind": "v_builder"})
+	run(s, 0.1)
+	eq(s.train_block(camp.id, "v_builder"), "err_gold", "but the second one costs money")
+	run(s, 45.0)
+	eq(s.builders(), 1, "the new builder is there")
+	ok(s.reserves.is_empty(), "and does not wait on the cards")
+	eq(bld(s, "house").progress, 1.0, "he finishes the house by himself")
+	eq(s.pop_cap, 54, "house gives room")
 	camp.hp = camp.max_hp * 0.4
 	run(s, 60.0)
 	ok(camp.hp > camp.max_hp * 0.95, "builder repairs the camp")
+
+
+func test_more_builders() -> void:
+	for t: Array in [["rizhon", 2], ["amsterdam", 3]]:
+		var s: Object = load("res://sim/sim.gd").new("normal", {}, t[0])
+		for k: String in Defs.RES:
+			s.res[k] = 9000
+		var camp := bld(s, "camp")
+		var pop: int = s.pop
+		for i in 4:
+			s.cmd({"t": "train", "b": camp.id, "kind": "v_builder"})
+		run(s, 40.0)
+		eq(s.builders(), t[1], "builders in " + t[0])
+		eq(s.train_block(camp.id, "v_builder"), "err_builders", "no more in " + t[0])
+		eq(s.pop, pop, "they take no soldier's bed")
+		var mine: Array = s.squads.values().filter(func(q: Object) -> bool: return q.kind == "v_builder")
+		eq(mine.filter(func(q: Object) -> bool: return q.nick == "illyos").size(), 1, "only the first is ILLYOS")
+		# orders from the player do not reach them
+		s.cmd({"t": "move", "ids": mine.map(func(q: Object) -> int: return q.id), "pos": Defs.CAMP_POS + Vector2(0, -900)})
+		run(s, 2.0)
+		ok(mine.all(func(q: Object) -> bool: return q.units[0].pos.distance_to(Defs.CAMP_POS) < 500.0), "builders stay")
+		# two sites: they spread; one site: they work together and it goes faster
+		s.cmd({"t": "place", "kind": "house", "pos": Defs.CAMP_POS + Vector2(-300, -100)})
+		s.cmd({"t": "place", "kind": "house", "pos": Defs.CAMP_POS + Vector2(300, -100)})
+		run(s, 0.2)
+		var at := {}
+		for q: Object in mine:
+			at[q.tgt_b] = true
+		eq(at.size(), 2, "both sites get a builder")
+		run(s, 30.0)
+		var one: float = tick_to_build(s, Vector2(-300, -240))
+		while mine.size() > 1:
+			var q: Object = mine.pop_back()
+			kill(s, func(u: Object) -> bool: return u.sq == q)
+		run(s, 1.0)
+		var two: float = tick_to_build(s, Vector2(300, -240))
+		ok(one < two * 0.85, "together they are faster: %.1f and %.1f s" % [one, two])
+	Defs.use_town("rizhon")
+
+
+func tick_to_build(s: Object, at: Vector2) -> float:
+	s.cmd({"t": "place", "kind": "barracks", "pos": Defs.CAMP_POS + at})
+	run(s, 0.1)
+	var b: Object = null
+	for q: Object in s.buildings.values():
+		if q.kind == "barracks" and q.progress < 1.0:
+			b = q
+	if b == null:
+		ok(false, "barracks placed")
+		return 0.0
+	var t := 0.0
+	while b.progress < 1.0 and t < 60.0:
+		run(s, 0.5)
+		t += 0.5
+	return t
 
 
 func test_train_deploy() -> void:
@@ -449,6 +514,7 @@ func test_town_hall_and_after() -> void:
 	s.cmd({"t": "place", "kind": "house", "pos": Defs.HALL_POS + Vector2(-330, 200)})
 	run(s, 60.0)
 	eq(s.reserves.size(), 2, "the human hall trains")
+	s.cmd({"t": "train", "b": hall.id, "kind": "v_builder"})
 	s.cmd({"t": "deploy", "ids": s.reserves.duplicate(), "pos": Defs.HALL_POS + Vector2(0, 230)})
 	s.cmd({"t": "yablaka"})
 	s.cmd({"t": "roar"})
@@ -502,7 +568,7 @@ func test_start() -> void:
 	mine.sort()
 	eq(mine, ["dyson", "footmen", "v_builder"], "DYSON, twelve footmen and ILLYOS")
 	eq(squad(s, "footmen").units.size(), 12, "twelve")
-	eq(Defs.trains("humanhall"), ["footmen", "archers"], "only footmen and archers in RIZHON")
+	eq(Defs.trains("humanhall"), ["v_builder", "footmen", "archers"], "only footmen and archers in RIZHON")
 	ok(not Defs.build_list().has("siegeyard"), "no war yard yet")
 	for k: String in ["goldmine", "lumberyard", "quarry"]:
 		var c: Dictionary = Defs.BUILDINGS[k].cost

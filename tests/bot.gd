@@ -125,7 +125,10 @@ func _economy() -> bool:
 	for b: Object in sim.buildings.values():
 		if b.team != 0 or b.progress < 1.0 or b.queue.size() >= 2:
 			continue
-		var opts: Array = Defs.trains(b.kind)
+		if b.kind in ["camp", "humanhall"] and turn > 12 and sim.train_block(b.id, "v_builder") == "" and (mode == "good" or sim.builders() == 0):
+			sim.cmd({"t": "train", "b": b.id, "kind": "v_builder"})
+			return true
+		var opts: Array = Defs.trains(b.kind).filter(func(q: String) -> bool: return q != "v_builder")
 		if opts.is_empty():
 			continue
 		var k: String = opts[sim.stats.trained % opts.size()] if mode == "good" or turn % 4 == 0 else opts[0]

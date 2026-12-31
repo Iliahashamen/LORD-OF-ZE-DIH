@@ -5,11 +5,13 @@ cd "$(dirname "$0")/.."
 mkdir -p build/web; rm -rf build/site; mkdir -p build/site
 godot --headless --path . --import >/tmp/lozd_import.log 2>&1 || true
 godot --headless --path . --export-release Web build/web/index.html >/tmp/lozd_export.log 2>&1
-! grep -E "SCRIPT ERROR|Parse Error" /tmp/lozd_import.log /tmp/lozd_export.log
+godot --headless --path . --export-pack Cyborgs build/web/cyborgs.pck >/tmp/lozd_export2.log 2>&1
+! grep -E "SCRIPT ERROR|Parse Error" /tmp/lozd_import.log /tmp/lozd_export.log /tmp/lozd_export2.log
 cp build/web/index.js build/site/engine.js; cp build/web/index.wasm build/site/engine.wasm
 cp build/web/index.audio.worklet.js build/site/engine.audio.worklet.js
 cp build/web/index.audio.position.worklet.js build/site/engine.audio.position.worklet.js
 split -b 12M -d -a 1 --additional-suffix=.bin build/web/index.pck build/site/game
+cp build/web/cyborgs.pck build/site/more0.bin      # the third town, fetched while the game runs
 cp web/cover.jpg build/site/cover.jpg
 python3 - "$@" <<'P'
 import sys,json,os,glob,re

@@ -130,6 +130,18 @@ func spawn(kind: String, pos: Vector2, data: Dictionary = {}) -> void:
 		return
 	match kind:
 		"hit": _hit(pos)
+		"chimney": _smoke(pos, float(data.get("size", 9.0)), 1.0, 3.2, Color(0.80, 0.78, 0.78))
+		"steam":
+			for i in 22:
+				var a := i * TAU / 22.0
+				var q := _new(SPRITE, _smoke_rect(), pos + Vector2(cos(a) * 26.0, sin(a) * 14.0 - 26.0), randf_range(0.7, 1.2))
+				q.vel = Vector2(cos(a) * 190.0, sin(a) * 100.0 - 16.0)
+				q.drag = 2.2
+				q.s0 = 26.0
+				q.s1 = 88.0
+				q.col = Color(0.95, 0.96, 1.0)
+				q.a = 0.75
+				q.rot = randf() * TAU
 		"dust": _puff(pos, 2, 15.0, DUST, 0.5)
 		"build_dust": _puff(pos, 5, 30.0, DUST, 0.65)
 		"stone_debris":

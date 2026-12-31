@@ -351,6 +351,7 @@ err_smithy,You need a Smithy,Нужна кузница
 toast_captured,%s captured!,Захвачено: %s!
 toast_counter,Counter-attack! Hold the ground,Контратака! Держи позицию
 toast_raid,Orc raid on your camp!,Орки идут на твой лагерь!
+toast_raid_bomboklat,Raid on your camp!,Враг идёт на твой лагерь!
 toast_boss,"MONACH woke up, and not in a good mood","MONACH проснулся, и он не в духе"
 toast_gate,The gate is down!,Ворота снесены!
 toast_trained,%s ready to fight,Готовы к бою: %s
@@ -462,3 +463,39 @@ win_reward_amsterdam,Special item: RING OF JU,Особый предмет: RING 
 toast_boss_amsterdam,JOHN BLACK is here. He brought no friends. He has none.,JOHN BLACK здесь. Друзей не привёл. У него их нет.
 b_orchall_d_amsterdam,JOHN BLACK rules from here.,Отсюда правит JOHN BLACK.
 b_humanhall_d_amsterdam,The heart of your NEW AMSTERDAM. Trains every squad.,Сердце твоего NEW AMSTERDAM. Обучает любые отряды.
+d_workshop,Workshop,Мастерская
+obj_workshop,Take the Cyborg Workshop,Захвати мастерскую киборгов
+u_c_levy,Iron Guard,Железная стража
+u_c_levy_d,Half man and half stove. Slow and hard to scratch.,"Наполовину человек, наполовину печка. Медленный и крепкий."
+u_c_coil,Coil Shooters,Стрелки на пружинах
+u_c_coil_d,Copper crossbows. They shoot far and never blink.,Медные арбалеты. Бьют далеко и не моргают.
+u_c_charger,Steam Riders,Паровая конница
+u_c_charger_d,The horse eats coal. Keep pikemen ready.,Конь ест уголь. Держи щитоносцев наготове.
+u_c_walker,Walking Furnace,Ходячая топка
+u_c_walker_d,Hits several people at once and blows up when it falls.,Бьёт сразу нескольких и взрывается при падении.
+u_ilam,ILAM DVESTI,ILAM DVESTI
+u_ilam_d,Boss of BOMBOKLAT. Lets off steam when crowded.,Хозяин BOMBOKLAT. В толпе выпускает пар.
+b_cy_forge,Cyborg Workshop,Мастерская киборгов
+b_cy_forge_d,Take it and it becomes your smithy.,Захвати её и получишь кузницу.
+b_cy_hut,Boiler House,Котельная
+b_cy_hut_d,Warm inside. Too warm.,Внутри тепло. Даже слишком.
+b_orc_tower_bomboklat,Cyborg Tower,Башня киборгов
+b_orchall_bomboklat,Furnace Hall,Ратуша-топка
+b_orchall_d_bomboklat,ILAM DVESTI rules from here.,Отсюда правит ILAM DVESTI.
+b_humanhall_d_bomboklat,The heart of your BOMBOKLAT. Trains every squad.,Сердце твоего BOMBOKLAT. Обучает любые отряды.
+obj_farms_bomboklat,"Take the Farms, east of your camp",Захвати фермы к востоку от лагеря
+obj_title_bomboklat,Conquest of BOMBOKLAT,Захват BOMBOKLAT
+stage_th_1_bomboklat,Beat ILAM DVESTI,Победи ILAM DVESTI
+bar_boss_bomboklat,ILAM DVESTI,ILAM DVESTI
+obj_boss_bomboklat,Beat ILAM DVESTI,Победи ILAM DVESTI
+obj_won_bomboklat,BOMBOKLAT is yours,BOMBOKLAT твой
+gm_restart_ask_bomboklat,Start BOMBOKLAT again? Unsaved progress is lost.,Начать BOMBOKLAT заново? Всё несохранённое пропадёт.
+win_title_bomboklat,BOMBOKLAT IS YOURS,BOMBOKLAT ТВОЙ
+win_text_bomboklat,"The furnaces are cold, the big hall is yours. Three towns down, two to go.","Топки остыли, большая ратуша твоя. Три города есть, осталось два."
+win_reward_bomboklat,Special item: KOKAYINA,Особый предмет: KOKAYINA
+win_ring_d_bomboklat,DYSON's roar makes his men 40% faster.,От рёва DYSON его люди быстрее на 40%.
+toast_boss_bomboklat,ILAM DVESTI is under steam. Do not stand too close.,ILAM DVESTI развёл пары. Близко не стой.
+hover_irons,"%s cyborgs, health %s%%","Киборгов: %s, здоровье %s%%"
+hover_iron,"Cyborg, health %s%%","Киборг, здоровье %s%%"
+pack_wait,The cyborgs are marching in,Киборги уже в пути
+hud_foe,Enemy,Враг

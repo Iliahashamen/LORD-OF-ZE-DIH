@@ -35,6 +35,14 @@ How it was tested: `tests/qa_build.sh <dir>` makes a private test build with a p
 | Health bars of a fully healthy army hid the soldiers | Squad soldiers show bars only when hurt |
 | Pause caption over toasts | Moved down |
 | Buildings recomputed their sprite every frame | Only when tier or progress changes |
+| Bosses soft and jagged up close | MONACH and JOHN BLACK redrawn at 2x (`tools/make_monach.py`) |
+| Melted canals of NEW AMSTERDAM still showed cracked ice, like lightning | Calm water where `thaw` is set |
+| Ground, houses and trees flickered and looked jagged when zoomed out | Mipmaps for them |
+| Minimap was snow white in green and sooty towns | Coloured like the town |
+| Chimney smoke could not be seen on dark ground | Bigger and lighter puffs |
+| ILAM DVESTI: a weak player could not win on normal in 45 minutes | 6900 health, weaker steam, two squads fewer at the hall: 31 to 36 minutes |
+| Clicking an enemy squad did nothing, so its portrait was never seen | With nothing selected it shows picture, health and numbers |
+| The range of archers ran under the buttons | Four numbers use a smaller size |
 
 ## Checked and fine
 Every HUD, menu, tree, save/load and settings button; box, shift and double click; right click move and attack; F, H, X, R, B, Y, Space, F5, F9, Esc chain; queue, cancel, upgrade, demolish; minimap click and drag; 2x; clicks and wheel never leak through the HUD; F5 does not reload. 10 s of mouse movement: zero camera drift. Saves from Farms, Market, broken gate and won town restore gate, flags and buildings. The text checker found no clipped, wrapped or off-screen caption in EN and RU at 844x390, 1280x720 and 1440x900; at 1920x1080 it ran out of time near the end with none found so far; 2560x1440 was checked by eye only.

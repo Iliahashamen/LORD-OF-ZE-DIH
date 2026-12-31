@@ -84,7 +84,7 @@ func _draw() -> void:
 		if not view.has_point(b.pos) or b.hp <= 0.0:
 			continue
 		var w: float = Defs.BUILDINGS[b.kind].w
-		var top := b.pos + Vector2(0, -minf(150.0, Sprites.building(Defs.BUILDINGS[b.kind].sprite).f.y) - 8.0)
+		var top := b.pos + Vector2(0, -minf(150.0, Sprites.building(Defs.sprite_of(b.kind)).f.y) - 8.0)
 		if b.progress < 1.0:
 			_bar(top, w * 0.6, b.progress, 2)
 		elif b.hp < b.max_hp * 0.995 or battle.hover_b == b.id:

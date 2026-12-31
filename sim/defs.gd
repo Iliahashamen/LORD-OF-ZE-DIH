@@ -33,6 +33,12 @@ const UNITS := {
 	"wargs": {"team": 1, "sprite": "warg", "size": 6, "hp": 110, "atk": 18, "armor": 2, "range": 0, "speed": 135, "cd": 1.1, "r": 11, "kb": 12, "cost": {"gold": 130}, "time": 13.0},
 	"troll": {"team": 1, "sprite": "troll", "size": 1, "hp": 950, "atk": 62, "armor": 6, "range": 0, "speed": 60, "cd": 2.0, "r": 18, "kb": 70, "siege": 2.0, "splash": 40, "cost": {"gold": 260}, "time": 22.0, "scale": 1.5},
 	"zazi": {"team": 1, "sprite": "monach", "size": 1, "hp": 6000, "atk": 54, "armor": 8, "range": 0, "speed": 92, "cd": 1.3, "r": 28, "kb": 70, "siege": 1.5, "splash": 54, "hero": true, "scale": 2.2},
+	# Cyborgs: iron and steam
+	"c_levy": {"team": 1, "sprite": "c_levy", "size": 8, "hp": 130, "atk": 14, "armor": 5, "range": 0, "speed": 76, "cd": 1.3, "r": 11, "iron": true, "cost": {"gold": 120}, "time": 12.0},
+	"c_coil": {"team": 1, "sprite": "c_coil", "size": 7, "hp": 70, "atk": 14, "armor": 3, "range": 315, "speed": 78, "cd": 1.9, "r": 10, "iron": true, "cost": {"gold": 125}, "time": 13.0},
+	"c_charger": {"team": 1, "sprite": "c_charger", "size": 4, "hp": 230, "atk": 29, "armor": 7, "range": 0, "speed": 126, "cd": 1.4, "r": 15, "kb": 26, "iron": true, "cost": {"gold": 190}, "time": 16.0},
+	"c_walker": {"team": 1, "sprite": "c_walker", "size": 1, "hp": 1350, "atk": 68, "armor": 8, "range": 0, "speed": 58, "cd": 2.0, "r": 22, "kb": 70, "siege": 2.0, "splash": 46, "iron": true, "boom": 0.8, "cost": {"gold": 320}, "time": 24.0, "scale": 1.7},
+	"ilam": {"team": 1, "sprite": "ilam", "size": 1, "hp": 6900, "atk": 62, "armor": 11, "range": 0, "speed": 82, "cd": 1.45, "r": 30, "kb": 80, "siege": 1.5, "splash": 72, "hero": true, "iron": true, "boom": 1.8, "scale": 2.6},
 	"john": {"team": 1, "sprite": "john", "size": 1, "hp": 6600, "atk": 58, "armor": 10, "range": 0, "speed": 96, "cd": 1.25, "r": 20, "kb": 80, "siege": 1.5, "splash": 66, "hero": true, "scale": 1.75},
 }
 
@@ -58,6 +64,8 @@ const BUILDINGS := {
 	"orc_farmhouse": {"sprite": "orc_farmhouse", "w": 150, "h": 86, "hp": 1500, "radius": 0, "enemy": true, "becomes": "farm"},
 	"orc_mill": {"sprite": "orc_mill", "w": 130, "h": 80, "hp": 1300, "radius": 0, "enemy": true, "becomes": "farm"},
 	"orc_barracks": {"sprite": "orc_barracks", "w": 150, "h": 84, "hp": 1800, "radius": 0, "enemy": true, "becomes": "barracks"},
+	"cy_forge": {"sprite": "cy_forge", "w": 160, "h": 90, "hp": 2600, "radius": 0, "enemy": true, "becomes": "smithy"},
+	"cy_hut": {"sprite": "cy_hut", "w": 100, "h": 56, "hp": 900, "radius": 0, "enemy": true},
 	"orc_market": {"sprite": "orc_market", "w": 180, "h": 100, "hp": 2000, "radius": 0, "enemy": true, "becomes": "market"},
 	"orc_hut": {"sprite": "orc_hut", "w": 92, "h": 60, "hp": 600, "radius": 0, "enemy": true},
 	"orc_tower": {"sprite": "orc_tower", "w": 62, "h": 46, "hp": 1000, "radius": 0, "enemy": true, "shoot": {"atk": 16, "range": 300, "cd": 1.6}},
@@ -102,7 +110,7 @@ const DIFFICULTY := {
 ## Orc war chest: income per second by district held, and what the gold buys.
 ## arms: steps of +6% health and attack; guards, calls, refills: extra town hall squads (see DIFFICULTY).
 const ORC_AI := {
-	"income": {"farms": 0.9, "farms2": 0.9, "market": 1.6, "armybase": 1.4, "townhall": 1.5},
+	"income": {"farms": 0.9, "farms2": 0.9, "market": 1.6, "armybase": 1.4, "workshop": 1.8, "townhall": 1.5},
 	"raid_every": 150.0, "fill": 30.0, "invest": 45.0, "arms_cost": 300.0, "call_every": 13.0,
 	"guards": [["grunts", 0, 250], ["bone_archers", 0, 400], ["brutes", -260, 200], ["grunts", 260, 200], ["troll", 0, 170]],
 	"patrol": [["grunts", -60, 200], ["brutes", 120, 180]],
@@ -172,11 +180,49 @@ const TOWNS := {
 			"market": [Vector2(1920, 2280), Vector2(1080, 2500), Vector2(2720, 2620)],
 			"armybase": [Vector2(1920, 1800), Vector2(1100, 1900), Vector2(3280, 1700)],
 			"townhall": [Vector2(1920, 1600), Vector2(900, 1700), Vector2(3000, 1650)]}},
+	"bomboklat": {
+		"map": Vector2(3840, 5760), "camp": Vector2(1150, 5220), "hall": Vector2(2350, 700), "gate": Vector2(2350, 1440), "wall_x": [560.0, 3280.0],
+		"rivers": [{"y": 4060.0, "bend": 40.0, "fords": [860.0, 1920.0, 2900.0]}, {"y": 2720.0, "bend": 30.0, "fords": [1000.0, 1920.0, 2840.0]}], "thaw": 1.0, "ash": 1.0, "tribute": 22, "might": 1.5,
+		"skins": {"orchall": "cy_hall", "orc_tower": "cy_tower"},
+		"boss": "ilam", "order": ["farms", "market", "armybase", "workshop", "townhall"],
+		"districts": {
+			"farms": {"order": 0, "pos": Vector2(2700, 4720), "radius": 520, "capture_r": 150, "hold": 45.0,
+				"xp": 160, "gold": 200, "income": {"food": 14, "gold": 8},
+				"garrison": [["grunts", -230, -40], ["grunts", 240, 20], ["bone_archers", 0, -150], ["wargs", 0, 120], ["c_levy", -60, 60]],
+				"counter": [["grunts", 5.0], ["c_charger", 18.0]]},
+			"market": {"order": 1, "pos": Vector2(1150, 3400), "radius": 540, "capture_r": 160, "hold": 60.0,
+				"xp": 260, "gold": 320, "income": {"gold": 22},
+				"garrison": [["grunts", -280, 90], ["c_levy", 270, 90], ["bone_archers", -120, -110], ["c_coil", 160, -110], ["brutes", 0, 60]],
+				"counter": [["c_levy", 5.0], ["brutes", 20.0], ["c_charger", 38.0]]},
+			"armybase": {"order": 2, "pos": Vector2(2700, 3400), "radius": 520, "capture_r": 160, "hold": 70.0,
+				"xp": 340, "gold": 380, "income": {"gold": 14, "stone": 8},
+				"garrison": [["grunts", -260, 80], ["brutes", 0, 170], ["c_levy", 240, 80], ["bone_archers", -130, -90], ["c_coil", 150, -90], ["c_charger", -60, 60], ["troll", 60, 40]],
+				"counter": [["brutes", 5.0], ["c_charger", 20.0], ["troll", 40.0]]},
+			"workshop": {"order": 3, "pos": Vector2(1150, 2040), "radius": 520, "capture_r": 160, "hold": 70.0,
+				"xp": 420, "gold": 450, "income": {"gold": 14, "stone": 10, "wood": 10},
+				"garrison": [["c_levy", -260, 80], ["c_levy", 250, 80], ["c_coil", -140, -90], ["c_coil", 150, -90], ["c_charger", 0, 170], ["c_walker", 0, 60]],
+				"counter": [["c_levy", 5.0], ["c_charger", 20.0], ["c_walker", 40.0]]},
+			"townhall": {"order": 4, "pos": Vector2(2350, 800), "radius": 720, "capture_r": 0, "hold": 0.0,
+				"xp": 1100, "gold": 1200, "income": {"gold": 20},
+				"garrison": [["c_levy", -330, 330], ["c_levy", 330, 330], ["c_coil", -200, 420], ["c_coil", 200, 420], ["brutes", -120, 240], ["brutes", 120, 240], ["c_walker", 0, 330], ["grunts", 0, 440], ["bone_archers", 0, 200], ["c_charger", -440, 260]],
+				"counter": []}},
+		"ai": {"guards": [["c_levy", 0, 250], ["c_coil", 0, 400], ["brutes", -260, 200], ["c_levy", 260, 200], ["c_walker", 0, 170]],
+			"patrol": [["grunts", -60, 200], ["c_levy", 120, 180]],
+			"last_stand": ["grunts", "c_levy", "c_charger", "brutes", "c_coil", "c_levy", "c_walker"],
+			"raid_roster": [["grunts"], ["grunts", "wargs"], ["c_charger", "c_levy", "brutes"]]},
+		"raid_from": {
+			"farms": [Vector2(2700, 4240), Vector2(1920, 4260), Vector2(3260, 4400)],
+			"market": [Vector2(1150, 2920), Vector2(1920, 3000), Vector2(620, 3000)],
+			"armybase": [Vector2(2700, 2920), Vector2(1920, 3000), Vector2(3240, 3000)],
+			"workshop": [Vector2(1150, 1640), Vector2(1920, 1900), Vector2(2800, 2200)],
+			"townhall": [Vector2(2350, 1640), Vector2(1300, 1650), Vector2(3200, 1700)]}},
 }
-const CAMPAIGN := ["rizhon", "amsterdam"]      # playable so far, in order
+const CAMPAIGN := ["rizhon", "amsterdam", "bomboklat"]      # playable so far, in order
 const RIVER_H := 100.0
 const FORD_W := 240.0
 const RING := {"income": 0.25, "hero": 0.10}   # RING OF JU, reward of NEW AMSTERDAM
+
+const KOKA := {"speed": 0.40, "haste": 0.40}   # KOKAYINA, reward of BOMBOKLAT: works while the roar lasts
 
 static var TOWN := ""
 static var DISTRICTS := {}
@@ -195,6 +241,16 @@ static var WALL_X1 := 2640.0
 
 static func _static_init() -> void:
 	use_town("rizhon")
+
+
+## A building may look different in another town.
+static func sprite_of(kind: String) -> String:
+	return TOWNS[TOWN].get("skins", {}).get(kind, BUILDINGS[kind].sprite)
+
+
+## What the enemy buys: cyborg towns have lists of their own.
+static func ai(key: String) -> Array:
+	return TOWNS[TOWN].get("ai", {}).get(key, ORC_AI[key])
 
 
 static func use_town(t: String) -> void:

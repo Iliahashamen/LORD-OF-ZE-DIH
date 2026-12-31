@@ -1303,6 +1303,8 @@ func _leash(s: Squad) -> float:
 
 func _begin_attack(u: Unit, d: Dictionary) -> void:
 	u.cd = d.cd * rng.randf_range(0.92, 1.12)
+	if u.team == 0 and roar_t > 0.0 and items.has("koka"):
+		u.cd /= 1.0 + Defs.KOKA.haste
 	u.wind = 0.3 if u.kind != "catapult" else 0.5
 	u.anim = "attack"
 	u.anim_t = 0.0
@@ -1328,7 +1330,7 @@ func _strike(u: Unit) -> void:
 		shots.append({"a": u.pos + Vector2(0, -24), "b": at, "t": 0.0, "dur": maxf(0.25, dist / (420.0 if u.kind != "catapult" else 300.0)), "atk": a, "team": u.team, "tgt": u.tgt, "bld": u.tgt_b if u.tgt == null else null, "kind": "bolt" if u.kind == "catapult" else ("spear" if u.kind == "v_spear" else "arrow"), "splash": d.get("splash", 0), "kb": d.get("kb", 0), "siege": d.get("siege", 0.35), "src": u, "tower": null})
 		Bus.sfx.emit("catapult" if u.kind == "catapult" else "arrow", u.pos)
 		return
-	Bus.sfx.emit("club" if u.kind in ["brutes", "troll", "zazi", "john"] else "sword", u.pos)
+	Bus.sfx.emit("club" if u.kind in ["brutes", "troll", "zazi", "john", "c_walker", "ilam"] else "sword", u.pos)
 	if u.tgt != null:
 		if u.pos.distance_to(u.tgt.pos) > u.r + u.tgt.r + 34.0:
 			return
@@ -1401,6 +1403,9 @@ func _die(v: Unit, src: Unit) -> void:
 	v.sq.units.erase(v)
 	dead.append(v)
 	Bus.sfx.emit("body_fall", v.pos)
+	if Defs.UNITS[v.kind].has("boom"):          # a boiler goes up with a bang
+		Bus.fx.emit("explosion", v.pos + Vector2(0, -20), {"scale": Defs.UNITS[v.kind].boom})
+		Bus.sfx.emit("explosion", v.pos)
 	if v.team == 1:
 		stats.killed += 1
 		_gain_xp(1 if v.sq.size0 > 1 else 12)
@@ -1676,7 +1681,7 @@ func _go(u: Unit, to: Vector2, stop: float) -> void:
 		return
 	var spd := u.speed * (1.25 if u.sq.raid else 1.0)
 	if roar_t > 0.0 and u.team == 0:
-		spd *= 1.1
+		spd *= 1.0 + (Defs.KOKA.speed if items.has("koka") else 0.1)
 	var dirv := v / dist
 	var q := u.pos + dirv * minf(dist, spd * DT)
 	if solid(cell(q)) and not solid(cell(u.pos)):
@@ -1868,6 +1873,8 @@ func finish_town() -> void:
 	if town == "amsterdam":
 		items["ring"] = 1
 		_refresh_fx()
+	elif town == "bomboklat":
+		items["koka"] = 1
 	hold_left = 0.0
 	for d: String in Defs.DISTRICT_ORDER:
 		if not captured.has(d):
@@ -1905,9 +1912,28 @@ func _step_townhall() -> void:
 				_stats(u)
 				Bus.fx.emit("roar", u.pos, {})
 				Bus.sfx.emit("roar", u.pos)
+	if town == "bomboklat" and boss_hp > 0.0:
+		_overpressure()
 	if boss_hp <= 0.0 and stage.townhall == 1:
 		stage.townhall = 2
 		Bus.stage_changed.emit("townhall", 2)
+
+
+## ILAM DVESTI lets off steam: everybody close to him is scalded and thrown back.
+func _overpressure() -> void:
+	ai["steam"] = float(ai.get("steam", 12.0)) - DT
+	if ai.steam > 0.0:
+		return
+	ai.steam = 1.0
+	for u in units:
+		if u.kind == Defs.BOSS and u.sq.combat > 0.0 and _count_near(0, u.pos, 130.0) >= 3:
+			ai.steam = 9.0 if frenzy else 14.0
+			Bus.fx.emit("steam", u.pos, {})
+			Bus.sfx.emit("roar", u.pos)
+			for v in units.duplicate():
+				if v.team == 0 and v.alive and v.pos.distance_to(u.pos) < 140.0:
+					_hurt(v, 28.0, u, 60.0, u.pos)
+			return
 
 
 func _step_district() -> void:
@@ -2067,12 +2093,12 @@ func _step_ai() -> void:
 				if u.team == 1:
 					_stats(u)
 		elif ai.extra < dif.guards:
-			var g: Array = Defs.ORC_AI.guards[ai.extra % Defs.ORC_AI.guards.size()]
+			var g: Array = Defs.ai("guards")[ai.extra % Defs.ai("guards").size()]
 			if _ai_buy(g[0]):
 				_ai_guard(g[0], "townhall", Vector2(g[1], g[2]))
 				ai.extra += 1
 		elif ai.patrol < dif.patrol and not captured.has("market") and _count_near(0, Defs.DISTRICTS.market.pos, 800.0) == 0:
-			var g: Array = Defs.ORC_AI.patrol[ai.patrol]
+			var g: Array = Defs.ai("patrol")[ai.patrol]
 			if _ai_buy(g[0]):
 				_ai_guard(g[0], "market", Vector2(g[1], g[2]))
 				ai.patrol += 1
@@ -2093,7 +2119,7 @@ func _ai_raid(d: String, dif: Dictionary) -> bool:
 	if from == Vector2.INF:
 		ai.raid = 20.0      # the player's men are everywhere: try again later
 		return false
-	var roster: Array = Defs.ORC_AI.raid_roster[mini(2, captured.size())]
+	var roster: Array = Defs.ai("raid_roster")[mini(2, captured.size())]
 	var n: int = mini(1 + captured.size(), 1 + int(ai.raids) / 2)
 	if ai.raids >= 2:
 		n += int(ai.gold > 700.0) + int(ai.gold > 1500.0)
@@ -2123,7 +2149,7 @@ func _ai_last_stand(dif: Dictionary) -> void:
 		return
 	ai.call = 5.0
 	var here := _count_near(0, Defs.HALL_POS + Vector2(0, 200), 800.0) > 0
-	var kinds: Array = Defs.ORC_AI.last_stand
+	var kinds: Array = Defs.ai("last_stand")
 	if here:
 		if ai.calls < dif.calls and _ai_buy(kinds[ai.calls % kinds.size()]):
 			_ai_guard(kinds[ai.calls % kinds.size()], "townhall", Vector2(-260 if ai.calls % 2 else 260, 90))

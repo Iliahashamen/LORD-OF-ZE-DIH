@@ -1,7 +1,7 @@
 # LORD OF ZE DIH
 
 A free real-time strategy game made for friends, in the spirit of Tzar and The Battle for Middle-earth II.
-This demo has the island map and the first two towns: **RIZHON** (boss MONACH) and **NEW AMSTERDAM** (boss JOHN BLACK).
+This demo has the island map and the first three towns: **RIZHON** (boss MONACH), **NEW AMSTERDAM** (boss JOHN BLACK) and **BOMBOKLAT** (orcs and cyborgs, boss ILAM DVESTI).
 
 Built with Godot 4.8 (GDScript). English and Russian.
 
@@ -9,7 +9,7 @@ Built with Godot 4.8 (GDScript). English and Russian.
 - **Learn:** Single Player, then Tutorial. "How to play" is also in the pause menu.
 - **Test:** `godot --headless --path . --import`, then `godot --headless --path . -s tests/run_tests.gd`
 - **Bots:** `godot --headless --path . -s tests/bot.gd -- good normal 30 1`
-- **Web build:** `bash web/package.sh "now" "what changed"`, result in `build/site`
+- **Web build:** `bash web/package.sh "now" "what changed"`, result in `build/site`. The cyborg pictures are a second file (`more0.bin`, export preset "Cyborgs") that the page fetches while the game runs, so the first download stays small
 
 | Folder | What is in it |
 |---|---|

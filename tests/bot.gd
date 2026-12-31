@@ -16,7 +16,7 @@ var push_size := 0
 var rest_until := 0.0
 var order_at := 0.0
 var defended := -99.0
-var retreats := {"farms": 0, "farms2": 0, "market": 0, "armybase": 0, "townhall": 0}
+var retreats := {"farms": 0, "farms2": 0, "market": 0, "armybase": 0, "workshop": 0, "townhall": 0}
 var taken := {}
 var low_camp := 1.0
 var extra := {"wood": 0, "stone": 0}
@@ -67,7 +67,7 @@ func _center(ids: Array) -> Vector2:
 
 
 func _rally() -> Vector2:
-	for d: String in ["armybase", "market", "farms2", "farms"]:
+	for d: String in ["workshop", "armybase", "market", "farms2", "farms"]:
 		if sim.captured.has(d) and (sim.stage.get("armybase", 0) == 2 or d != "farms2"):
 			return Defs.DISTRICTS[d].pos + Vector2(0, 60)
 	return Defs.CAMP_POS + Vector2(0, -230)
@@ -154,7 +154,7 @@ func _war(t: float) -> void:
 	var d: String = sim.current_district()
 	if d == "":
 		return
-	var need: Dictionary = {"farms": 30, "farms2": 40, "market": 58, "armybase": 75, "townhall": 105} if mode == "good" else {"farms": 28, "farms2": 34, "market": 40, "armybase": 50, "townhall": 60 + 20 * mini(4, retreats.townhall)}
+	var need: Dictionary = {"farms": 30, "farms2": 40, "market": 58, "armybase": 75, "workshop": 85, "townhall": 105} if mode == "good" else {"farms": 28, "farms2": 34, "market": 40, "armybase": 50, "workshop": 60, "townhall": 60 + 20 * mini(4, retreats.townhall)}
 	if not pushing:
 		var ready: bool = n >= need[d] or n >= sim.pop_cap - 14 and plan.is_empty()
 		if mode == "good" and d != "farms" and sim.power_hint(d) == "hint_weak" and n < sim.pop_cap - 14:
@@ -198,7 +198,7 @@ func _run() -> void:
 	var limit := (float(args[2]) if args.size() > 2 else 45.0) * 60.0
 	var talk := args.size() > 4
 	var town := OS.get_environment("TOWN") if OS.has_environment("TOWN") else "rizhon"
-	var carry := {} if town == "rizhon" or OS.has_environment("FRESH") else {"level": 6, "xp": 0, "points": 1, "tree": {"war1": true, "rul1": true, "war2": true, "cmd1": true}, "gear": {"blades": true, "mail": true}, "items": {"yablaka": 1}, "taken": ["rizhon"]}
+	var carry := {} if town == "rizhon" or OS.has_environment("FRESH") else {"level": 8, "xp": 2000, "points": 1, "tree": {"war1": true, "rul1": true, "war2": true, "cmd1": true, "rul2": true, "cmd2": true}, "gear": {"blades": true, "mail": true}, "items": {"yablaka": 1, "ring": 1}, "taken": ["rizhon", "amsterdam"]} if town == "bomboklat" else {"level": 6, "xp": 0, "points": 1, "tree": {"war1": true, "rul1": true, "war2": true, "cmd1": true}, "gear": {"blades": true, "mail": true}, "items": {"yablaka": 1}, "taken": ["rizhon"]}
 	sim = load("res://sim/sim.gd").new(diff, {}, town, carry)
 	if args.size() > 3:
 		sim.rng.seed = int(args[3])

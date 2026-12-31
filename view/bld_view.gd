@@ -23,7 +23,7 @@ func sync() -> void:
 		return
 	_tier = b.tier
 	_prog = b.progress
-	var n: String = Defs.BUILDINGS[b.kind].sprite
+	var n: String = Defs.sprite_of(b.kind)
 	if b.tier > 0 and Sprites.has_building("%s_%d" % [n, b.tier + 1]):
 		n = "%s_%d" % [n, b.tier + 1]
 	if n != _name:
@@ -46,6 +46,20 @@ func sync() -> void:
 		scaffold = null
 	if b.kind == "market":
 		self_modulate = Color(1.18, 1.18, 1.2)
+
+
+var _puff := randf()
+
+
+## Chimneys of the cyborgs smoke all the time.
+func _process(dt: float) -> void:
+	if not info.has("smoke") or b.progress < 1.0:
+		return
+	_puff -= dt
+	if _puff <= 0.0:
+		_puff = randf_range(0.30, 0.55) / info.smoke.size()
+		var s: Array = info.smoke[randi() % info.smoke.size()]
+		Bus.fx.emit("chimney", position + Vector2(s[0], s[1]), {"size": 34.0 if info.smoke.size() > 2 else 20.0})
 
 
 func rise(p: float) -> void:

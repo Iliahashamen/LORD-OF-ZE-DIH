@@ -789,9 +789,17 @@ func _sel_building() -> Object:
 	return bl[id] if id >= 0 and bl.has(id) else null
 
 
+## The enemy squad that was clicked while nothing of ours is selected.
+func _looked_at() -> Object:
+	return _sv("squads", {}).get(int(_b("focus_sq", -1))) if _selected().is_empty() and _sel_building() == null else null
+
+
 func _refresh_info() -> void:
 	var sel := _selected()
 	var bl := _sel_building()
+	var foe := _looked_at()
+	if foe != null:
+		sel = [foe]
 	var sig := ""
 	var chips: Array = []
 	_queue.visible = false
@@ -815,8 +823,11 @@ func _refresh_info() -> void:
 		hp /= sel.size()
 		if sel.size() == 1:
 			_name.say("u_" + str(q.kind))
-			_sub.say("rank_%d" % clampi(int(q.rank), 0, 3))
-			_stars.visible = true
+			if foe != null:
+				_sub.say("hud_foe")
+			else:
+				_sub.say("rank_%d" % clampi(int(q.rank), 0, 3))
+			_stars.visible = foe == null
 			for i in 3:
 				(_stars.get_child(i) as TextureRect).texture = UiTheme.icon("star" if i < int(q.rank) else "star_empty")
 			if n0 > 1:
@@ -882,8 +893,9 @@ func _refresh_info() -> void:
 		_stats_sig = sig
 		for c in _stats.get_children():
 			c.queue_free()
+		_stats.add_theme_constant_override("separation", 9 if chips.size() < 4 else 5)
 		for c: Array in chips:
-			_stats.add_child(StatChip.new(UiTheme.icon(c[0]), c[1], 20, 16 if chips.size() < 4 else 14))
+			_stats.add_child(StatChip.new(UiTheme.icon(c[0]), c[1], 20 if chips.size() < 4 else 15, 16 if chips.size() < 4 else 13))
 		for c in _queue.get_children():
 			c.queue_free()
 		if bl != null and _queue.visible:
@@ -1255,15 +1267,16 @@ func _refresh_name_box() -> void:
 			on = true
 			_name_l.say("u_" + str(sq.kind))
 			var hp := ceili(b.sim.squad_hp(sq.id) * 100.0)
+			var iron: bool = Defs.UNITS[sq.kind].get("iron", false)
 			if int(sq.size0) > 1:
-				_name_s.say("hover_squad" if sq.team == 0 else "hover_foes", [(sq.units as Array).size(), hp])
+				_name_s.say("hover_squad" if sq.team == 0 else "hover_irons" if iron else "hover_foes", [(sq.units as Array).size(), hp])
 			else:
-				_name_s.say("hover_one" if sq.team == 0 else "hover_foe", [hp])
+				_name_s.say("hover_one" if sq.team == 0 else "hover_iron" if iron else "hover_foe", [hp])
 			_tint(_name_l, UiTheme.GOLD_HI if sq.team == 0 else Color(1.0, 0.55, 0.42))
 		elif bl != null:
 			on = true
 			_name_l.say("b_" + str(bl.kind))
-			_name_s.say("hover_one" if bl.team == 0 else "hover_foe", [ceili(100.0 * float(bl.hp) / maxf(1.0, float(bl.max_hp)))])
+			_name_s.say("hover_one" if bl.team == 0 or Defs.sprite_of(bl.kind).begins_with("cy_") else "hover_foe", [ceili(100.0 * float(bl.hp) / maxf(1.0, float(bl.max_hp)))])
 			_tint(_name_l, UiTheme.GOLD_HI if bl.team == 0 else Color(1.0, 0.55, 0.42))
 	_name_box.visible = on
 	if not on:
@@ -1403,6 +1416,8 @@ func _res_tip(k: String) -> Dictionary:
 
 func _info_tip() -> Dictionary:
 	var sel := _selected()
+	if _looked_at() != null:
+		sel = [_looked_at()]
 	if sel.size() == 1:
 		return {"title": "u_" + str(sel[0].kind), "desc": "u_%s_d" % sel[0].kind, "unit": sel[0].kind}
 	var bl := _sel_building()

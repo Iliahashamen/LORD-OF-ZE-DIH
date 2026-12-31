@@ -11,12 +11,13 @@ static var FIELDS: Array:
 	get: return _FIELDS[Defs.TOWN]
 const _FIELDS := {"rizhon": [Rect2(1110, 3215, 350, 190), Rect2(1745, 3215, 350, 190), Rect2(1010, 2925, 200, 150), Rect2(2010, 2925, 200, 150)],
 	"amsterdam": [Rect2(560, 3930, 320, 190), Rect2(1290, 3960, 320, 180), Rect2(640, 3600, 230, 150), Rect2(1330, 3600, 230, 150),
-		Rect2(2250, 3960, 320, 180), Rect2(2960, 3930, 320, 190), Rect2(2290, 3600, 230, 150), Rect2(2960, 3600, 230, 150)]}
+		Rect2(2250, 3960, 320, 180), Rect2(2960, 3930, 320, 190), Rect2(2290, 3600, 230, 150), Rect2(2960, 3600, 230, 150)],
+	"bomboklat": [Rect2(2190, 4810, 330, 190), Rect2(2870, 4830, 330, 190), Rect2(2230, 4470, 230, 150), Rect2(2990, 4440, 230, 150)]}
 
 
 static func noise() -> FastNoiseLite:
 	var n := FastNoiseLite.new()
-	n.seed = 7 if Defs.TOWN == "rizhon" else 19
+	n.seed = {"rizhon": 7, "amsterdam": 19, "bomboklat": 41}[Defs.TOWN]
 	n.frequency = 0.0022
 	return n
 
@@ -121,6 +122,8 @@ static func edge(p: Vector2, n: FastNoiseLite) -> float:
 static func roads() -> Array:
 	if Defs.TOWN == "amsterdam":
 		return _roads_amsterdam()
+	if Defs.TOWN == "bomboklat":
+		return _roads_bomboklat()
 	return [
 		PackedVector2Array([Vector2(1600, 4120), Vector2(1600, 3640), Vector2(1585, 3380), Vector2(1600, 3120), Vector2(1630, 2700), Vector2(1600, 2400), Vector2(1600, 2060), Vector2(1575, 1700), Vector2(1600, 1240), Vector2(1600, 640)]),
 		PackedVector2Array([Vector2(1500, 4060), Vector2(1050, 3930), Vector2(720, 3700), Vector2(690, 3540), Vector2(900, 3260), Vector2(1300, 3140), Vector2(1600, 3120)]),
@@ -160,6 +163,14 @@ static func orc_buildings() -> Array:
 			["orc_barracks", 2740, 1840, "armybase"], ["orc_hut", 2420, 1870, "armybase"], ["orc_hut", 3060, 1860, "armybase"], ["orc_tower", 2500, 2190, "armybase"], ["orc_tower", 2980, 2190, "armybase"],
 			["gate", 1920, 1400, "townhall"], ["orchall", 1920, 680, "townhall"], ["orc_hut", 1440, 920, "townhall"], ["orc_hut", 2400, 920, "townhall"], ["orc_hut", 1320, 700, "townhall"], ["orc_hut", 2520, 700, "townhall"], ["orc_hut", 1180, 1000, "townhall"], ["orc_hut", 2660, 1000, "townhall"], ["orc_tower", 1700, 1300, "townhall"], ["orc_tower", 2140, 1300, "townhall"],
 		]
+	if Defs.TOWN == "bomboklat":
+		return [
+			["orc_mill", 2700, 4550, "farms"], ["orc_farmhouse", 3010, 4680, "farms"], ["cy_hut", 2400, 4690, "farms"],
+			["orc_market", 1150, 3230, "market"], ["cy_hut", 790, 3200, "market"], ["orc_hut", 1510, 3190, "market"], ["orc_hut", 720, 3440, "market"], ["cy_hut", 1600, 3440, "market"], ["orc_tower", 930, 3600, "market"], ["orc_tower", 1370, 3600, "market"],
+			["orc_barracks", 2700, 3230, "armybase"], ["cy_hut", 2370, 3260, "armybase"], ["orc_hut", 3030, 3240, "armybase"], ["orc_tower", 2460, 3590, "armybase"], ["orc_tower", 2940, 3590, "armybase"],
+			["cy_forge", 1150, 1870, "workshop"], ["cy_hut", 810, 1890, "workshop"], ["cy_hut", 1500, 1880, "workshop"], ["cy_hut", 760, 2110, "workshop"], ["orc_tower", 910, 2230, "workshop"], ["orc_tower", 1390, 2230, "workshop"],
+			["gate", 2350, 1440, "townhall"], ["orchall", 2350, 700, "townhall"], ["cy_hut", 1870, 940, "townhall"], ["cy_hut", 2830, 940, "townhall"], ["cy_hut", 1750, 720, "townhall"], ["cy_hut", 2950, 720, "townhall"], ["orc_hut", 1610, 1020, "townhall"], ["orc_hut", 3090, 1020, "townhall"], ["orc_tower", 2130, 1340, "townhall"], ["orc_tower", 2570, 1340, "townhall"],
+		]
 	return [
 		["orc_farmhouse", 1600, 2960, "farms"], ["orc_hut", 1290, 2930, "farms"], ["orc_hut", 1930, 2920, "farms"],
 		["orc_market", 1600, 1900, "market"], ["orc_hut", 1250, 1880, "market"], ["orc_hut", 1960, 1870, "market"], ["orc_tower", 1390, 2240, "market"], ["orc_tower", 1810, 2240, "market"],
@@ -179,9 +190,27 @@ static func _roads_amsterdam() -> Array:
 	]
 
 
+## The camp lies in the south-west corner, the hall in the north-east: two bridges and four yards on the way.
+static func _roads_bomboklat() -> Array:
+	return [
+		PackedVector2Array([Vector2(1150, 5280), Vector2(1500, 5130), Vector2(1920, 4930), Vector2(2300, 4760), Vector2(2700, 4720)]),
+		PackedVector2Array([Vector2(1150, 5220), Vector2(1000, 4800), Vector2(880, 4420), Vector2(860, 4060), Vector2(900, 3720), Vector2(1150, 3400)]),
+		PackedVector2Array([Vector2(1700, 5030), Vector2(1900, 4500), Vector2(1920, 4060), Vector2(1910, 3700), Vector2(1920, 3420), Vector2(1910, 3000), Vector2(1920, 2720), Vector2(1930, 2300), Vector2(2100, 1850), Vector2(2350, 1620), Vector2(2350, 1440), Vector2(2350, 820)]),
+		PackedVector2Array([Vector2(2700, 4720), Vector2(2880, 4400), Vector2(2900, 4060), Vector2(2860, 3720), Vector2(2700, 3400)]),
+		PackedVector2Array([Vector2(1150, 3400), Vector2(1500, 3330), Vector2(1920, 3420), Vector2(2340, 3340), Vector2(2700, 3400)]),
+		PackedVector2Array([Vector2(1150, 3400), Vector2(1040, 3000), Vector2(1000, 2720), Vector2(1040, 2400), Vector2(1150, 2040), Vector2(1500, 1980), Vector2(1980, 2120)]),
+		PackedVector2Array([Vector2(2700, 3400), Vector2(2820, 3000), Vector2(2840, 2720), Vector2(2800, 2300), Vector2(2600, 1900), Vector2(2350, 1640)]),
+	]
+
+
 const PROPS := {
 	"rizhon": [["logs", 1330, 4180], ["cart", 1800, 4150], ["crates", 1755, 4010], ["hay", 1400, 4120], ["wagon", 1240, 3020], ["hay", 1395, 3240], ["hay", 1430, 3265], ["sack", 1780, 3170], ["crates", 1440, 2110], ["sack", 1470, 2135], ["cart", 1790, 2150], ["blocks", 1370, 1960], ["crate", 1840, 1980], ["spikes", 1420, 1420], ["spikes", 1780, 1420], ["spikes", 1330, 1400], ["spikes", 1870, 1400], ["logs_b", 1930, 900], ["blocks", 1260, 860]],
 	"amsterdam": [["logs", 1650, 5020], ["cart", 2120, 4990], ["crates", 2075, 4850], ["hay", 1720, 4960], ["wagon", 760, 3870], ["hay", 960, 3990], ["hay", 1000, 4015], ["sack", 1270, 3900], ["wagon", 3080, 3890], ["hay", 2600, 3990], ["hay", 2900, 4020], ["sack", 2860, 3920],
 		["crates", 1760, 2770], ["sack", 1790, 2795], ["cart", 2110, 2810], ["blocks", 1690, 2620], ["crate", 2160, 2640], ["crates", 1650, 2850], ["wagon", 2200, 2880],
 		["target", 2600, 2010], ["target", 2660, 1985], ["target", 2880, 1990], ["spikes", 2560, 2230], ["spikes", 2650, 2250], ["spikes", 2830, 2250], ["spikes", 2920, 2230], ["logs_b", 3080, 2020], ["blocks", 2410, 2010],
-		["spikes", 1740, 1590], ["spikes", 2100, 1590], ["spikes", 1650, 1570], ["spikes", 2190, 1570], ["logs_b", 2250, 1060], ["blocks", 1580, 1020], ["crates", 1650, 880], ["cart", 2200, 900]]}
+		["spikes", 1740, 1590], ["spikes", 2100, 1590], ["spikes", 1650, 1570], ["spikes", 2190, 1570], ["logs_b", 2250, 1060], ["blocks", 1580, 1020], ["crates", 1650, 880], ["cart", 2200, 900]],
+	"bomboklat": [["logs", 880, 5330], ["cart", 1350, 5300], ["crates", 1310, 5160], ["hay", 940, 5270], ["wagon", 2370, 4860], ["hay", 2560, 4870], ["hay", 2850, 4860], ["sack", 2860, 4760],
+		["crates", 990, 3450], ["sack", 1020, 3475], ["cart", 1340, 3490], ["blocks", 920, 3300], ["crate", 1390, 3320], ["wagon", 1440, 3560],
+		["target", 2560, 3410], ["target", 2620, 3385], ["target", 2840, 3390], ["spikes", 2520, 3640], ["spikes", 2610, 3660], ["spikes", 2790, 3660], ["spikes", 2880, 3640], ["logs_b", 3040, 3420],
+		["blocks", 980, 2060], ["blocks", 1310, 2090], ["logs_b", 1400, 2020], ["crates", 1000, 2140], ["stones", 1250, 2180], ["stones_b", 900, 2020], ["spikes", 1040, 2290], ["spikes", 1260, 2290],
+		["spikes", 2170, 1630], ["spikes", 2530, 1630], ["spikes", 2080, 1610], ["spikes", 2620, 1610], ["logs_b", 2680, 1080], ["blocks", 2010, 1040], ["crates", 2080, 900], ["cart", 2630, 920]]}

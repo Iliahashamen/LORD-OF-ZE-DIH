@@ -7,7 +7,7 @@ export default async (t) => {
   await t.qa('Game.new_game()'); await t.wait(500); await t.qa('Game.to_menu()'); await t.wait(1500);
   await t.qa('q.get_tree().current_scene._show("single")'); await t.wait(500); await t.shot('menu');
   await t.qa('q.get_tree().current_scene._open_map()'); await t.wait(1200); await t.shot('map');
-  await town('bomboklat'); await t.shot('locked'); await town('amsterdam'); await t.shot('card'); await press(4500);
+  await town('telka'); await t.shot('locked'); await town('amsterdam'); await t.shot('card'); await press(4500);
   t.ok(await t.qa('return sim.town') === 'amsterdam', 'marched on NEW AMSTERDAM'); await t.shot('amsterdam');
   await t.key('m'); await t.wait(1000); t.ok(await t.qa('return q.get_tree().paused'), 'battle waits behind the map'); await t.shot('over');
   const k = await t.qa('return sim.tick'); await t.wait(600); t.ok(await t.qa('return sim.tick') === k, 'no ticks');
@@ -27,4 +27,11 @@ export default async (t) => {
   await t.qa('sim._wake_boss()\nb.speed = 2.0\nb.focus(Defs.HALL_POS + Vector2(0,200))'); await t.wait(1500); await t.qa('b.cam.zoom_goal = 1.3\nfor u in sim.units:\n\tif u.kind == "john": b.focus(u.pos)'); await t.wait(900); await t.shot('john');
   await t.qa('sim.captured = ["farms","farms2","market","armybase"]\nsim.state = "finale"\nsim.finish_town()'); await t.wait(6000); await t.shot('won2');
   t.ok(await t.qa('return sim.items.has("ring")'), 'RING OF JU'); await t.qa('hud.open_map()'); await t.wait(1200); await t.shot('map3');
+  await town('bomboklat'); await t.shot('card3'); await press(6000);
+  t.ok(await t.qa('return [sim.town, sim.level, sim.taken.size()]').then(r => r[0] === 'bomboklat' && r[1] >= 4 && r[2] === 2), 'marched on BOMBOKLAT with the same hero');
+  t.ok(await t.qa('return ResourceLoader.exists("res://assets/units/ilam.png")'), 'cyborg file is there');
+  await t.qa('b.cam.zoom_goal = 1.0\nb.focus(Defs.DISTRICTS.workshop.pos)'); await t.wait(2500); await t.shot('workshop');
+  await t.qa('sim._wake_boss()\nb.focus(Defs.HALL_POS + Vector2(0,120))'); await t.wait(2500); await t.shot('ilam');
+  await t.qa('sim.captured = ["farms","market","armybase","workshop"]\nsim.state = "finale"\nsim.finish_town()'); await t.wait(6000); await t.shot('won3');
+  t.ok(await t.qa('return sim.items.has("koka")'), 'KOKAYINA'); await t.qa('hud.open_map()'); await t.wait(1200); await t.shot('map4');
 };

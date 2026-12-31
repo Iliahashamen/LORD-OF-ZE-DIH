@@ -10,8 +10,20 @@ F = {"dyson": ("dwarves/lord", 128, 30, 210, 1), "archer": ("humans/longbowman",
      "knight": ("humans/royal-guard", 185, 18, 240, 1), "healer": ("humans/mage-light", 222, 0, 235, 0), "farmer": ("humans/peasant", 142, 15, 235, 0),
      "builder": ("humans/ruffian", 250, 15, 230, 0), "lumberjack": ("dwarves/scout", 120, 75, 220, 0), "miner": ("dwarves/explorer", 175, 50, 235, 0),
      "orc": ("orcs/grunt", 230, 0, 245, 0), "orc_archer": ("orcs/crossbowman", 190, 0, 240, 0), "ogre": ("monsters/ogre", 205, 0, 270, 0),
-     "warg": ("wolves/wolf-dark", 178, 20, 260, 0), "troll": ("trolls/troll-rocklobber", 285, 0, 280, 0), "monach": ("undead/ghoul", 250, 5, 330, 0), "john": ("orcs/warlord", 205, 40, 250, 0)}
-FOE = {"orc", "orc_archer", "ogre", "warg", "troll", "monach", "john"}
+     "warg": ("wolves/wolf-dark", 178, 20, 260, 0), "troll": ("trolls/troll-rocklobber", 285, 0, 280, 0), "monach": ("undead/ghoul", 250, 5, 330, 0), "john": ("orcs/warlord", 205, 40, 250, 0),
+     "c_levy": ("humans/halberdier", 150, 60, 250, 0), "c_coil": ("humans/heavy-infantry", 170, 20, 250, 0), "c_charger": ("humans/cavalier", 140, 10, 290, 0), "c_walker": ("drakes/warden", 190, 0, 270, 0), "ilam": ("humans/iron-mauler", 165, 20, 270, 0)}
+# Cyborgs: soot and rust on the armour, fire behind the visor. Points in the finished 320x372 picture: [line], width
+FIRE = {"c_levy": [([(161, 187), (193, 190), (227, 192)], 6)], "c_coil": [([(158, 141), (172, 139)], 9), ([(188, 143), (201, 142)], 9)], "c_charger": [([(172, 107), (198, 112)], 5), ([(207, 112), (218, 112)], 5)],
+        "c_walker": [([(212, 199), (228, 204)], 9), ([(206, 233), (222, 262), (252, 268)], 7)], "ilam": [([(126, 107), (148, 111), (172, 108)], 7), ([(148, 111), (148, 158)], 5)]}
+
+
+def burn(o, n):
+    from PIL import ImageDraw, ImageFilter
+    l = o.mean(2, keepdims=True); o = (l + (o - l) * .55) * np.array([1.0, .86, .74]) * .93; m = Image.new("L", (W * 3, H * 3))
+    for p, w in FIRE[n]: ImageDraw.Draw(m).line([(x * 3, y * 3) for x, y in p], fill=255, width=w * 3, joint="curve")
+    b = lambda r: np.asarray(m.filter(ImageFilter.GaussianBlur(r * 3)).resize((W, H), Image.LANCZOS), np.float32)[..., None] / 255
+    core = b(.8); o = o * (1 - core) + np.array([255, 196, 92]) * core; return o + b(4) * np.array([255, 118, 24]) * 1.0 + b(15) * np.array([255, 84, 16]) * 1.1
+FOE = {"orc", "orc_archer", "ogre", "warg", "troll", "monach", "john", "c_levy", "c_coil", "c_charger", "c_walker", "ilam"}
 
 
 def blue(a):
@@ -35,6 +47,7 @@ if __name__ == "__main__":
         q = np.dstack([np.asarray(Image.fromarray(pm[..., i]).resize((W, H), Image.LANCZOS, box)) for i in range(4)]).clip(0, 255); al = q[..., 3:] / 255
         c = q[..., :3]; c = np.where(c > 0, 255 * (c / 255) ** .86, 0)                                    # a little lighter: they are shown small
         o = back(n in FOE) * (1 - al) + c
+        if n in FIRE: o = burn(o, n)
         Image.fromarray(o.clip(0, 255).astype(np.uint8)).save(f"{OUT}/{n}.png", optimize=True)
     ic = Image.open(ROOT + "/assets/ui/icons/catapult.png").convert("RGBA"); ic = ic.crop(ic.getbbox()); k = 270 / max(ic.size); ic = ic.resize((int(ic.width * k), int(ic.height * k)), Image.LANCZOS)
     o = Image.fromarray(back(False).clip(0, 255).astype(np.uint8)); o.paste(ic, ((W - ic.width) // 2, (H - ic.height) // 2), ic); o.save(f"{OUT}/catapult.png", optimize=True)

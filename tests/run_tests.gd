@@ -653,6 +653,38 @@ func test_second_town() -> void:
 	load("res://sim/sim.gd").new()                       # back to RIZHON for the other tests
 
 
+# ---------------------------------------------------------------- the third town
+
+func test_third_town() -> void:
+	var c := {"level": 8, "xp": 2000, "points": 0, "tree": {"war1": true}, "gear": {}, "items": {"yablaka": 1, "ring": 1}, "taken": ["rizhon", "amsterdam"]}
+	var s: Object = load("res://sim/sim.gd").new("normal", {}, "bomboklat", c)
+	ok(s.income.gold >= 26, "two towns pay tribute")
+	eq(s.squads.values().filter(func(q: Object) -> bool: return Defs.UNITS[q.kind].get("iron", false)).size() > 10, true, "cyborgs hold the town")
+	for d: String in Defs.DISTRICT_ORDER.slice(0, -1):
+		var ids := army(s, ["knights", "knights", "knights"], Defs.CAMP_POS + Vector2(0, -230))
+		kill(s, func(u: Object) -> bool: return u.team == 1)
+		s.ai.gold = 0.0
+		s.cmd({"t": "move", "ids": ids, "pos": Defs.DISTRICTS[d].pos + Vector2(0, 60)})
+		ok(run(s, 170.0, func() -> bool: return s.stage[d] == 2), d + " falls")
+	round_trip(s, "third town")
+	kill(s, func(u: Object) -> bool: return u.team == 1)
+	var ids := army(s, ["knights", "knights", "pikemen", "pikemen", "knights", "knights", "pikemen", "pikemen"], Defs.GATE_POS + Vector2(0, 260))
+	s.ai.gold = 0.0
+	s.cmd({"t": "attack", "ids": ids, "b": bld(s, "orchall").id})
+	ok(run(s, 120.0, func() -> bool: return s.stage.townhall == 1), "gate falls")
+	s._wake_boss()
+	ok(run(s, 60.0, func() -> bool: return float(s.ai.get("steam", 99.0)) > 8.0 and s.ai.has("steam") and s.boss_hp < 1.0), "ILAM DVESTI lets off steam")
+	round_trip(s, "boss fight")
+	kill(s, func(u: Object) -> bool: return u.kind == "ilam")
+	ok(run(s, 3.0, func() -> bool: return s.stage.townhall == 2), "boss falls")
+	s._hurt_building(bld(s, "orchall"), 99999.0, Defs.HALL_POS)
+	run(s, 9.0)
+	s.finish_town()
+	eq(s.state, "won", "won")
+	ok(s.items.has("koka"), "KOKAYINA")
+	load("res://sim/sim.gd").new()
+
+
 # ---------------------------------------------------------------- performance
 
 func test_performance() -> void:

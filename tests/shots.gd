@@ -37,6 +37,9 @@ func _ready() -> void:
 				await shot(d)
 			b.focus(Defs.GATE_POS)
 			await shot("gate")
+			b.focus(Defs.HALL_POS + Vector2(0, -90))
+			await _wait(5.0)
+			await shot("smoke")
 			b.cam.zoom_goal = 0.28
 			b.focus(Defs.MAP / 2.0)
 			await _wait(0.8)
@@ -67,8 +70,38 @@ func _ready() -> void:
 				b.focus(b.sim._dyson.pos + Vector2(0, -60))
 				await _wait(0.4)
 				await shot("fight%d" % i)
+		"foes":                                # everybody who fights in this town, side by side with our own men, up close
+			b.sim.res.gold = 0
+			for s: Object in b.sim.squads.values().duplicate():
+				for u: Object in s.units.duplicate():
+					b.sim._die(u, null)
+			run(9.0)
+			var at: Vector2 = Defs.DISTRICTS.market.pos + Vector2(0, 330)
+			var i := 0
+			for k: String in ["c_levy", "c_coil", "c_charger", "c_walker", "grunts", "troll"] if Defs.TOWN == "bomboklat" else ["grunts", "bone_archers", "brutes", "wargs", "troll"]:
+				b.sim._spawn_squad(k, 1, at + Vector2(-420 + 165 * i, -70))
+				i += 1
+			b.sim._spawn_squad(Defs.BOSS, 1, at + Vector2(-20, -330))
+			i = 0
+			for k: String in ["footmen", "archers", "pikemen", "knights", "catapult"]:
+				b.sim._spawn_squad(k, 0, at + Vector2(-380 + 180 * i, 170))
+				i += 1
+			b.sim.step(); b.cam.zoom_goal = 1.3
+			b.focus(at + Vector2(0, 20))
+			await _wait(1.0)
+			for j in 5:
+				run([0.1, 1.2, 1.5, 2.0, 3.0][j])
+				await _wait(0.3)
+				await shot("foes%d" % j)
+			b.cam.zoom_goal = 1.65
+			for j in 5:
+				var boss: Object = b.sim.squads.values().filter(func(q: Object) -> bool: return q.kind == Defs.BOSS)[0]
+				b.focus(boss.units[0].pos + Vector2(0, -40))
+				run([1.0, 1.0, 1.3, 1.3, 4.0][j])
+				await _wait(0.8 if j == 0 else 0.25)
+				await shot("boss%d" % j)
 		"end":
-			b.sim.captured = ["farms", "market"]
+			b.sim.captured = Defs.DISTRICT_ORDER.slice(0, -1)
 			for s: Object in b.sim.squads.values().duplicate():
 				if s.team == 1:
 					for u: Object in s.units.duplicate():
@@ -76,15 +109,19 @@ func _ready() -> void:
 			for x: Object in b.sim.buildings.values().duplicate():
 				if x.kind == "gate":
 					b.sim._hurt_building(x, 9999, x.pos)
-			b.focus(Vector2(1600, 700))
+			b.focus(Defs.HALL_POS + Vector2(0, 180))
 			b.sim._wake_boss()
 			b.sim.boss_hp = 1.0
 			for k: String in ["footmen", "archers", "knights"]:
-				b.sim._spawn_squad(k, 0, Vector2(1600, 900))
+				b.sim._spawn_squad(k, 0, Defs.HALL_POS + Vector2(0, 380))
 			run(4.0)
 			await shot("boss")
+			for k in 6:
+				run(1.2)
+				await _wait(0.45)
+				await shot("rage%d" % k)
 			for s: Object in b.sim.squads.values().duplicate():
-				if s.kind == "zazi":
+				if s.kind == Defs.BOSS:
 					b.sim._die(s.units[0], null)
 			run(1.5)
 			for x: Object in b.sim.buildings.values().duplicate():

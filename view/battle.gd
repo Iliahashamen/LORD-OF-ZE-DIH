@@ -132,6 +132,7 @@ func _build_world() -> void:
 		m.set_shader_parameter(k, load("res://assets/terrain/%s.png" % k))
 	m.set_shader_parameter("mask", load("res://assets/terrain/mask%s.png" % _suffix()))
 	m.set_shader_parameter("map_size", Defs.MAP)
+	m.set_shader_parameter("ash", float(Defs.TOWNS[sim.town].get("ash", 0.0)))
 	m.set_shader_parameter("thaw", float(Defs.TOWNS[sim.town].thaw))
 	g.material = m
 	add_child(g)
@@ -241,6 +242,7 @@ func _process(dt: float) -> void:
 		Bus.selection_changed.emit()
 	if focus_sq >= 0 and not sim.squads.has(focus_sq):
 		focus_sq = -1
+		Bus.selection_changed.emit()
 	_hover()
 	_marks.queue_redraw()
 	Audio.set_listener(cam.position, cam.rect().size * 0.5)
@@ -650,7 +652,7 @@ func _unit_at(p: Vector2, team: int, reach := 1.0) -> Sim.Unit:
 func _building_at(p: Vector2) -> Sim.Bld:
 	var best: Sim.Bld = null
 	for b: Sim.Bld in sim.buildings.values():
-		var i := Sprites.building(Defs.BUILDINGS[b.kind].sprite)
+		var i := Sprites.building(Defs.sprite_of(b.kind))
 		var up: float = minf(i.f.y * 0.8, 190.0)
 		var q := b.rect()
 		q = Rect2(q.position.x, b.pos.y - up, q.size.x, up + q.size.y * 0.5)
@@ -689,6 +691,11 @@ func _click(p: Vector2, add: bool, touch: bool) -> void:
 	if foe != null:
 		if not sel.is_empty():
 			_order(p, touch)
+		else:                                   # nobody to send: just have a look at them
+			select_squads([])
+			focus_sq = foe.sq.id
+			Bus.sfx.emit("select", Vector2.INF)
+			Bus.selection_changed.emit()
 		return
 	var b := _building_at(p)
 	var fix := b != null and b.team == 0 and b.progress < 1.0 and _has_builder()

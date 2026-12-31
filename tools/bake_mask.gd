@@ -36,7 +36,7 @@ func _bake(end: String) -> void:
 	for y in h / 2:
 		for x in w / 2:
 			var m := img.get_pixel(x * 2, y * 2)
-			var c := Color(0.80, 0.83, 0.87).lerp(Color(0.47, 0.45, 0.44), m.a * 0.8).lerp(Color(0.55, 0.49, 0.42), m.r * 0.75).lerp(Color(0.66, 0.58, 0.36), m.g).lerp(Color(0.24, 0.38, 0.45), m.b)
+			var c := (Color(0.80, 0.83, 0.87).lerp(Color(0.52, 0.58, 0.47), 0.7 * float(Defs.TOWNS[Defs.TOWN].thaw)) if float(Defs.TOWNS[Defs.TOWN].get("ash", 0.0)) == 0.0 else Color(0.44, 0.38, 0.36)).lerp(Color(0.47, 0.45, 0.44), m.a * 0.8).lerp(Color(0.55, 0.49, 0.42), m.r * 0.75).lerp(Color(0.66, 0.58, 0.36), m.g).lerp(Color(0.24, 0.38, 0.45), m.b)
 			mini_img.set_pixel(x, y, c)
 	for d: Array in decor:
 		if str(d[0]).begins_with("pine") or str(d[0]).begins_with("rock_"):

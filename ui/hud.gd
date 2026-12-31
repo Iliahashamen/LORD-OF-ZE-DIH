@@ -5,7 +5,8 @@ extends CanvasLayer
 ## Public API for the battle scene:
 ##   is_over_ui(screen_pos) -> bool   true when a click at this viewport position belongs to the HUD
 ##   handle_escape() -> bool          closes the top dialog, cancels a mode or opens the menu (the HUD already calls it on Esc)
-##   toggle_build_menu()              also on B
+##   toggle_build_menu()              also on B: the arc of the nearest free builder
+##   low() -> float                   interface px covered at the bottom right now
 ##   open_menu() / open_tree() / open_save() / open_load() / open_settings()
 ##   has_dialog() -> bool             a modal is open: world input should be ignored
 ##   show_toast(key, args, kind)      same as Bus.toast
@@ -44,10 +45,7 @@ var _sub: FitLabel
 var _hp: Gauge
 var _stats: HBoxContainer
 var _stats_sig := ""
-var _desc: TextBlock
 var _stars: HBoxContainer
-var _queue: HBoxContainer
-var _queue_bar: Gauge
 var _grid: Array[CmdButton] = []
 var cards: SquadCards
 var _empty: FitLabel
@@ -85,7 +83,10 @@ var _tip_delay := 0.0
 var _ghost: Panel
 var _tut: Tutorial
 var _map: IslandMap
-var _force_build := false
+var _ring: RingMenu
+var _gains: Dictionary = {}      # resource -> green label under its chip
+var _last_income: Dictionary = {}
+var _boosts: HBoxContainer
 var _acc := 0.0
 var _t := 0.0
 var _we_paused := false
@@ -110,9 +111,7 @@ func _ready() -> void:
 	_build_overlays()
 	get_viewport().size_changed.connect(_layout)
 	Bus.toast.connect(show_toast)
-	Bus.selection_changed.connect(func() -> void:
-		_force_build = false
-		_refresh())
+	Bus.selection_changed.connect(_refresh)
 	Bus.under_attack.connect(_on_attack)
 	Bus.boss_awake.connect(func() -> void: mini.ping(Defs.HALL_POS))
 	Bus.town_captured.connect(_on_won)
@@ -130,10 +129,21 @@ func _ready() -> void:
 func is_over_ui(p: Vector2) -> bool:
 	if has_dialog():
 		return true
-	for c: Control in [_top, _bottom, _mini_box, _city_btn, _track, _tut, _arrow, _hint]:
+	if _ring.covers(p):
+		return true
+	for c: Control in [_top, _bottom, _mini_box, _city_btn, _track, _tut, _arrow, _hint, _army_btn, _deploy_btn]:
 		if c != null and c.mouse_filter != Control.MOUSE_FILTER_IGNORE and c.is_visible_in_tree() and c.get_global_rect().has_point(p):
 			return true
 	return false
+
+
+func low() -> float:
+	return (BOT if _bottom.visible else 4.0) + _ins.w
+
+
+## The wheel turns the arc when the pointer is on it.
+func wheel(p: Vector2, d: int) -> bool:
+	return _ring.wheel(p, d)
 
 
 ## Screen px covered by the top bar (x) and the bottom bar (y).
@@ -158,17 +168,15 @@ func handle_escape() -> bool:
 	if str(_b("mode", "")) != "":
 		_act("cancel_mode")
 		return true
-	if _force_build:
-		_force_build = false
-		_refresh()
+	if _ring.key != "":
+		_act("select_squads", [[]])
 		return true
 	open_menu()
 	return true
 
 
 func toggle_build_menu() -> void:
-	_force_build = not _force_build
-	_refresh()
+	_act("pick_builder")
 
 
 func open(d: UiDialog) -> void:
@@ -427,18 +435,6 @@ func _build_bottom() -> void:
 	_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_put(_stats, Rect2(x, 68, w, 24))
 	_info.add_child(_stats)
-	_queue = HBoxContainer.new()
-	_queue.add_theme_constant_override("separation", 3)
-	_queue.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_put(_queue, Rect2(x, 95, w, 26))
-	_info.add_child(_queue)
-	_queue_bar = Gauge.new(9.0)
-	_put(_queue_bar, Rect2(x, 123, w, 9))
-	_info.add_child(_queue_bar)
-	_desc = UiTheme.para("hud_nothing_d", 15, UiTheme.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
-	_desc.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_put(_desc, Rect2(x, 28, w, 100))
-	_info.add_child(_desc)
 	# command grid
 	for i in 10:
 		var b := CmdButton.new()
@@ -467,7 +463,7 @@ func _side_btn(key: String, ic: String, act: Callable) -> FitButton:
 	UiDialog._thin(b)
 	b.mouse_entered.connect(func() -> void: _tip_for(b, func() -> Dictionary: return {"title": key, "desc": key + "_d"}))
 	b.mouse_exited.connect(func() -> void: _tip_off(b))
-	_bottom.add_child(b)
+	root.add_child(b)
 	return b
 
 
@@ -491,6 +487,7 @@ func _build_overlays() -> void:
 			_layout())
 	v.add_child(head)
 	_track_body = VBoxContainer.new()
+	_track_body.visible = false              # one line until somebody wants to know more
 	_track_body.add_theme_constant_override("separation", 1)
 	v.add_child(_track_body)
 	for d: String in Defs.DISTRICT_ORDER:
@@ -551,6 +548,16 @@ func _build_overlays() -> void:
 		q[0].focus_mode = Control.FOCUS_NONE
 		UiDialog._thin(q[0])
 		hh.add_child(q[0])
+	for k: String in RES_ORDER:
+		var g := UiTheme.label("", 18, UiTheme.GOOD)
+		g.add_theme_font_override("font", UiTheme.font_bold())
+		g.visible = false
+		root.add_child(g)
+		_gains[k] = g
+	_boosts = HBoxContainer.new()
+	_boosts.add_theme_constant_override("separation", 6)
+	_boosts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_boosts)
 	_arrow = NextArrow.new()
 	root.add_child(_arrow)
 	root.move_child(_arrow, 0)
@@ -560,6 +567,9 @@ func _build_overlays() -> void:
 	_tut = Tutorial.new()
 	_tut.hud = self
 	root.add_child(_tut)
+	_ring = RingMenu.new()
+	_ring.hud = self
+	root.add_child(_ring)
 	_tip = PanelContainer.new()
 	_tip.add_theme_stylebox_override("panel", UiTheme.tip_box(12.0))
 	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -625,6 +635,8 @@ func _layout() -> void:
 		_put(d.box, Rect2(x, 0, chip, 34))
 		_put(d.v, Rect2(35, 1, chip - 37, 21))
 		_put(d.inc, Rect2(35, 18, chip - 37, 15))
+		if k != "pop":
+			_put(_gains[k], Rect2(x + 4.0, TOP + 1.0, chip, 24))
 		x += chip
 	var rx := u.x - 4.0 - _ins.z
 	var tops: Array = []
@@ -647,8 +659,8 @@ func _layout() -> void:
 		_put(_grid[i], Rect2(x + (i % 5) * (GRID.x + 4.0), y + (i / 5) * (GRID.y + 4.0), GRID.x, GRID.y))
 	x += 5.0 * (GRID.x + 4.0) + 8.0
 	var bx := u.x - _ins.z - COL_W - 8.0
-	_put(_army_btn, Rect2(bx, y, COL_W, 64))
-	_put(_deploy_btn, Rect2(bx, y + 68, COL_W, 64))
+	_put(_army_btn, Rect2(bx, u.y - _ins.w - 58.0, COL_W, 50))
+	_put(_deploy_btn, Rect2(bx, u.y - _ins.w - 112.0, COL_W, 50))
 	var step := SquadCards.CARD.x + SquadCards.GAP
 	var cw := floorf((bx - x - 14.0 + SquadCards.GAP) / step) * step - SquadCards.GAP
 	_put(cards, Rect2(x + floorf((bx - x - 10.0 - cw) * 0.5), y, cw, 132))
@@ -664,7 +676,7 @@ func _layout() -> void:
 	var hw := minf(620.0, u.x - 320.0)
 	_hint.size = Vector2(hw, 40)
 	_hint.position = Vector2((u.x - hw) * 0.5, u.y - BOT - _ins.w - 50.0)
-	_tut.place(_ins.x, TOP)
+	_tut.place(_ins.x, TOP + 20.0)
 	_place_toasts()
 
 
@@ -757,8 +769,11 @@ func _refresh() -> void:
 	if _top == null or _ghost == null:
 		return
 	_refresh_top()
+	_bottom.visible = not _selected().is_empty() or cards.dragging >= 0
 	_refresh_info()
 	_refresh_grid()
+	_refresh_ring()
+	_refresh_boosts()
 	_refresh_cards()
 	_refresh_track()
 	var mode := str(_b("mode", ""))
@@ -773,7 +788,7 @@ func _refresh() -> void:
 	_hint.mouse_filter = Control.MOUSE_FILTER_STOP if btns else Control.MOUSE_FILTER_IGNORE
 	if _hint.visible:
 		_hint.size.y = _hint.get_combined_minimum_size().y
-		_hint.position.y = root.size.y - BOT - _ins.w - _hint.size.y - 8.0
+		_hint.position.y = root.size.y - low() - _hint.size.y - 8.0
 	_paused_l.visible = bool(_b("paused", false)) and not has_dialog()
 	_tut.refresh()
 
@@ -785,8 +800,16 @@ func _refresh_top() -> void:
 		var d: Dictionary = _res[k]
 		(d.v as FitLabel).raw(UiTheme.short_num(float(res.get(k, 0))))
 		var inc := float(income.get(k, 0))
-		(d.inc as FitLabel).raw("" if inc == 0.0 else "%+d" % roundi(inc))
+		(d.inc as FitLabel).raw("" if inc == 0.0 else UiTheme.t("per_s", [UiTheme.per_s(inc)]))
 		(d.v as FitLabel).position.y = 6.0 if inc == 0.0 else 1.0
+		var more := inc - float(_last_income.get(k, inc))
+		if more >= 0.5 and _t > 1.0:                  # an upgrade: say for two seconds what it brings
+			(_gains[k] as FitLabel).say("gain_s", [UiTheme.per_s(more)])
+			(_gains[k] as FitLabel).visible = true
+			(_gains[k] as FitLabel).set_meta("until", _t + 2.2)
+		elif (_gains[k] as FitLabel).visible and _t > float((_gains[k] as FitLabel).get_meta("until")):
+			(_gains[k] as FitLabel).visible = false
+		_last_income[k] = inc
 	var pop := int(_sv("pop", 0))
 	var cap := int(_sv("pop_cap", 0))
 	(_pop.v as FitLabel).raw("%d/%d" % [pop, cap])
@@ -794,7 +817,7 @@ func _refresh_top() -> void:
 	(_pop.inc as FitLabel).raw("")
 	(_pop.v as FitLabel).position.y = 6
 	var o: Array = _ask("objective", [], [])
-	if o.size() >= 1:
+	if o.size() >= 1 and not _tut.visible:          # one teacher at a time
 		_obj.say(str(o[0]), o[1] if o.size() > 1 else [])
 	else:
 		_obj.raw("")
@@ -807,6 +830,31 @@ func _refresh_top() -> void:
 	var paused: bool = _b("paused", false)
 	_pause_btn.icon = UiTheme.small_icon("play" if paused else "pause", 22)
 	_speed_btn.choose_thin(float(_b("speed", 1.0)) > 1.5)
+
+
+## What works for us right now, with the time it has left.
+func _refresh_boosts() -> void:
+	var on: Dictionary = _sv("boosts", {})
+	for c in _boosts.get_children():
+		if not on.has(c.name):
+			_boosts.remove_child(c)
+			c.queue_free()
+	for n: String in on:
+		var c: Control = _boosts.get_node_or_null(n)
+		if c == null:
+			c = PanelContainer.new()
+			c.name = n
+			c.add_theme_stylebox_override("panel", UiTheme.tip_box(5.0))
+			c.mouse_filter = Control.MOUSE_FILTER_STOP
+			var chip := StatChip.new(UiTheme.icon("bo_" + n), "", 34, 18, UiTheme.GOLD_HI)
+			c.add_child(chip)
+			c.mouse_entered.connect(func() -> void: _tip_for(c, func() -> Dictionary: return {"title": "bo_" + n, "desc": "bo_%s_d" % n}))
+			c.mouse_exited.connect(func() -> void: _tip_off(c))
+			_boosts.add_child(c)
+		var l: Label = (c.get_child(0) as StatChip).val
+		l.text = UiTheme.clock(float(on[n]))
+		l.add_theme_color_override("font_color", UiTheme.WARN if float(on[n]) < 20.0 else UiTheme.GOLD_HI)
+	_boosts.position = Vector2(_ins.x + 8.0, _tut.position.y + (_tut.size.y + 8.0 if _tut.visible else 0.0))
 
 
 func _selected() -> Array:
@@ -826,7 +874,7 @@ func _sel_building() -> Object:
 
 ## The enemy squad or the builder that was clicked while nothing of ours is selected.
 func _looked_at() -> Object:
-	return _sv("squads", {}).get(int(_b("focus_sq", -1))) if _selected().is_empty() and _sel_building() == null else null
+	return _sv("squads", {}).get(int(_b("focus_sq", -1))) if int(_b("sel_builder", -1)) < 0 and _selected().is_empty() and _sel_building() == null else null
 
 
 static func _unit_name(s: Object) -> String:
@@ -835,19 +883,9 @@ static func _unit_name(s: Object) -> String:
 
 func _refresh_info() -> void:
 	var sel := _selected()
-	var bl := _sel_building()
-	var foe := _looked_at()
-	if foe != null:
-		sel = [foe]
 	var sig := ""
 	var chips: Array = []
-	_queue.visible = false
-	_queue_bar.visible = false
-	_desc.visible = false
 	_stars.visible = false
-	_hp.visible = true
-	_sub.visible = true
-	_stats.visible = true
 	if not sel.is_empty():
 		var q: Object = sel[0]
 		var d: Dictionary = Defs.UNITS.get(q.kind, {})
@@ -862,11 +900,8 @@ func _refresh_info() -> void:
 		hp /= sel.size()
 		if sel.size() == 1:
 			_name.say(_unit_name(q))
-			if foe != null:
-				_sub.say("hud_foe" if q.team == 1 else "hud_builds" if q.order == "build" else "hud_idle")
-			else:
-				_sub.say("rank_%d" % clampi(int(q.rank), 0, 3))
-			_stars.visible = foe == null
+			_sub.say("rank_%d" % clampi(int(q.rank), 0, 3))
+			_stars.visible = true
 			for i in 3:
 				(_stars.get_child(i) as TextureRect).texture = UiTheme.icon("star" if i < int(q.rank) else "star_empty")
 			if q.from >= 0:
@@ -886,46 +921,6 @@ func _refresh_info() -> void:
 			chips.append(["res_pop", "%d/%d" % [n, n0]])
 		_hp.put(hp, UiTheme.GOOD if hp > 0.55 else (UiTheme.WARN if hp > 0.28 else UiTheme.BAD))
 		_hp.label.raw("%d%%" % ceili(hp * 100.0))
-	elif bl != null:
-		var d: Dictionary = Defs.BUILDINGS.get(bl.kind, {})
-		_portrait.texture = _photo(bl.kind, int(bl.tier))
-		_name.say("b_" + str(bl.kind))
-		var f := clampf(float(bl.hp) / maxf(float(bl.max_hp), 1.0), 0.0, 1.0)
-		_hp.put(f, UiTheme.GOOD if f > 0.55 else (UiTheme.WARN if f > 0.28 else UiTheme.BAD))
-		_hp.label.raw("%d / %d" % [int(bl.hp), int(bl.max_hp)])
-		if bl.team != 0:
-			_sub.say("hud_enemy")
-		elif float(bl.progress) < 1.0:
-			_sub.say("hud_building", ["%d%%" % int(float(bl.progress) * 100.0)])
-			_queue_bar.visible = true
-			_queue_bar.put(float(bl.progress), UiTheme.GOLD)
-		else:
-			_sub.say("hud_rich" if bl.rich else "hud_tier", [int(bl.tier) + 1])
-			_stars.visible = not d.get("enemy", false)
-			for i in 3:
-				(_stars.get_child(i) as TextureRect).texture = UiTheme.icon("star" if i <= int(bl.tier) else "star_empty")
-			var pr: Dictionary = _ask("prod", [bl.id], {})
-			for k: String in pr:
-				if float(pr[k]) != 0.0:
-					chips.append(["res_" + k, "%+d" % roundi(float(pr[k]))])
-			if int(d.get("pop", 0)) > 0:
-				chips.append(["res_pop", "+%d" % int(d.pop)])
-			if d.has("shoot"):
-				chips.append(["sword", str(d.shoot.atk)])
-				chips.append(["bow", str(d.shoot.range)])
-			var qu: Array = bl.queue
-			if not qu.is_empty():
-				_queue.visible = true
-				_queue_bar.visible = true
-				_queue_bar.put(clampf(float(bl.train_t), 0.0, 1.0), UiTheme.GOLD)
-				sig = str(qu)
-	else:
-		_portrait.texture = UiTheme.unit_tex("dyson", 78.0 / 90.0)
-		_name.say("hud_nothing")
-		_desc.visible = true
-		_hp.visible = false
-		_sub.visible = false
-		_stats.visible = false
 	sig += str(chips)
 	if sig != _stats_sig:
 		_stats_sig = sig
@@ -934,38 +929,115 @@ func _refresh_info() -> void:
 		_stats.add_theme_constant_override("separation", 9 if chips.size() < 4 else 5)
 		for c: Array in chips:
 			_stats.add_child(StatChip.new(UiTheme.icon(c[0]), c[1], 20 if chips.size() < 4 else 15, 16 if chips.size() < 4 else 13))
-		for c in _queue.get_children():
-			c.queue_free()
-		if bl != null and _queue.visible:
-			for i in mini((bl.queue as Array).size(), 6):
-				_queue.add_child(UiTheme.image(UiTheme.unit_tex(bl.queue[i]), 25))
 
 
 
-
-## Building picture from the art folder, or the drawn icon.
-func _photo(kind: String, tier := 0) -> Texture2D:
-	var sp := str(Defs.BUILDINGS.get(kind, {}).get("sprite", kind))
-	for n: String in ([sp + "_%d" % (tier + 1), sp] if tier > 0 else [sp]):
-		if Sprites.has_building(n):
-			return Sprites.building(n).tex
-	return UiTheme.building_tex(kind)
+## The building as it will stand on the map.
+func _photo(kind: String) -> Texture2D:
+	return Sprites.building(str(Defs.BUILDINGS[kind].sprite)).tex
 
 
 # ---------------------------------------------------------------- command grid
 
 func _refresh_grid() -> void:
-	var a: Array = []
-	var sel := _selected()
-	var bl := _sel_building()
-	if _force_build or (sel.is_empty() and bl == null):
-		a = _cmds_build()
-	elif bl != null:
-		a = _cmds_building(bl) if bl.team == 0 and float(bl.progress) >= 1.0 else []
-	else:
-		a = _cmds_army()
+	var a := _cmds_army() if not _selected().is_empty() else []
 	for i in _grid.size():
 		_grid[i].put(a[i] if i < a.size() else {})
+
+
+# ---------------------------------------------------------------- the arc around a builder or building
+
+func _refresh_ring() -> void:
+	var b := Game.battle
+	var k := ""
+	var box := Rect2()
+	var list: Array = []
+	var about := {}
+	var who: Object = _sv("squads", {}).get(int(_b("sel_builder", -1)))
+	var bl := _sel_building()
+	var foe := _looked_at()
+	if b == null or str(_b("mode", "")) != "" or has_dialog() or str(_sv("state", "")) == "finale":
+		pass
+	elif who != null and not (who.units as Array).is_empty():
+		k = "w%d" % who.id
+		box = _unit_box(who.units[0])
+		list = _cmds_build()
+		about = {"title": UiTheme.t(_unit_name(who)), "sub": UiTheme.t("hud_builds" if who.order == "build" else "hud_pick"), "walks": true}
+	elif bl != null:
+		k = "b%d" % bl.id
+		var i := Sprites.building(Defs.sprite_of(bl.kind))
+		var up: float = minf(i.f.y * 0.8, 170.0)
+		var d: Dictionary = Defs.BUILDINGS[bl.kind]
+		box = Rect2(bl.pos.x - d.w * 0.5, bl.pos.y - up, d.w, up + d.h * 0.5)
+		if bl.team == 0:
+			list = _cmds_building(bl)
+		about = _about(bl, d)
+	elif foe != null and not (foe.units as Array).is_empty():
+		k = "f%d" % foe.id
+		box = _unit_box(foe.units[0])
+		var u: Dictionary = Defs.UNITS[foe.kind]
+		about = {"title": UiTheme.t(_unit_name(foe)), "sub": UiTheme.t("hud_foe"), "col": Color(1.0, 0.55, 0.42), "walks": true, "bar": float(_ask("squad_hp", [foe.id], 1.0)), "bar_col": UiTheme.BAD,
+			"chips": [["res_pop", str((foe.units as Array).size())], ["sword", str(u.atk)], ["hold", str(u.armor)]]}
+	_ring.put(k, box, list, about)
+
+
+func _unit_box(u: Object) -> Rect2:
+	var p: Vector2 = u.prev.lerp(u.pos, float(_b("alpha", 1.0)))
+	var g: float = Defs.UNITS[u.kind].get("scale", 1.0)
+	return Rect2(p + Vector2(-16, -46) * g, Vector2(32, 56) * g)
+
+
+## The plate under a building: name, what it is doing, what it brings.
+func _about(bl: Object, d: Dictionary) -> Dictionary:
+	var a := {"title": UiTheme.t("b_" + str(bl.kind)), "sub": "", "chips": []}
+	var f := clampf(float(bl.hp) / maxf(float(bl.max_hp), 1.0), 0.0, 1.0)
+	if bl.team != 0:
+		a.col = Color(1.0, 0.55, 0.42)
+		a.sub = UiTheme.t("hud_enemy")
+		a.bar = f
+		a.bar_col = UiTheme.BAD
+		return a
+	if float(bl.progress) < 1.0:
+		a.sub = UiTheme.t("hud_building", ["%d%%" % int(float(bl.progress) * 100.0)])
+		a.bar = float(bl.progress)
+		return a
+	a.sub = UiTheme.t("hud_rich" if bl.rich else "hud_tier", [int(bl.tier) + 1])
+	var qu: Array = bl.queue
+	if not qu.is_empty():
+		a.sub = UiTheme.t("hud_trains", ["@u_" + str(qu[0]), qu.size()])
+		a.bar = float(bl.train_t)
+		var id: int = bl.id
+		a.off = {"id": "ct", "tex": UiTheme.icon("cancel"), "act": func() -> void: _act("cancel_train", [id]), "tip": {"title": "cmd_cancel_train", "desc": "cmd_cancel_train_d"}}
+	elif f < 0.995:
+		a.sub = UiTheme.t("hover_one", [ceili(f * 100.0)])
+		a.bar = f
+		a.bar_col = UiTheme.GOOD if f > 0.55 else (UiTheme.WARN if f > 0.28 else UiTheme.BAD)
+	var pr: Dictionary = _ask("prod", [bl.id], {})
+	for k: String in pr:
+		if float(pr[k]) != 0.0:
+			a.chips.append(["res_" + k, UiTheme.t("per_s", [UiTheme.per_s(float(pr[k]))])])
+	if int(d.get("pop", 0)) > 0:
+		a.chips.append(["res_pop", str(int(d.pop))])
+	return a
+
+
+## The price as the arc shows it: what is missing is red.
+func _price(cost: Dictionary) -> Array:
+	var res: Dictionary = _sv("res", {})
+	var a: Array = []
+	for k: String in RES_ORDER:
+		if int(cost.get(k, 0)) > 0:
+			a.append(["res_" + k, str(roundi(float(cost[k]))), Color(1.0, 0.45, 0.36) if float(res.get(k, 0)) < float(cost[k]) else UiTheme.TEXT])
+	return a
+
+
+## A blocked button says in a word why. Money needs none: the price is red.
+func _why(s: Dictionary) -> Dictionary:
+	var e := str(s.get("block", ""))
+	if e != "" and not e in ["err_gold", "err_food", "err_wood", "err_stone"]:
+		s.cap = UiTheme.t("why_" + ("err_locked" if e.begins_with("err_locked") else e).substr(4))
+		s.cap_col = Color(1.0, 0.62, 0.42)
+	return s
 
 
 func _cmds_build() -> Array:
@@ -973,9 +1045,9 @@ func _cmds_build() -> Array:
 	for k: String in Defs.build_list():
 		var d: Dictionary = Defs.BUILDINGS[k]
 		var block := str(_ask("build_block", [k], ""))
-		a.append({"id": "b:" + k, "tex": UiTheme.building_tex(k), "block": _lock(block, d), "active": str(_b("mode", "")) == "place" and str(_b("place_kind", "")) == k,
+		a.append(_why({"id": "b:" + k, "tex": _photo(k), "bright": true, "price": _price(d.get("cost", {})), "block": _lock(block, d), "active": str(_b("mode", "")) == "place" and str(_b("place_kind", "")) == k,
 			"act": func() -> void: _act("start_placement", [k]), "glow": _tut.wants("build:" + k), "fresh": int(d.get("from", 0)) > 0 and int(d.from) == Defs.stage_no() and not _has_building(k),
-			"tip": {"title": "b_" + k, "desc": "b_%s_d" % k, "cost": d.get("cost", {}), "time": d.get("time", 0.0), "prod": d.get("prod", {}), "warn": _lock(block, d)}})
+			"tip": {"title": "b_" + k, "desc": "b_%s_d" % k, "cost": d.get("cost", {}), "time": d.get("time", 0.0), "prod": d.get("prod", {}), "warn": _lock(block, d)}}))
 	return a
 
 
@@ -1013,7 +1085,6 @@ func _cmds_army() -> Array:
 			"act": func() -> void: _act("roar"), "tip": {"title": "cmd_roar", "desc": "cmd_roar_d", "key": "R"}},
 		{"id": "yab", "tex": UiTheme.icon("yablaka"), "key": "Y", "count": str(ch) if ch > 0 else "", "block": "" if ch > 0 else ("cmd_yab_none" if not got else "err_yab"),
 			"act": func() -> void: _act("use_item", ["yablaka"]), "tip": {"title": "cmd_yab", "desc": "cmd_yab_d", "key": "Y", "warn": "" if ch > 0 else ("cmd_yab_none" if not got else "err_yab")}},
-		{"id": "build", "tex": UiTheme.icon("build"), "key": "B", "act": toggle_build_menu, "glow": _tut.wants("build"), "tip": {"title": "cmd_build", "desc": "cmd_build_d", "key": "B"}},
 		{"id": "scout", "tex": UiTheme.icon("scout"), "key": "G", "block": "" if can_split else "err_split", "act": func() -> void: _act("send_one"), "glow": _tut.wants("scout"),
 			"tip": {"title": "cmd_scout", "desc": "cmd_scout_d", "key": "G", "warn": "" if can_split else "err_split"}},
 		{"id": "rejoin", "tex": UiTheme.icon("rejoin"), "key": "J", "block": "" if lone else "err_rejoin", "act": func() -> void: _act("rejoin"),
@@ -1035,37 +1106,42 @@ func _cmds_building(bl: Object) -> Array:
 	var d: Dictionary = Defs.BUILDINGS.get(bl.kind, {})
 	var a: Array = []
 	var id: int = bl.id
+	var back := _price(_ask("refund", [id], {}))
+	for c: Array in back:
+		c[1] = "+" + str(c[1])
+		c[2] = UiTheme.GOOD
+	var dem := {"id": "dem", "tex": UiTheme.icon("demolish"), "price": back, "act": func() -> void: open(Dialogs.confirm("cmd_demolish_ask", func() -> void: _act("demolish", [id]), "cmd_demolish")),
+		"tip": {"title": "cmd_demolish", "desc": "cmd_demolish_d"}}
+	if float(bl.progress) < 1.0:
+		return [dem]
+	if bl.kind in ["camp", "humanhall"]:
+		a.append({"id": "build", "tex": UiTheme.icon("build"), "key": "B", "cap": UiTheme.t("cap_build"), "act": func() -> void: _act("pick_builder"), "glow": _tut.wants("build"), "tip": {"title": "cmd_build", "desc": "cmd_build_d", "key": "B"}})
 	var qu: Array = bl.queue
 	for k: String in Defs.trains(bl.kind):
 		var block := str(_ask("train_block", [id, k], ""))
 		var n := qu.count(k)
-		a.append({"id": "t:" + k, "tex": UiTheme.unit_tex(k), "photo": UiTheme.has_portrait(k), "block": block, "count": "%d/%d" % [int(_ask("builders", [], 0)), Defs.builders()] if k == "v_builder" else str(n) if n > 0 else "",
+		a.append(_why({"id": "t:" + k, "tex": UiTheme.unit_tex(k), "photo": UiTheme.has_portrait(k), "price": _price(_ask("unit_cost", [k], Defs.UNITS[k].get("cost", {}))), "block": block, "count": "%d/%d" % [int(_ask("builders", [], 0)), Defs.builders()] if k == "v_builder" else str(n) if n > 0 else "",
 			"progress": float(bl.train_t) if not qu.is_empty() and qu[0] == k else 0.0, "act": func() -> void: _act("train", [id, k]), "glow": _tut.wants("train:" + k),
 			"tip": {"title": "u_" + k, "desc": "u_%s_d" % k, "cost": _ask("unit_cost", [k], Defs.UNITS[k].get("cost", {})), "time": Defs.UNITS[k].get("time", 0.0), "pop": Defs.UNITS[k].get("pop", 0),
-				"unit": k, "warn": block}})
+				"unit": k, "warn": block}}))
 	if d.get("smith", false):
 		for g: String in Defs.GEAR:
 			if not Defs.open(Defs.GEAR[g]):
 				continue
 			var block := str(_ask("gear_block", [g], ""))
 			var own := (_sv("gear", {}) as Dictionary).has(g)
-			a.append({"id": "g:" + g, "tex": UiTheme.icon(UiTheme.GEAR_ICON.get(g, "gear")), "block": _lock(block, Defs.GEAR[g]), "active": own, "act": func() -> void: _act("buy_gear", [g]),
-				"tip": {"title": "g_" + g, "desc": "g_%s_d" % g, "cost": Defs.GEAR[g].cost, "warn": _lock(block, Defs.GEAR[g])}})
-	while a.size() < 7:
-		a.append({})
-	if not qu.is_empty():
-		a.append({"id": "ct", "tex": UiTheme.icon("cancel"), "act": func() -> void: _act("cancel_train", [id]),
-			"tip": {"title": "cmd_cancel_train", "desc": "cmd_cancel_train_d"}})
-	else:
-		a.append({})
+			a.append(_why({"id": "g:" + g, "price": _price(Defs.GEAR[g].cost), "tex": UiTheme.icon(UiTheme.GEAR_ICON.get(g, "gear")), "block": _lock(block, Defs.GEAR[g]), "active": own, "act": func() -> void: _act("buy_gear", [g]),
+				"tip": {"title": "g_" + g, "desc": "g_%s_d" % g, "cost": Defs.GEAR[g].cost, "warn": _lock(block, Defs.GEAR[g])}}))
 	var up: Dictionary = _ask("upgrade_cost", [id], {})
 	var top := int(bl.tier) >= Defs.MAX_TIER - 1 or up.is_empty()
 	var poor := "" if top or _ask("can_afford", [up], true) else _first_missing(up)
-	a.append({"id": "up", "tex": UiTheme.icon("upgrade"), "block": "err_max" if top else poor, "act": func() -> void: _act("upgrade", [id]),
-		"tip": {"title": "cmd_upgrade", "desc": "cmd_upgrade_max" if top else "cmd_upgrade_d", "dargs": [] if top else [int(bl.tier) + 2], "cost": up, "warn": poor}})
+	if Defs.BUILDINGS[bl.kind].has("cost"):
+		a.append(_why({"id": "up", "tex": UiTheme.icon("upgrade"), "price": _price(up), "block": "err_max" if top else poor, "act": func() -> void: _act("upgrade", [id]),
+			"tip": {"title": "cmd_upgrade", "desc": "cmd_upgrade_max" if top else "cmd_upgrade_d", "dargs": [] if top else [int(bl.tier) + 2], "cost": up, "warn": poor}}))
+	if _ask("can_move", [bl], false):
+		a.append({"id": "move", "tex": UiTheme.icon("move"), "cap": UiTheme.t("cap_move"), "act": func() -> void: _act("start_move", [id]), "tip": {"title": "cmd_move", "desc": "cmd_move_d"}})
 	if not bl.kind in ["camp", "humanhall"]:
-		a.append({"id": "dem", "tex": UiTheme.icon("demolish"), "act": func() -> void: open(Dialogs.confirm("cmd_demolish_ask", func() -> void: _act("demolish", [id]), "cmd_demolish")),
-			"tip": {"title": "cmd_demolish", "desc": "cmd_demolish_d"}})
+		a.append(dem)
 	return a
 
 
@@ -1105,8 +1181,9 @@ func _refresh_cards() -> void:
 		return p.id < q.id)
 	cards.set_items(a)
 	_empty.visible = a.is_empty()
-	_deploy_btn.disabled = reserves.is_empty()
-	_deploy_glow.visible = not reserves.is_empty()
+	_deploy_btn.visible = not reserves.is_empty()
+	_deploy_glow.visible = true
+	_army_btn.visible = not a.is_empty()
 
 
 func card_clicked(id: int, twice: bool, add: bool) -> void:
@@ -1300,7 +1377,9 @@ func _refresh_name_box() -> void:
 	if b != null and _in_window and not _touch() and str(b.mode) == "" and cards.dragging < 0 and not has_dialog():
 		var sq: Object = b.sim.squads.get(b.hover_sq)
 		var bl: Object = b.sim.buildings.get(b.hover_b)
-		if sq != null:
+		if bl != null and bl.id == b.sel_building or sq != null and sq.id in [b.sel_builder, b.focus_sq]:
+			pass                          # its plate is open already
+		elif sq != null:
 			on = true
 			_name_l.say(_unit_name(sq))
 			var hp := ceili(b.sim.squad_hp(sq.id) * 100.0)
@@ -1314,7 +1393,10 @@ func _refresh_name_box() -> void:
 		elif bl != null:
 			on = true
 			_name_l.say("b_" + str(bl.kind))
-			_name_s.say("hover_one" if bl.team == 0 or Defs.sprite_of(bl.kind).begins_with("cy_") else "hover_goblin" if Defs.sprite_of(bl.kind).begins_with("g_") else "hover_foe", [ceili(100.0 * float(bl.hp) / maxf(1.0, float(bl.max_hp)))])
+			if float(bl.progress) < 1.0:
+				_name_s.say("hud_building", ["%d%%" % int(float(bl.progress) * 100.0)])
+			else:
+				_name_s.say("hover_one" if bl.team == 0 or Defs.sprite_of(bl.kind).begins_with("cy_") else "hover_goblin" if Defs.sprite_of(bl.kind).begins_with("g_") else "hover_foe", [ceili(100.0 * float(bl.hp) / maxf(1.0, float(bl.max_hp)))])
 			_tint(_name_l, UiTheme.GOLD_HI if bl.team == 0 else Color(1.0, 0.55, 0.42))
 	_name_box.visible = on
 	if not on:
@@ -1326,7 +1408,7 @@ func _refresh_name_box() -> void:
 	var p := m + Vector2(20, 18)
 	if p.x + w > root.size.x - 6.0:
 		p.x = m.x - w - 12.0
-	p.y = minf(p.y, root.size.y - BOT - _ins.w - _name_box.size.y - 4.0)
+	p.y = minf(p.y, root.size.y - low() - _name_box.size.y - 4.0)
 	_name_box.position = p.round()
 
 
@@ -1381,8 +1463,13 @@ func _show_tip() -> void:
 		r.size.x = 50.0
 	var sz := Vector2(288, _tip.get_combined_minimum_size().y)
 	_tip.size = sz
-	var y := r.end.y + 10.0 if r.position.y < 60.0 else minf(r.position.y, root.size.y - BOT - _ins.w) - sz.y - 6.0
-	_tip.position = Vector2(clampf(r.get_center().x - sz.x * 0.5, 6.0, root.size.x - sz.x - 6.0), maxf(y, TOP + 6.0)).round()
+	var y := r.end.y + 10.0 if r.position.y < 60.0 else minf(r.position.y, root.size.y - low()) - sz.y - 6.0
+	var at := Vector2(clampf(r.get_center().x - sz.x * 0.5, 6.0, root.size.x - sz.x - 6.0), maxf(y, TOP + 6.0))
+	if _tut.visible and Rect2(at, sz).intersects(_tut.get_rect()):          # the teacher stays readable, and so does the picture itself
+		at.x = _tut.get_rect().end.x + 6.0
+		if Rect2(at, sz).grow(2.0).intersects(r):
+			at = Vector2(minf(r.end.x + 8.0, root.size.x - sz.x - 6.0), r.end.y + 34.0)
+	_tip.position = at.round()
 	_tip.visible = true
 
 
@@ -1424,7 +1511,7 @@ func _fill_tip(d: Dictionary, res: Dictionary) -> void:
 	if d.has("prod") and not (d.prod as Dictionary).is_empty():
 		var h := HBoxContainer.new()
 		for k: String in d.prod:
-			h.add_child(StatChip.new(UiTheme.icon("res_" + k), UiTheme.t("per10", ["+%d" % int(d.prod[k][0])]), 18, 15, UiTheme.GOOD))
+			h.add_child(StatChip.new(UiTheme.icon("res_" + k), UiTheme.t("per_s", [UiTheme.per_s(float(d.prod[k][0]))]), 18, 15, UiTheme.GOOD))
 		_tip_v.add_child(h)
 	var cost: Dictionary = d.get("cost", {})
 	if not cost.is_empty():
@@ -1454,13 +1541,8 @@ func _res_tip(k: String) -> Dictionary:
 
 func _info_tip() -> Dictionary:
 	var sel := _selected()
-	if _looked_at() != null:
-		sel = [_looked_at()]
 	if sel.size() == 1:
 		return {"title": _unit_name(sel[0]), "desc": _unit_name(sel[0]) + "_d", "unit": sel[0].kind}
-	var bl := _sel_building()
-	if sel.is_empty() and bl != null:
-		return {"title": "b_" + str(bl.kind), "desc": "b_%s_d" % bl.kind}
 	return {}
 
 

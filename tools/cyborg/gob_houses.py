@@ -7,8 +7,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import hd
 from PIL import Image
 B = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../assets/buildings/"); Z = 2
-WOOD, OLD, STALK, CAP, CAP2, CAP3, SPOT = (.40, .28, .18), (.27, .20, .15), (.60, .54, .42), (.40, .19, .15), (.34, .23, .31), (.43, .33, .18), (.66, .60, .47)
-ROCK, EARTH, HIDE, PLUM, ROPE, GLOW, GREEN, GOLD, SCRAP = (.46, .47, .48), (.27, .21, .16), (.46, .36, .25), (.37, .22, .34), (.62, .52, .36), (1., .74, .28), (.55, .95, .40), (.95, .72, .22), (.40, .41, .43)
+WOOD, OLD, STALK, CAP, CAP2, CAP3, SPOT = (.40, .28, .18), (.27, .20, .15), (.60, .54, .42), (.52, .13, .10), (.17, .37, .15), (.34, .46, .17), (.66, .60, .47)
+ROCK, EARTH, HIDE, PLUM, ROPE, GLOW, GREEN, GOLD, SCRAP = (.46, .47, .48), (.27, .21, .16), (.34, .42, .22), (.16, .36, .17), (.62, .52, .36), (1., .74, .28), (.55, .95, .40), (.95, .72, .22), (.40, .41, .43)
 A = lambda *p: np.array(p, float)
 RNG = np.random.default_rng(7)
 
@@ -211,7 +211,43 @@ def hall(_=0):
     return o, T
 
 
-L = {"g_hut": (hut, 36, (220, 230), (100, 160)), "g_farm": (farm, 36, (260, 260), (120, 160)), "g_mill": (mill, 37, (240, 300), (110, 220)), "g_market": (market, 36, (300, 280), (135, 185)), "g_barracks": (barracks, 38, (320, 280), (140, 190)), "g_tower": (tower, 38, (220, 320), (90, 245)),
+def posts(x0, x1, z, h, seed, r=.17, skip=()):
+    """Crooked green logs side by side, sharpened, tied with rope."""
+    r_ = np.random.default_rng(seed); o = []; n = int(round((x1 - x0) / .29))
+    for i in range(n):
+        x = x0 + (x1 - x0) * (i + .5) / n; k = h * r_.uniform(.88, 1.10); l = r_.uniform(-.06, .06); c = tuple(np.array(((.24, .30, .15), (.30, .26, .16), (.20, .34, .16))[i % 3]) * r_.uniform(.85, 1.15)); rr = r * r_.uniform(.85, 1.05)
+        if any(a < x < b for a, b in skip): continue
+        o += [tube((x, 0, z), (x + l, k, z), rr, c, rr * .93, 9, 3), tube((x + l, k, z), (x + l * 1.2, k + .34, z), rr * .93, (.62, .50, .32), .02, 9, 3)]
+    return o
+
+
+PER = 256 / 38
+
+
+def wall(_=0):
+    o = []
+    for t in (-1, 0, 1):
+        X = t * PER; o += [dict(q, v=(np.asarray(q["v"]) + A(X, 0, 0)).astype("f4")) for q in posts(0, PER, 0, 2.0, 91) + shroom((1.4, 0, .5), .28, .24, CAP, 5) + shroom((4.9, 0, .45), .36, .28, CAP2, 6) + rocks((3.2, 0, .3), (2.6, .2, .16), 6, seed=92)]
+        o += [plank((X, y, .20), (X + PER, y, .20), .16, .10, OLD, (0, 0, 1)) for y in (.62, 1.5)]
+        for u, c in ((.9, CAP), (2.6, PLUM), (4.2, CAP3), (5.9, CAP)): p = A(X + u, 1.08, .22); o += [tube(p, p + A(0, .02, .07), .30, c, k=16, mat=3), ball(p + A(0, .02, .09), .08, SCRAP, k=8), ring(p, p + A(0, .02, .07), .2, .33, SCRAP)]
+    return o, []
+
+
+def walltower(_=0):
+    o = [lathe((0, 0, 0), [(1.0, 0), (.85, .6), (.74, 2.2), (.78, 3.3)], STALK, seed=95, lean=(.08, 0))] + cap((.08, 3.2, 0), 1.35, 1.0, CAP, 96, 12) + window((.02, 2.35, .76), .19) + window((-.2, 1.2, .82), .15) + banner((.95, 0, .95), 2.5, .5); return o + rocks((0, 0, 0), (1.2, 1.0, .22), 9, seed=97) + shroom((-1.0, 0, .8), .4, .32, CAP2, 3), []
+
+
+def gate(_=0, broken=False):
+    o = []
+    for s in (-1, 1): o += [lathe((s * 1.75, 0, 0), [(.80, 0), (.66, .6), (.58, 2.4), (.62, 3.0)], STALK, seed=98 + s, lean=(-s * .1, 0))] + cap((s * 1.65, 2.9, 0), 1.05, .8, CAP2 if s < 0 else CAP, 99 + s, 9) + window((s * 1.70, 2.2, .62), .15) + (banner((s * 2.35, 0, .85), 2.3, .5) if not (broken and s > 0) else [])
+    if broken: return o + [beam((-1.2, 2.85, .1), (.35, 1.7, .5), .12, OLD), plank((-.9, .05, .9), (.5, .08, 1.5), .5, .08, WOOD), plank((.2, .05, .3), (1.0, .55, .9), .45, .08, WOOD)] + rocks((0, 0, .4), (1.6, .7, .22), 14, seed=88) + keg((.9, 0, 1.2)), []
+    o += [beam((-1.3, 2.75, .1), (1.3, 2.85, .1), .14, OLD), beam((-1.3, 3.1, .1), (1.3, 3.15, .1), .09, OLD)] + [plank((x, 0, .25), (x, 2.55 - .35 * abs(x), .25), .27, .10, tuple(np.array(WOOD) * (.8 + .12 * (i % 3))), (0, 0, 1)) for i, x in enumerate(np.arange(-1.0, 1.1, .286))] + [plank((-1.1, y, .33), (1.1, y + .04, .33), .14, .05, SCRAP, (0, 0, 1)) for y in (.55, 1.65)]
+    o += [ball((s * .32, 1.62, .42), .20, GLOW, 2, 12, (1, 1, .4)) for s in (-1, 1)] + [ball((s * .30, 1.60, .50), .07, (.1, .05, .02), 2, 8) for s in (-1, 1)] + [tube((x, 1.18, .42), (x, .92, .50), .07, (.86, .82, .68), .01, 6, 4) for x in (-.42, -.21, 0, .21, .42)]
+    for i in range(7): u = i / 6; o += lantern((-1.2 + 2.4 * u, 2.62 - .3 * np.sin(np.pi * u), .55), (GREEN, (1., .30, .20))[i % 2], .08)
+    return o, []
+
+
+L = {"g_wall": (wall, 38, (300, 150), (22, 112)), "g_walltower": (walltower, 38, (190, 270), (70, 215)), "g_gate": (gate, 38, (280, 270), (120, 205)), "g_gate_broken": (lambda: gate(0, True), 38, (280, 270), (120, 205)), "g_hut": (hut, 36, (220, 230), (100, 160)), "g_farm": (farm, 36, (260, 260), (120, 160)), "g_mill": (mill, 37, (240, 300), (110, 220)), "g_market": (market, 36, (300, 280), (135, 185)), "g_barracks": (barracks, 38, (320, 280), (140, 190)), "g_tower": (tower, 38, (220, 320), (90, 245)),
      "g_mine": (mine, 38, (240, 230), (105, 150)), "g_lumber": (lumber, 38, (300, 240), (130, 155)), "g_quarry": (quarry, 38, (280, 250), (125, 165)), "g_hall": (hall, 40, (480, 580), (200, 440))}
 def clump(n):
     """Wild mushrooms for the ground of the goblin town."""
@@ -231,14 +267,14 @@ def decor():
     hd.save(hd.steps(np.vstack([im, row])), "terrain/decor", 90); json.dump(D, open(f, "w"), separators=(",", ":")); Image.fromarray(row).save("/tmp/look/shroom.png"); print("decor", im.shape, row.shape)
 
 
-if __name__ == "__main__":
-    if "decor" in sys.argv: decor(); sys.exit()
-    test = "--test" in sys.argv; only = [a for a in sys.argv[1:] if a != "--test"]; j = json.load(open(B + "buildings.json")); T = []
+def run(L, test, only, snow=0., sheet="/tmp/look/gh.png"):
+    j = json.load(open(B + "buildings.json")); T = []
     for n, (f, ppu, big, foot) in L.items():
         if only and n not in only: continue
-        big, foot = (big[0] * Z, big[1] * Z), (foot[0] * Z, foot[1] * Z); P, tips = f(); r = render.Renderer(*big, ppu * Z, foot, ss=3); q = (r.draw(P, .5) * 255).clip(0, 255).astype("u1"); q[q[..., 3] < 6] = 0; ys, xs = np.where(q[..., 3] > 0); b = [xs.min(), ys.min(), xs.max() + 1, ys.max() + 1]
+        big, foot = (big[0] * Z, big[1] * Z), (foot[0] * Z, foot[1] * Z); P, tips = f(); r = render.Renderer(*big, ppu * Z, foot, ss=3, snow=snow); q = (r.draw(P, .5) * 255).clip(0, 255).astype("u1"); q[q[..., 3] < 6] = 0; ys, xs = np.where(q[..., 3] > 0); b = [xs.min(), ys.min(), xs.max() + 1, ys.max() + 1]
+        if n == "g_wall": b[0], b[2] = foot[0], foot[0] + 256 * Z                             # one period of the tile
         l = q[..., :3].astype("f4") @ np.array([.35, .5, .15], "f4"); q[..., :3] = (l[..., None] + (q[..., :3] - l[..., None]) * .88).clip(0, 255); c = q[b[1]:b[3], b[0]:b[2]]; print(n, c.shape, "foot", foot[0] - b[0], foot[1] - b[1], "CLIPPED" if b[0] == 0 or b[1] == 0 or b[2] == big[0] or b[3] == big[1] else "", flush=True); T.append(c)
-        if not test: hd.save(hd.steps(c.copy()), "buildings/" + n, 82); sm = [[int((e[0] + 1) * big[0] / 2 - foot[0]) // Z, int((1 - e[1]) * big[1] / 2 - foot[1]) // Z] for e in (r.M @ np.array([*t, 1.]) for t in tips)]; j[n] = dict(foot=[float(foot[0] - b[0]) / Z, float(foot[1] - b[1]) / Z], size=[c.shape[1] / Z, c.shape[0] / Z], res=Z, **(dict(smoke=sm) if sm else {}))
+        if not test: hd.save(hd.steps(c.copy()), "buildings/" + n, 82); sm = [[int((e[0] + 1) * big[0] / 2 - foot[0]) // Z, int((1 - e[1]) * big[1] / 2 - foot[1]) // Z] for e in (r.M @ np.array([*t, 1.]) for t in tips)]; j[n] = dict(foot=[float(foot[0] - b[0]) / Z, float(foot[1] - b[1]) / Z], size=[c.shape[1] / Z, c.shape[0] / Z], res=Z, **(dict(smoke=sm) if sm else {}), **(dict(tile_w=256) if n == "g_wall" else {}))
     if not test: json.dump(j, open(B + "buildings.json", "w"), separators=(",", ":"))
     R, row, w = [], [], 0
     for c in T:
@@ -249,4 +285,9 @@ if __name__ == "__main__":
         x = 0; h = max(c.shape[0] for c in q)
         for c in q: i = Image.fromarray(c); o.paste(i, (x, y + h - i.height), i); x += i.width
         y += h
-    o.save("/tmp/look/gh.png"); print(o.size)
+    o.save(sheet); print(o.size)
+
+
+if __name__ == "__main__":
+    if "decor" in sys.argv: decor(); sys.exit()
+    run(L, "--test" in sys.argv, [a for a in sys.argv[1:] if a != "--test"])

@@ -46,7 +46,7 @@ ul{margin:0;padding-left:20px}
 <script src="engine.js"></script>
 <script>
 {
-const BUILD=/*BUILD*/{when:"",log:[],parts:[],pck:0,wasm:0,more:[],mores:0}/*END*/;
+const BUILD=/*BUILD*/{when:"",log:[],parts:[],pck:0,wasm:0,more:[],mores:0,last:[]}/*END*/;
 const $=i=>document.getElementById(i);
 $("when").textContent="Latest build, "+BUILD.when;
 for(const t of BUILD.log){const li=document.createElement("li");li.textContent=t;$("log").append(li)}
@@ -75,13 +75,13 @@ const watch=()=>{began=performance.now();try{const c=$("canvas").getContext("web
 try{const s=JSON.parse(localStorage.getItem("lozd-run"));if(s&&s.min>1){$("last").style.display="block";$("lastText").textContent="The last game ended after "+Math.round(s.min)+" min. Press Play, Single Player, Continue.";$("lastWhy").textContent=line(s)}store(null)}catch(e){}
 const engine=new Engine({args:[],canvasResizePolicy:2,ensureCrossOriginIsolationHeaders:false,executable:"engine",mainPack:"game.pck",focusCanvas:true,fileSizes:{"game.pck":BUILD.pck,"engine.wasm":BUILD.wasm},gdextensionLibs:[],experimentalVK:false,serviceWorker:""});
 // The battle pictures start coming as soon as the menu files are here. The game reads /battle.pct for its loading bar and /battle.pck when it is complete.
-let inFs=false,pics=null,seen=0,said=-1;
+let inFs=false,pics={},seen=0,said=-1;
 const say=n=>{const p=Math.floor(100*n/BUILD.mores);if(inFs&&p>said){said=p;engine.copyToFS("/battle.pct",new TextEncoder().encode(String(p)))}};
-const hand=()=>{if(inFs&&pics){engine.copyToFS("/battle.pck",pics);pics=null}};
-const more=async()=>{const parts=[];for(const u of BUILD.more){for(;;){const had=seen;try{const r=await real(u);if(!r.ok)throw new Error(r.status);const rd=r.body.getReader(),bits=[];for(;;){const{done,value}=await rd.read();if(done)break;bits.push(value);seen+=value.length;say(seen)}parts.push(...bits);break}catch(e){seen=had;console.warn("pictures: "+(e&&e.message||e));await new Promise(f=>setTimeout(f,5000))}}}
- pics=await new Blob(parts).arrayBuffer();hand()};
+const hand=()=>{if(inFs)for(const p in pics){engine.copyToFS(p,pics[p]);delete pics[p]}};
+const more=async(list,to)=>{const parts=[];for(const u of list){for(;;){const had=seen;try{const r=await real(u);if(!r.ok)throw new Error(r.status);const rd=r.body.getReader(),bits=[];for(;;){const{done,value}=await rd.read();if(done)break;bits.push(value);seen+=value.length;say(seen)}parts.push(...bits);break}catch(e){seen=had;console.warn("pictures: "+(e&&e.message||e));await new Promise(f=>setTimeout(f,5000))}}}
+ pics[to]=await new Blob(parts).arrayBuffer();hand()};
 const ready=Promise.all([engine.init("engine"),engine.preloadFile("game.pck","game.pck")]);
-ready.then(()=>{more();const b=$("play");b.disabled=false;b.textContent="Play";$("fill").parentNode.style.visibility="hidden";
+ready.then(()=>{more(BUILD.more,"/battle.pck").then(()=>more(BUILD.last,"/later.pck"));const b=$("play");b.disabled=false;b.textContent="Play";$("fill").parentNode.style.visibility="hidden";
  b.onclick=()=>{b.disabled=true;b.textContent="Starting";
   const c=$("canvas");engine.start({args:["--main-pack","game.pck"],canvas:c}).then(()=>{$("gate").remove();document.body.classList.add("on");c.focus();inFs=true;hand();watch()}).catch(fail)}}).catch(fail);
 addEventListener("contextmenu",e=>e.preventDefault());

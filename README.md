@@ -9,7 +9,7 @@ Built with Godot 4.8 (GDScript). English and Russian.
 - **Learn:** Single Player, then Tutorial. "How to play" is also in the pause menu.
 - **Test:** `godot --headless --path . --import`, then `godot --headless --path . -s tests/run_tests.gd`
 - **Bots:** `godot --headless --path . -s tests/bot.gd -- good normal 30 1`
-- **Web build:** `bash web/package.sh "now" "what changed"`, result in `build/site`. Battle pictures are a second download (`more*.bin`, export preset "Battle") that the page fetches while the menu runs
+- **Web build:** `bash web/package.sh "now" "what changed"`, result in `build/site`. Battle pictures of the first two cities are a second download (`more*.bin`, export preset "Battle") that the page fetches while the menu runs, those of the third city come last (`last*.bin`, preset "Later")
 
 | Folder | What is in it |
 |---|---|

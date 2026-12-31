@@ -6,7 +6,7 @@ in vec3 p; in vec3 n; in vec2 uv; in vec4 col; in float mat; uniform mat4 M; uni
 out vec3 N; out vec2 U; out vec4 C; out vec3 W; flat out int T; out vec4 L;
 void main(){ N=n; U=uv; C=col; W=p; T=int(mat+.5); L=S*vec4(p,1); gl_Position = shadow>.5 ? L : M*vec4(p,1); }"""
 FS = """#version 330
-in vec3 N; in vec2 U; in vec4 C; in vec3 W; flat in int T; in vec4 L; uniform sampler2D t; uniform sampler2D z; uniform vec3 sun; uniform vec3 eye; uniform float shadow; out vec4 o;
+in vec3 N; in vec2 U; in vec4 C; in vec3 W; flat in int T; in vec4 L; uniform sampler2D t; uniform sampler2D z; uniform vec3 sun; uniform vec3 eye; uniform float shadow; uniform float snow; out vec4 o;
 float h(vec3 q){ return fract(sin(dot(floor(q),vec3(12.9,78.2,37.7)))*43758.5); }
 float ns(vec3 q){ vec3 f=fract(q); f=f*f*(3.-2.*f); float a=0.; for(int i=0;i<8;i++){ vec3 c=vec3(i&1,(i>>1)&1,(i>>2)&1); vec3 w=mix(1.-f,f,c); a+=h(q+c)*w.x*w.y*w.z; } return a; }
 void main(){
@@ -20,6 +20,7 @@ void main(){
   if(T==5){ float r=ns(W*3.)*.5+ns(W*8.)*.3+ns(W*20.)*.2; c*=.45+1.05*r; sp=.04; }   // rock, earth
   if(T==1||T==6){ if(T==1) c*=.72+.5*g; sp=.75; pw=26.; }        // metal
   if(T==2){ o=vec4(c*(.9+.25*g),1); return; }                     // fire and lamps
+  if(snow>0. && T!=2){ float k=smoothstep(.62,.80,n.y*.82+ (ns(W*2.6)-.5)*1.05+(ns(W*11.)-.5)*.25)*snow; c=mix(c,vec3(.86,.90,.97),k); sp*=1.-k; }
   vec3 q=L.xyz/L.w*.5+.5; float sh=0.; for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++) sh+= texture(z,q.xy+vec2(i,j)/1024.).r < q.z-.012 ? 0.:1.; sh/=9.;
   float d=max(dot(n,sun),0.)*sh; vec3 hv=normalize(sun+eye); float s=pow(max(dot(n,hv),0.),pw)*sp*sh;
   float env=(T==1||T==6)? .16*smoothstep(-.2,.9,n.y)+.10*pow(1.-abs(dot(n,eye)),2.) : 0.;
@@ -36,9 +37,9 @@ def look(d, up=(0, 1, 0)):
 
 class Renderer:
     """draw(parts) -> RGBA float picture. A part: dict(v, n, uv, ix, tex, col(rgba, one or per vertex), mat). y is up, z looks at the player, x to the right."""
-    def __init__(s, w, h, scale, foot, ss=4, pitch=38.):
+    def __init__(s, w, h, scale, foot, ss=4, pitch=38., snow=0.):
         s.c = moderngl.create_standalone_context(); s.w, s.h, s.ss = w, h, ss; W, H = w * ss, h * ss
-        s.pr = s.c.program(vertex_shader=VS, fragment_shader=FS); a = np.radians(pitch); s.eye = np.array([0, np.sin(a), np.cos(a)]); s.scale, s.foot = scale, foot
+        s.pr = s.c.program(vertex_shader=VS, fragment_shader=FS); a = np.radians(pitch); s.eye = np.array([0, np.sin(a), np.cos(a)]); s.scale, s.foot, s.snow = scale, foot, snow
         s.M = ortho(-foot[0] / scale, (w - foot[0]) / scale, -(h - foot[1]) / scale, foot[1] / scale, -40, 40) @ look(s.eye)
         s.sun = np.array([-.52, .80, .42]); s.sun /= np.linalg.norm(s.sun); R = max(w, h) / scale * .75; s.S = ortho(-R, R, -R, R, -40, 40) @ look(s.sun, (0, 0, -1))
         s.cb = s.c.texture((W, H), 4, dtype="f4"); s.fb = s.c.framebuffer([s.cb], s.c.depth_renderbuffer((W, H))); s.zt = s.c.texture((1024, 1024), 1, dtype="f4"); s.zf = s.c.framebuffer([s.zt], s.c.depth_renderbuffer((1024, 1024))); s.tx = {}
@@ -57,7 +58,7 @@ class Renderer:
             va = s.c.vertex_array(s.pr, [(b, "3f 3f 2f 4f 1f", "p", "n", "uv", "col", "mat")], i); s.tex(q.get("tex")).use(0); va.render(); va.release(); b.release(); i.release()
 
     def draw(s, parts, ground=.62):
-        c = s.c; c.enable(moderngl.DEPTH_TEST); s.pr["t"] = 0; s.pr["z"] = 1; s.pr["M"].write(s.M.T.tobytes()); s.pr["S"].write(s.S.T.tobytes()); s.pr["sun"] = tuple(s.sun); s.pr["eye"] = tuple(s.eye)
+        c = s.c; c.enable(moderngl.DEPTH_TEST); s.pr["t"] = 0; s.pr["z"] = 1; s.pr["M"].write(s.M.T.tobytes()); s.pr["S"].write(s.S.T.tobytes()); s.pr["sun"] = tuple(s.sun); s.pr["eye"] = tuple(s.eye); s.pr["snow"] = s.snow
         s.zf.use(); s.zf.clear(1, 1, 1, 1); s.pr["shadow"] = 1.; s.go(parts, 1); s.fb.use(); s.fb.clear(0, 0, 0, 0); s.zt.use(1); s.pr["shadow"] = 0.; s.go(parts, 0)
         W, H = s.w * s.ss, s.h * s.ss; a = np.frombuffer(s.fb.read(components=4, dtype="f4"), "f4").reshape(H, W, 4)[::-1].copy()
         # shadow on the ground: the same model squeezed flat along the sun

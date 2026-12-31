@@ -131,6 +131,16 @@ const RELICS := {
 	"banner": {"icon": "army", "fx": {"army_atk": 0.08}},
 	"coin": {"icon": "res_gold", "fx": {"income": 0.10}},
 }
+## Treasures that lie in the wild and work for a while. time: seconds. gold: that many times the gold income. raid: the enemy hears the lid.
+const BOOSTS := {
+	"magnet": {"time": 300.0, "gold": 2.0, "fx": {}},
+	"drum": {"time": 240.0, "haste": 0.30, "fx": {"speed": 0.25}},
+	"bottle": {"time": 300.0, "fx": {"build": 1.0}},
+	"cursed": {"time": 180.0, "gold": 3.0, "raid": true, "fx": {}},
+}
+const LOOT_MAX := 3                # so many lie about at once
+const LOOT_WAIT := 100.0           # s until the next one turns up
+const LOOT_R := 58.0
 const RICH := 2.0                  # a resource building on a rich spot brings this many times as much
 const RICH_R := 150.0              # how far from the spot it may stand
 const FOG := 64.0                  # size of one square of the dark map
@@ -188,7 +198,7 @@ const TOWNS := {
 		"start": ["footmen", "archers"], "march": ["footmen", "archers"], "folk": "goblin",
 		"rev": 2, "far": 1.4, "map": Vector2(9200, 9200), "camp": Vector2(2600, 8560), "hall": Vector2(5600, 700), "gate": Vector2(5600, 1560), "wall_x": [1150.0, 8050.0],
 		"rivers": [{"y": 7050.0, "bend": 55.0, "fords": [1700.0, 4500.0, 7500.0]}, {"y": 5000.0, "bend": 65.0, "fords": [1500.0, 4600.0, 7700.0]}, {"y": 3080.0, "bend": 50.0, "fords": [2200.0, 5400.0, 7500.0]}], "thaw": 1.0, "tribute": 16, "might": 1.4,
-		"skins": {"orchall": "g_hall", "orc_tower": "g_tower", "orc_hut": "g_hut", "orc_farmhouse": "g_farm", "orc_mill": "g_mill", "orc_market": "g_market", "orc_barracks": "g_barracks", "orc_mine": "g_mine", "orc_lumber": "g_lumber", "orc_quarry": "g_quarry"},
+		"skins": {"gate": "g_gate", "gate_broken": "g_gate_broken", "wall": "g_wall", "walltower": "g_walltower", "orchall": "g_hall", "orc_tower": "g_tower", "orc_hut": "g_hut", "orc_farmhouse": "g_farm", "orc_mill": "g_mill", "orc_market": "g_market", "orc_barracks": "g_barracks", "orc_mine": "g_mine", "orc_lumber": "g_lumber", "orc_quarry": "g_quarry"},
 		"boss": "john", "order": ["farms", "farms2", "market", "armybase", "townhall"],
 		"districts": {
 			"farms": {"order": 0, "pos": Vector2(2300, 6020), "radius": 620, "capture_r": 150, "hold": 45.0,
@@ -333,6 +343,16 @@ static func _static_init() -> void:
 ## A building may look different in another town.
 static func sprite_of(kind: String) -> String:
 	return TOWNS[TOWN].get("skins", {}).get(kind, BUILDINGS[kind].sprite)
+
+
+## Flag of the people who hold this town.
+static func foe_flag() -> String:
+	return "flag_goblin" if TOWNS[TOWN].get("folk", "") == "goblin" else "flag_orc"
+
+
+## Scenery that is no building of the rules (wall, wall tower, broken gate) has a look of its own per town too.
+static func skin(name: String) -> String:
+	return TOWNS[TOWN].get("skins", {}).get(name, name)
 
 
 ## What the enemy buys: cyborg towns have lists of their own.

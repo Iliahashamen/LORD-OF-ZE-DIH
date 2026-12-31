@@ -713,7 +713,7 @@ func open_card(id: String) -> void:
 		var g := HBoxContainer.new()
 		g.add_theme_constant_override("separation", 8)
 		g.add_child(UiTheme.image(UiTheme.icon("res_gold"), 24))
-		var il := UiTheme.label("isl_income", 17, UiTheme.GOLD, HORIZONTAL_ALIGNMENT_LEFT, [int(info(id).income)])
+		var il := UiTheme.label("isl_income", 17, UiTheme.GOLD, HORIZONTAL_ALIGNMENT_LEFT, [UiTheme.per_s(float(info(id).income))])
 		il.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		g.add_child(il)
 		_card_v.add_child(g)

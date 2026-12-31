@@ -1,6 +1,7 @@
 class_name WorkerView
 extends Node2D
 ## The people (or orcs, or goblins) who keep a resource building busy. Only for the eye: the building earns by itself.
+## When soldiers of the other side come near or strike the house, they run inside and hide; when it is quiet again they come out.
 ## wood: chops at a log.  stone: climbs out of the shaft, breaks rock, goes down again.  food: walks the field.  gold: a yellow flash from the door.
 
 const R := 0.5                       # men at work are seen from the same height as soldiers
@@ -20,6 +21,11 @@ var _from := Vector2.ZERO
 var _to := Vector2.ZERO
 var _len := 1.0
 var _hit := -1
+var _hp := -1.0
+var _scare := 0.0                    # s until he dares to come out
+var _look := 0.0
+var _hide := 0                       # 0 at work, 1 runs to the door, 2 inside, 3 comes back
+var _run := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -74,10 +80,11 @@ func _draw() -> void:
 func _process(dt: float) -> void:
 	if not is_visible_in_tree():
 		return
-	var busy := b.progress >= 1.0 and b.hp >= b.max_hp * 0.5
-	if _man != null:
-		_man.visible = busy
-	if not busy:
+	if b.progress < 1.0:
+		if _man != null:
+			_man.visible = false
+		return
+	if _man != null and _alarm(dt):
 		return
 	_t += dt if res != "gold" else -dt
 	match res:
@@ -88,6 +95,60 @@ func _process(dt: float) -> void:
 		"wood": _chop()
 		"stone": _dig()
 		"food": _tend()
+
+
+## The door is in the middle of the front.
+func _door() -> Vector2:
+	return b.pos + Vector2(0, Defs.BUILDINGS[b.kind].h * 0.5 - 4.0) - position
+
+
+## Danger: true while he is not at work.
+func _alarm(dt: float) -> bool:
+	_look -= dt
+	if _hp < 0.0:
+		_hp = b.hp
+	if _look <= 0.0:
+		_look = 0.25
+		if b.hp < _hp - 0.01 or Game.battle != null and Game.battle.sim._count_near(1 - b.team, b.pos, 270.0) > 0:
+			_scare = 3.5
+		_hp = b.hp
+	_scare -= dt
+	if _scare > 0.0 and _hide in [0, 3]:
+		_hide = 1
+		_from = _man.position
+		_run = 0.0
+		if not _man.visible:                  # down in the shaft he is safe already
+			_hide = 2
+	elif _scare <= 0.0 and _hide == 2:
+		_hide = 3
+		_run = 0.0
+	if _hide == 0:
+		return false
+	_man.visible = _hide != 2
+	if _hide == 2:
+		return true
+	var a := _from if _hide == 1 else _door()
+	var z := _door() if _hide == 1 else _home()
+	var len := maxf(0.25, a.distance_to(z) / 95.0)
+	_run += dt
+	var k := clampf(_run / len, 0.0, 1.0)
+	_man.position = a.lerp(z, k)
+	_man.modulate.a = clampf((1.0 - k if _hide == 1 else k) * 5.0, 0.0, 1.0)
+	_show("walk", posmod(int(round((z - a).angle() / (PI / 4.0))), 8), _run * 1.7)
+	if k >= 1.0:
+		_man.modulate.a = 1.0
+		_man.visible = _hide == 3
+		_hide = 2 if _hide == 1 else 0
+		if _hide == 0:                        # back at work, from the start of the round
+			_t = 6.6 if res == "stone" else 0.0
+			_phase = 0
+			_len = 5.0
+	return true
+
+
+## Where he goes on working.
+func _home() -> Vector2:
+	return Vector2(46, 26) if res == "stone" else Vector2.ZERO
 
 
 func _show(anim: String, dir: int, t: float, up := 1.0) -> int:

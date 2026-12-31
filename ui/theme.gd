@@ -72,10 +72,6 @@ static func has_portrait(kind: String) -> bool:
 	return _res(FACES % Defs.UNITS.get(kind, {}).get("sprite", kind)) != null
 
 
-static func building_tex(kind: String) -> Texture2D:
-	return icon("b_" + kind)
-
-
 static func _res(path: String) -> Resource:
 	if not _cache.has(path):
 		_cache[path] = load(path) if ResourceLoader.exists(path) else null
@@ -106,6 +102,12 @@ static func t(key: String, args: Array = []) -> String:
 static func clock(sec: float) -> String:
 	var s := int(ceil(maxf(sec, 0.0)))
 	return "%d:%02d" % [s / 60, s % 60]
+
+
+## Income is counted per ten seconds; people think in seconds.
+static func per_s(per10: float) -> String:
+	var s := "%.1f" % (per10 / 10.0)
+	return s.trim_suffix(".0")
 
 
 static func short_num(v: float) -> String:

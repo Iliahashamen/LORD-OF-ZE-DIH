@@ -107,6 +107,8 @@ static func draw(c: CanvasItem, r: Rect2, big: bool, t: float, target := Vector2
 		var q: Dictionary = Defs.PLACES[id]
 		if sim.is_seen(q.pos) and not sim.found.has(id):
 			_badge(c, o + q.pos * sc, 5.6 * k, UiTheme.place_icon(q), FOE if q.kind == "camp" else UiTheme.GOLD)
+	for l: Array in sim.loot:                                  # treasures: a chest until somebody sees what it is
+		_badge(c, o + l[2] * sc, 5.6 * k, UiTheme.icon("bo_" + str(l[1]) if sim.is_seen(l[2]) else "chest"), UiTheme.GOLD_HI)
 	if target != Vector2.INF:
 		var a := 0.4 if Game.settings.reduced_motion else fposmod(t * 0.7, 1.0)
 		var p := o + target * sc

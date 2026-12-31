@@ -25,7 +25,8 @@ func _ready() -> void:
 		campaign = c
 
 
-const PACK2 := "/battle.pck"
+const PACK2 := "/battle.pck"         # pictures of the first two cities
+const PACK3 := "/later.pck"          # and of the third
 
 
 func set_setting(key: String, value: Variant) -> void:
@@ -54,8 +55,11 @@ func start_battle() -> void:
 
 ## On the web the battle pictures come in a second file, which the page fetches while the menu already runs (web/index.html).
 func pack_ready() -> bool:
-	var probe := "res://assets/hd/terrain/snow.pic"
-	return FileAccess.file_exists(probe) or FileAccess.file_exists(PACK2) and ProjectSettings.load_resource_pack(PACK2, false) and FileAccess.file_exists(probe)
+	return _pack_in(PACK2, "res://assets/hd/terrain/snow.pic") and (town != "bomboklat" or _pack_in(PACK3, "res://assets/hd/units/ilam.pic"))
+
+
+func _pack_in(pack: String, probe: String) -> bool:
+	return FileAccess.file_exists(probe) or FileAccess.file_exists(pack) and ProjectSettings.load_resource_pack(pack, false) and FileAccess.file_exists(probe)
 
 
 # ---------------------------------------------------------------- campaign

@@ -1,15 +1,15 @@
 class_name Tutorial
 extends PanelContainer
-## The guided first town: fourteen short steps with a picture of the mouse button to use, a pointer on the field and glowing
+## The guided first town: seventeen short steps with a picture of the mouse button to use, a pointer on the field and glowing
 ## buttons. A step ends when the player has done it, whatever the order. Progress is kept between visits.
 
 const PATH := "user://tutorial.json"
-const STEPS := 14
+const STEPS := 17
 ## Picture beside the text: a mouse gesture ("m:...") or an interface icon.
-const PICS := ["m:left", "m:right", "m:wheel", "build", "map", "scout", "chest", "b_barracks", "sword", "m:drag", "amove", "crown", "b_archery", "skull"]
+const PICS := ["m:left", "m:right", "m:wheel", "build", "res_gold", "map", "scout", "star", "b_barracks", "sword", "deploy", "upgrade", "chest", "amove", "crown", "b_archery", "skull"]
 ## Steps that take minutes. "Got it" folds the card away until the goal is reached.
-const LONG := [7, 11, 13, 14]
-const FINGER := [1, 2, 3, 4, 6, 11]
+const LONG := [8, 14, 16, 17]
+const FINGER := [1, 2, 3, 4, 7, 8, 14]
 const WORKS := ["goldmine", "farm", "lumberyard", "quarry"]
 static var SPOT: Vector2:
 	get: return Defs.CAMP_POS + Vector2(330, 150)
@@ -154,7 +154,8 @@ func _show() -> void:
 
 func _say() -> void:
 	var finger := hud != null and hud._touch()
-	var k := "tut_%d%s" % [step, "_t" if finger and step in FINGER else ""]
+	var open: bool = step == 4 and Game.battle != null and (Game.battle.sel_builder >= 0 or Game.battle.mode == "place")
+	var k := "tut_%d%s%s" % [step, "b" if open else "", "_t" if finger and step in FINGER else ""]
 	if _text.key != k:
 		_text.key = k
 	var pic: String = PICS[step - 1]
@@ -195,10 +196,10 @@ func wants(id: String) -> bool:
 		return false
 	match step:
 		4: return id == "build" or id.begins_with("build:") and id.substr(6) in WORKS
-		5: return id == "map"
-		6: return id == "scout"
-		8: return id in ["build:barracks", "build"]
-		9: return id == "train:footmen"
+		6: return id == "map"
+		7: return id == "scout"
+		9: return id in ["build:barracks", "build"]
+		10: return id == "train:footmen"
 	return false
 
 
@@ -221,8 +222,8 @@ func refresh() -> void:
 ## True when the player is already past this step.
 func _behind() -> bool:
 	var cap: Array = hud._sv("captured", [])
-	return step < 4 and achieved(4) or step in [5, 6] and (achieved(7) or achieved(9)) or step == 7 and (cap.has("farms") or achieved(9) and not visible) \
-		or step in [8, 9] and cap.has("farms") or step < 12 and cap.has("farms") or step < 14 and cap.has("market")
+	return step < 4 and achieved(4) or step in [6, 7] and (achieved(8) or achieved(10)) or step == 8 and achieved(10) and not visible \
+		or step < 14 and cap.has("farms") or step < 17 and cap.has("market")
 
 
 ## What the player has done, looked up in the state of the game, so the order does not matter.
@@ -239,16 +240,18 @@ func achieved(s: int) -> bool:
 				_zoom = cam.zoom_goal
 			return cam.position.distance_to(_cam) > 140.0 or absf(cam.zoom_goal - _zoom) > 0.1
 		4: return WORKS.any(_has_building)
-		5: return did.has("map")
-		6: return did.has("scout")
-		7: return not (hud._sv("found", {}) as Dictionary).is_empty()
-		8: return _has_building("barracks")
-		9: return _trained()
-		10: return _trained() and (hud._sv("reserves", []) as Array).is_empty()
-		11: return cap.has("farms")
-		12: return int(hud._sv("level", 1)) > 1 and int(hud._sv("points", 0)) == 0
-		13: return cap.has("market")
-		14: return cap.has("townhall")
+		5, 12, 13:                     # these only tell something: long enough to read, or done
+			return Time.get_ticks_msec() - _shown_at > 25000 and not Game.battle.paused or s == 12 and did.has("upgrade") or s == 13 and int((hud._sv("stats", {}) as Dictionary).get("boosts", 0)) > 0
+		6: return did.has("map")
+		7: return did.has("scout")
+		8: return not (hud._sv("found", {}) as Dictionary).is_empty()
+		9: return _has_building("barracks")
+		10: return _trained()
+		11: return _trained() and (hud._sv("reserves", []) as Array).is_empty()
+		14: return cap.has("farms")
+		15: return int(hud._sv("level", 1)) > 1 and int(hud._sv("points", 0)) == 0
+		16: return cap.has("market")
+		17: return cap.has("townhall")
 	return false
 
 
@@ -275,10 +278,14 @@ func _target() -> Vector2:
 					return s.units[0].pos + Vector2(0, -78)
 		2:
 			return SPOT
-		4, 8:
+		4, 9:
 			if Game.battle.mode == "place":
 				return _spot(Game.battle.place_kind)
-		9:
+			if Game.battle.sel_builder < 0:
+				for s: Sim.Squad in sim.squads.values():
+					if s.kind == "v_builder" and not s.units.is_empty():
+						return s.units[0].pos + Vector2(0, -78)
+		10:
 			for b: Sim.Bld in sim.buildings.values():
 				if b.kind == "barracks" and b.team == 0 and b.progress >= 1.0 and Game.battle.sel_building != b.id:
 					return b.pos + Vector2(0, -110)
@@ -297,6 +304,18 @@ func _spot(kind: String) -> Vector2:
 	return _spots[kind]
 
 
+func _edge(p: Vector2, free: Rect2) -> void:
+	var c := free.get_center()
+	var v := p - c
+	var h := free.size * 0.5 - Vector2(34, 34)
+	c += v * minf(1.0, minf(h.x / maxf(absf(v.x), 0.01), h.y / maxf(absf(v.y), 0.01)))
+	var d := v.normalized() * (1.0 if Game.settings.reduced_motion else 1.0 + 0.2 * sin(Time.get_ticks_msec() * 0.006))
+	var n := d.orthogonal()
+	for k: Array in [[5.0, Color(0.03, 0.03, 0.03, 0.85)], [0.0, UiTheme.GOLD_HI]]:
+		var g: float = k[0]
+		_ptr.draw_colored_polygon(PackedVector2Array([c + d * (26.0 + g), c - d * (14.0 + g) + n * (20.0 + g), c - d * 4.0, c - d * (14.0 + g) - n * (20.0 + g)]), k[1])
+
+
 func _draw_pointer() -> void:
 	if _done or not visible or _ok_at >= 0 or Game.battle == null or hud.has_dialog():
 		return
@@ -306,7 +325,11 @@ func _draw_pointer() -> void:
 	var xf: Transform2D = Game.battle.get_canvas_transform()
 	var s: float = hud.root.scale.x
 	var p := xf * w / s
-	if step in [2, 4, 8]:
+	var free := hud._free().grow(20.0)
+	if not free.has_point(p) and not (step == 2 or Game.battle.mode == "place") and not get_rect().has_point(p) and (p.y > free.end.y or p.y < free.position.y - 30.0 or p.x < 0.0 or p.x > hud.root.size.x):
+		_edge(p, free)                    # out of sight: which way to look
+		return
+	if step == 2 or step in [4, 9] and Game.battle.mode == "place":
 		_ptr.draw_set_transform(p, 0.0, Vector2(1.0, 0.55))
 		_ptr.draw_arc(Vector2.ZERO, 30.0, 0.0, TAU, 40, Color(0, 0, 0, 0.5), 6.0, true)
 		_ptr.draw_arc(Vector2.ZERO, 30.0, 0.0, TAU, 40, UiTheme.GOLD, 3.0, true)

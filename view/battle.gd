@@ -11,6 +11,8 @@ var fx: FxLayer
 var minimap_tex: Texture2D
 var sel: Array[int] = []
 var sel_building := -1
+var sel_builder := -1         # the builder whose arc is open
+var move_id := -1             # the building that looks for a new place
 var mode := ""
 var place_kind := ""
 var paused := false
@@ -37,6 +39,7 @@ var _chunks := {}              # trees and rocks by squares of 512, only those i
 var _on := {}
 var fog: FogLayer
 var _flags := {}
+var _loot := {}
 var _wall: Array[Sprite2D] = []
 var _press := Vector2.INF     # left button went down here (screen)
 var _rpress := Vector2.INF
@@ -74,6 +77,7 @@ func _ready() -> void:
 	_build_world()
 	add_child(cam)
 	cam.make_current()
+	RenderingServer.set_default_clear_color(Color(0.045, 0.055, 0.075))      # past the edge of the map it is night
 	WebBridge.install()
 	touch_ui = WebBridge.coarse()
 	hud = (load("res://ui/hud.tscn") as PackedScene).instantiate()
@@ -234,7 +238,7 @@ func _static(parent: Node2D, info: Dictionary, p: Vector2) -> Sprite2D:
 
 
 func _build_wall() -> void:
-	var info := Sprites.building("wall")
+	var info := Sprites.building(Defs.skin("wall"))
 	var tw: float = info.tile_w
 	for side in 2:
 		var x := Defs.WALL_X0 if side == 0 else Defs.GATE_POS.x + 90.0
@@ -245,13 +249,13 @@ func _build_wall() -> void:
 			s.region_enabled = true
 			s.region_rect = Rect2(0, 0, w * info.k, info.tex.get_height())
 			x += w
-	var t := Sprites.building("walltower")
+	var t := Sprites.building(Defs.skin("walltower"))
 	for side in 2:
 		var x := Defs.WALL_X0 if side == 0 else Defs.WALL_X1
 		for i in int(round((absf(x - Defs.GATE_POS.x) - 440.0) / 300.0)) + 1:
 			_static(_world, t, Vector2(x + (300.0 if side == 0 else -300.0) * i, Defs.WALL_Y + 4.0))
 	if sim.gate_hp <= 0.0:
-		_static(_world, Sprites.building("gate_broken"), Defs.GATE_POS)
+		_static(_world, Sprites.building(Defs.skin("gate_broken")), Defs.GATE_POS)
 
 
 # ---------------------------------------------------------------- frame
@@ -271,6 +275,7 @@ func _process(dt: float) -> void:
 	_show_chunks()
 	_sync_units()
 	_sync_buildings()
+	_sync_loot()
 	for i in range(markers.size() - 1, -1, -1):
 		markers[i].t += dt
 		if markers[i].t > 0.6:
@@ -279,6 +284,11 @@ func _process(dt: float) -> void:
 		if not sim.squads.has(sel[i]):
 			sel.remove_at(i)
 			Bus.selection_changed.emit()
+	if sel_builder >= 0 and not sim.squads.has(sel_builder):
+		sel_builder = -1
+		Bus.selection_changed.emit()
+	if mode == "place" and move_id >= 0 and not sim.buildings.has(move_id):
+		cancel_mode()
 	if sel_building >= 0 and not sim.buildings.has(sel_building):
 		sel_building = -1
 		Bus.selection_changed.emit()
@@ -371,6 +381,18 @@ func _notification(what: int) -> void:
 		_drop_input()
 
 
+## Treasures in the wild.
+func _sync_loot() -> void:
+	for l: Array in sim.loot:
+		if not _loot.has(l[0]):
+			_loot[l[0]] = _static(_world, Sprites.building("loot_" + str(l[1])), l[2])
+		_loot[l[0]].visible = sim.is_seen(l[2])
+	for id: int in _loot.keys():
+		if not sim.loot.any(func(l: Array) -> bool: return l[0] == id):
+			_loot[id].queue_free()
+			_loot.erase(id)
+
+
 func _sync_buildings() -> void:
 	var view := cam.rect().grow(160.0)
 	for id: int in sim.buildings:
@@ -404,7 +426,7 @@ func _sync_buildings() -> void:
 		if not sim.buildings.has(id):
 			var v: BldView = _blds[id]
 			if v.b.kind == "gate":
-				_static(_world, Sprites.building("gate_broken"), Defs.GATE_POS)
+				_static(_world, Sprites.building(Defs.skin("gate_broken")), Defs.GATE_POS)
 			_blds.erase(id)
 			_burning.erase(id)
 			if _works.has(id):
@@ -412,7 +434,7 @@ func _sync_buildings() -> void:
 				_works.erase(id)
 			v.queue_free()
 	for d: String in _flags:
-		var i := Sprites.building("flag_human" if sim.captured.has(d) or sim.stage[d] == 1 and d != "townhall" else "flag_orc")
+		var i := Sprites.building("flag_human" if sim.captured.has(d) or sim.stage[d] == 1 and d != "townhall" else Defs.foe_flag())
 		var f: Sprite2D = _flags[d]
 		if f.texture != i.tex:
 			Sprites.put(f, i, 1.5)
@@ -523,7 +545,9 @@ func _on_button(e: InputEventMouseButton) -> void:
 	# Ctrl+click is the right click of a Mac; its release counts as right even when Ctrl went up first
 	var right := e.button_index == MOUSE_BUTTON_RIGHT or e.button_index == MOUSE_BUTTON_LEFT and (e.ctrl_pressed and e.pressed or not e.pressed and _rpress != Vector2.INF)
 	if e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-		if e.pressed and not _over_ui(e.position):
+		if e.pressed and hud.wheel(e.position, -1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1):
+			pass
+		elif e.pressed and not _over_ui(e.position):
 			cam.wheel(1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0, e.factor if e.factor > 0.0 else 1.0)
 	elif e.button_index == MOUSE_BUTTON_MIDDLE:
 		_mdrag = e.pressed
@@ -665,7 +689,7 @@ func _hover() -> void:
 	if sim.state != "finale" and mode == "place":
 		if not touch_ui and not over:
 			ghost_pos = _snap(to_world(s))
-		ghost_err = sim.place_error(place_kind, ghost_pos)
+		ghost_err = sim.place_error(place_kind, ghost_pos, move_id)
 	elif sim.state != "finale" and not touch_ui and not _boxing and not over:
 		var p := to_world(s)
 		var u := _unit_at(p, -1)
@@ -725,12 +749,9 @@ func _click(p: Vector2, add: bool, touch: bool) -> void:
 	var own := _unit_at(p, 0, reach)
 	var foe := _unit_at(p, 1, reach)
 	var now := Time.get_ticks_msec() / 1000.0
-	if own != null and Defs.UNITS[own.kind].get("worker", false):       # he takes no orders: just have a look at him
-		if sel.is_empty() and foe == null and _building_at(p) == null:
-			select_squads([])
-			focus_sq = own.sq.id
-			Bus.sfx.emit("select", Vector2.INF)
-			Bus.selection_changed.emit()
+	if own != null and Defs.UNITS[own.kind].get("worker", false):       # he takes no orders, he asks what to build
+		if foe == null:
+			select_builder(own.sq.id)
 			return
 		own = null
 	if own != null and (foe == null or sel.is_empty()):
@@ -819,16 +840,23 @@ func _attack_move(p: Vector2) -> void:
 
 func _place(p: Vector2, keep: bool) -> void:
 	p = _snap(p)
-	var err := sim.place_error(place_kind, p)
-	if err == "":
+	var err := sim.place_error(place_kind, p, move_id)
+	if err == "" and move_id < 0:
 		err = sim.build_block(place_kind)
 	if err != "":
 		Bus.toast.emit(err, [], "warn")
 		Bus.sfx.emit("error", Vector2.INF)
 		return
-	sim.cmd({"t": "place", "kind": place_kind, "pos": p})
-	if not keep:
+	if move_id >= 0:
+		sim.cmd({"t": "relocate", "b": move_id, "pos": p})
+		sel_building = -1
+		did["relocate"] = true
+	else:
+		sim.cmd({"t": "place", "kind": place_kind, "pos": p, "by": sel_builder})
+	if move_id >= 0 or not keep:
 		cancel_mode()
+		sel_builder = -1
+		Bus.selection_changed.emit()
 
 
 ## Buttons of the placement hint on a touch screen.
@@ -849,8 +877,21 @@ func start_placement(kind: String) -> void:
 		Bus.toast.emit(err, [], "warn")
 		Bus.sfx.emit("error", Vector2.INF)
 		return
+	_open_place(kind)
+
+
+## The same ghost, for a building that stands already.
+func start_move(id: int) -> void:
+	var b: Sim.Bld = sim.buildings.get(id)
+	if sim.can_move(b):
+		_open_place(b.kind)
+		move_id = id
+
+
+func _open_place(kind: String) -> void:
 	mode = "place"
 	place_kind = kind
+	move_id = -1
 	var v := cam.free_rect()
 	if not sim.in_territory(v.get_center()) and not sim.in_territory(v.position) and not sim.in_territory(v.end):
 		focus(Defs.CAMP_POS if sim.captured.is_empty() else Defs.DISTRICTS[sim.captured[-1]].pos)     # nothing can be built in this view
@@ -860,6 +901,7 @@ func start_placement(kind: String) -> void:
 func cancel_mode() -> void:
 	mode = ""
 	place_kind = ""
+	move_id = -1
 
 
 func set_attack_move() -> void:
@@ -971,6 +1013,7 @@ func select_squads(ids: Array) -> void:
 		if sim.squads.has(id) and not sim.reserves.has(id) and not Defs.UNITS[sim.squads[id].kind].get("worker", false):
 			sel.append(id)
 	sel_building = -1
+	sel_builder = -1
 	focus_sq = -1
 	if not sel.is_empty():
 		did["select"] = true
@@ -989,8 +1032,41 @@ func select_army() -> void:
 func select_building(id: int) -> void:
 	sel.clear()
 	sel_building = id
+	sel_builder = -1
+	focus_sq = -1
 	Bus.sfx.emit("select", Vector2.INF)
 	Bus.selection_changed.emit()
+
+
+func select_builder(id: int) -> void:
+	select_squads([])
+	sel_builder = id
+	did["builder"] = true
+	Bus.sfx.emit("select", Vector2.INF)
+	Bus.selection_changed.emit()
+
+
+## The B key and the hammer of the camp: the nearest builder with nothing to do, or the camp when there is none.
+func pick_builder() -> void:
+	cancel_mode()
+	var best: Sim.Squad = null
+	var bd := INF
+	for s: Sim.Squad in sim.squads.values():
+		if s.kind == "v_builder" and not s.units.is_empty():
+			var d: float = s.center.distance_to(cam.position) + (0.0 if s.order != "build" else 1e5)
+			if d < bd:
+				bd = d
+				best = s
+	if best != null:
+		select_builder(best.id)
+		if not cam.free_rect().grow(-90.0).has_point(best.units[0].pos):
+			focus(best.units[0].pos)
+		return
+	for b: Sim.Bld in sim.buildings.values():
+		if b.kind == "camp" and b.team == 0:
+			select_building(b.id)
+			focus(b.pos)
+			Bus.toast.emit("toast_no_builder", [], "warn")
 
 
 func train(b: int, kind: String) -> void:
@@ -1002,6 +1078,7 @@ func cancel_train(b: int) -> void:
 
 
 func upgrade(b: int) -> void:
+	did["upgrade"] = true
 	sim.cmd({"t": "upgrade", "b": b})
 
 

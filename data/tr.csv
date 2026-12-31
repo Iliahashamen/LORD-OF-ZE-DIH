@@ -11,7 +11,6 @@ game_title,LORD OF ZE DIH,LORD OF ZE DIH
 game_sub,Take back the island,Верни себе остров
 version,Demo %s,Демо %s
 menu_single,Single Player,Кампания
-menu_multi,Multiplayer,Мультиплеер
 menu_sandbox,Sandbox,Песочница
 menu_settings,Settings,Настройки
 menu_quit,Quit,Выход
@@ -27,8 +26,6 @@ diff_hard,Hard,Тяжёлая
 diff_casual_d,Orcs are weaker and lazier. For people with a job.,"Орки слабее и ленивее. Для тех, кто пришёл отдохнуть."
 diff_normal_d,The way RIZHON is meant to be taken.,Так и надо брать RIZHON.
 diff_hard_d,"Orcs hit harder, earn more and raid sooner.","Орки бьют больнее, богатеют быстрее и рано лезут в гости."
-multi_title,Coming soon,Скоро
-multi_text,Beating your friends comes after beating the orcs. Multiplayer arrives once the campaign is finished.,"Сначала бьём орков, потом друзей. Мультиплеер появится, когда будет готова кампания."
 sandbox_text,"Pick a town, pick a side, make a mess. Sandbox opens after the demo. What you reach in the campaign unlocks here.","Выбери город, выбери сторону, устрой бардак. Песочница откроется после демо. Здесь появится всё, до чего дойдёшь в кампании."
 sandbox_factions,Factions,Фракции
 sandbox_towns,Towns,Города
@@ -81,8 +78,6 @@ slot_auto,Autosave,Автосохранение
 slot_quick,Quick save,Быстрое
 slot_empty,Empty,Пусто
 slot_info,"%s, %s, districts %s/%s","%s, %s, районы %s/%s"
-save_title,Save game,Сохранение
-load_title,Load game,Загрузка
 save_failed,Could not save the game,Не удалось сохранить
 load_failed,This save cannot be loaded,Это сохранение не загрузить
 intro_1,"DIH was a good island. DYSON BELL sat on the throne, the beer was cold, and nobody asked where the taxes went.","DIH был хорошим островом. DYSON BELL сидел на троне, пиво было холодным, а куда уходят налоги, никто не спрашивал."
@@ -103,7 +98,6 @@ res_gold_d,"Pays for everything. Mines, camp and captured districts bring it.","
 res_food_d,Feeds recruits. Build farms.,Кормит новобранцев. Строй фермы.
 res_wood_d,"For buildings, bows and catapults. Build lumberyards.","Для построек, луков и катапульт. Строй лесопилки."
 res_stone_d,For military buildings and armor. Build quarries.,Для военных построек и брони. Строй каменоломни.
-per10,%s per 10 s,%s за 10 с
 hud_level,Level %s,Уровень %s
 hud_level_s,Level %s,Ур. %s
 hud_army,Army,Армия
@@ -113,47 +107,25 @@ hud_deploy_all,Deploy All,Всех в бой
 hud_deploy_all_d,Send every waiting squad to the camp gates. You can also drag a card onto the field.,Вывести все ждущие отряды к лагерю. Карту можно и перетащить на поле.
 hud_reserve,Drag to field,Тащи на поле
 hud_no_squads,No squads yet. Train some.,Отрядов пока нет. Обучи новых.
-hud_points,Points: %s,Очки: %s
 hud_paused,Paused,Пауза
 hud_pause,Pause,Пауза
 hud_speed,Game speed,Скорость игры
 hud_menu,Menu,Меню
 hud_tree,Leveling tree,Дерево развития
-hud_hp,HP,ОЗ
-hud_atk,Attack,Атака
-hud_armor,Armor,Броня
-hud_range,Range,Дальность
-hud_range_melee,Melee,Ближний
-hud_speed_stat,Speed,Скорость
-hud_heal,Healing,Лечение
-hud_soldiers,Soldiers,Солдаты
 hud_squads_n,Squads: %s,Отряды: %s
-hud_rank,Rank,Ранг
 rank_0,Fresh,Новички
 rank_1,Seasoned,Бывалые
 rank_2,Hardened,Закалённые
 rank_3,Legends,Легенды
 hud_tier,Tier %s,Ур. %s
-hud_makes,Makes %s,Даёт %s
 hud_building,Building %s,Стройка %s
-hud_queue,Queue,Очередь
-hud_idle,Idle,Простаивает
 hud_enemy,Orc-held,У орков
-hud_nothing,DYSON's camp,Лагерь DYSON
-hud_nothing_d,"Pick a building below, or select a squad.",Выбери постройку или отряд.
-hud_beyond,%s chosen,Выбрано: %s
-hud_ready,Ready,Готово
-hud_charges,Charges: %s,Заряды: %s
 hud_seconds,%s s,%s с
-hud_cost,Cost,Цена
-hud_hotkey,Key: %s,Клавиша: %s
-hud_time,Time: %s s,Время: %s с
-hud_place_hint,Click to place. Right click or Esc cancels.,Клик ставит. Правый клик или Esc отменяет.
-hud_amove_hint,Click where to attack. Right click or Esc cancels.,"Клик укажет, куда идти с боем. Правый клик или Esc отменяет."
+hud_place_hint,Click to place. Right click or Esc cancels.,"Кликни, чтобы поставить. Правый клик или Esc: отмена."
+hud_amove_hint,Click where to attack. Right click or Esc cancels.,"Кликни, куда идти с боем. Правый клик или Esc: отмена."
 hud_deploy_hint,Drop on the field to deploy,Отпусти над полем
 hud_grace,The orcs are still asleep: %s,Орки пока спят: %s
-hud_page,Buildings,Постройки
-cmd_amove,Attack-move,С боем
+cmd_amove,Attack-move,Идти с боем
 cmd_amove_d,March and fight everything on the way.,Идти и бить всех по дороге.
 cmd_hold,Hold,Держать
 cmd_hold_d,Stand here and do not chase anyone.,Стоять на месте и ни за кем не гнаться.
@@ -165,16 +137,15 @@ cmd_yab,YABLAKA,YABLAKA
 cmd_yab_d,A magic apple. Heals DYSON and soldiers near him by 45%.,Волшебное яблоко. Лечит DYSON и солдат рядом на 45%.
 cmd_yab_none,Take it from the RIZHON town hall,Лежит в ратуше RIZHON
 cmd_build,Build,Строить
-cmd_build_d,Open the building list.,Открыть список построек.
+cmd_build_d,Call the builder and see what he can put up.,"Позвать строителя и увидеть, что он может построить."
 cmd_upgrade,Upgrade,Улучшить
 cmd_upgrade_d,Tier %s: more output and health.,Ур. %s: больше дохода и прочности.
 cmd_upgrade_max,Top tier reached,Лучше уже некуда
 cmd_demolish,Demolish,Снести
-cmd_demolish_d,Tear it down. Part of the cost comes back.,Разобрать. Часть цены вернётся.
-cmd_demolish_ask,Demolish this building?,Снести эту постройку?
+cmd_demolish_d,Tear it down. Half of the price comes back.,Разобрать. Вернётся половина цены.
+cmd_demolish_ask,Demolish this building? Half of the price comes back.,Снести эту постройку? Вернётся половина цены.
 cmd_cancel_train,Cancel last,Отменить
 cmd_cancel_train_d,Remove the last squad in the queue and get its cost back.,Убрать последний отряд из очереди и вернуть цену.
-gear_owned,Owned,Куплено
 obj_title,Conquest of RIZHON,Захват RIZHON
 obj_stage,Stage %s,Этап %s
 obj_done,Yours,Твоё
@@ -202,11 +173,11 @@ win_reward,Special item: YABLAKA,Особый предмет: YABLAKA
 win_income,Passive income,Пассивный доход
 win_time,Time,Время
 win_level,Level,Уровень
-win_soldiers,Soldiers left,Солдат осталось
-win_buildings,Buildings,Построек
+win_soldiers,Soldiers left,Осталось солдат
+win_buildings,Buildings,Постройки
 win_districts,Districts,Районы
 win_keep,Keep playing,Играть дальше
-win_gear,Orc gear is now sold at the smithy.,Оркская снаряга теперь продаётся в кузнице.
+win_gear,Orc gear is now sold at the smithy.,Снаряжение орков теперь продаётся в кузнице.
 lose_title,DYSON HAS FALLEN,DYSON ПАЛ
 lose_text,"The orcs are laughing, and they laugh with their mouths full. Try again.","Орки ржут, причём с набитым ртом. Попробуй ещё раз."
 lose_retry,From autosave,С автосохранения
@@ -228,7 +199,7 @@ t_cmd3,Bell Never Rests,BELL без отдыха
 t_cmd3_d,"Bell's Roar returns 8 s sooner, DYSON's aura +10%.","Рёв готов на 8 с раньше, аура DYSON +10%."
 t_war1,Thick Skin,Толстая шкура
 t_war1_d,The whole army gets 12% more health.,У всей армии на 12% больше здоровья.
-t_war2,Sharp Edges,Острые края
+t_war2,Sharp Edges,Острая сталь
 t_war2_d,The whole army hits 12% harder.,Вся армия бьёт на 12% сильнее.
 t_war3,Old King's Rage,Ярость короля
 t_war3_d,DYSON gets 35% more health and attack.,У DYSON на 35% больше здоровья и атаки.
@@ -251,19 +222,19 @@ u_dyson_d,"The old ruler of DIH. Protect him: if he falls for good, it is over."
 u_v_builder,Builder,Строитель
 u_v_builder_d,Builds and repairs by himself. Several builders work faster.,Сам строит и чинит. Вместе строители работают быстрее.
 u_illyos,ILLYOS,ILLYOS
-u_illyos_d,"Drunk, homeless, and the best builder on DIH. Raises and repairs everything.","Пьян, бездомен и лучший строитель на DIH. Всё построит и починит."
+u_illyos_d,"Drunk, homeless, and the best builder on DIH. Raises and repairs everything.","Пьяница, бездомный и лучший строитель на DIH. Всё построит и починит."
 u_footmen,Footmen,Мечники
 u_footmen_d,Twelve swords. Cheap core of any army.,Двенадцать мечей. Недорогая основа армии.
 u_archers,Archers,Лучники
-u_archers_d,Ten bows. Keep them behind someone solid.,Десять луков. Держи их за чьей-нибудь спиной.
+u_archers_d,Ten bows. Keep them behind someone solid.,Десять луков. Держи их за чужими спинами.
 u_pikemen,Shieldmen,Щитоносцы
 u_pikemen_d,"Heavy shields. Slow, stubborn, hard to kill.","Тяжёлые щиты. Медленные, упрямые, живучие."
 u_knights,Knights,Рыцари
-u_knights_d,Six men in plate who knock orcs over.,"Шестеро в латах, сбивают орков с ног."
+u_knights_d,Six men in plate who knock orcs over.,Шестеро в латах. Сбивают орков с ног.
 u_catapult,Catapult,Катапульта
 u_catapult_d,"Wrecks gates, towers and halls. Guard it.","Крушит ворота, башни и ратуши. Охраняй её."
 u_grunts,Orc Grunts,Орки-рубаки
-u_grunts_d,"Many, loud, not very bright.","Много, громко, не очень умно."
+u_grunts_d,"Many, loud, not very bright.","Их много, они громкие и не очень умные."
 u_bone_archers,Bone Archers,Костострелы
 u_bone_archers_d,Orc bowmen. Rush them first.,Орки с луками. Бей их первыми.
 u_brutes,Brutes,Громилы
@@ -278,7 +249,7 @@ b_camp,DYSON's Camp,Лагерь DYSON
 b_camp_d,Your base. New buildings go near it.,Твоя база. Строить можно рядом.
 b_house,House,Дом
 b_house_d,Population limit +14.,Предел населения +14.
-b_goldmine,Gold Mine,Шахта
+b_goldmine,Gold Mine,Золотая шахта
 b_goldmine_d,Brings Gold by itself. Double on a gold vein.,Сама приносит золото. На жиле вдвое больше.
 b_farm,Farm,Ферма
 b_farm_d,Brings Food by itself. Double on rich soil.,Сама приносит еду. На жирной земле вдвое больше.
@@ -293,7 +264,7 @@ b_archery_d,Trains Archers.,Обучает лучников.
 b_tower,Tower,Башня
 b_tower_d,Shoots orcs and lets you build around it.,Стреляет по оркам и расширяет место для стройки.
 b_siegeyard,War Yard,Военный двор
-b_siegeyard_d,Trains Knights and builds Catapults.,Обучает рыцарей и делает катапульты.
+b_siegeyard_d,Trains Knights and builds Catapults.,Обучает рыцарей и строит катапульты.
 b_smithy,Smithy,Кузница
 b_smithy_d,Sells better gear for the whole army.,Продаёт снаряжение для всей армии.
 b_humanhall,Town Hall,Ратуша
@@ -341,7 +312,7 @@ toast_boss,"MONACH woke up, and not in a good mood","MONACH проснулся, 
 toast_gate,The gate is down!,Ворота снесены!
 toast_trained,%s ready to fight,Готовы к бою: %s
 toast_built,%s built,Построено: %s
-toast_level,Level %s! Spend your point,Уровень %s! Потрать очко
+toast_level,Level %s! Spend your point,Уровень %s! Выбери умение
 toast_saved,Game saved,Игра сохранена
 toast_loaded,Game loaded,Игра загружена
 toast_dyson_down,DYSON is down! He needs time to get up,"DYSON упал! Ему нужно время, чтобы встать"
@@ -356,7 +327,6 @@ obj_gate,Break the town gate,Сломай ворота города
 obj_boss,Beat MONACH,Победи MONACH
 obj_hall,Destroy the orc Town Hall,Разрушь ратушу орков
 obj_won,RIZHON is yours,RIZHON твой
-hint_title,Your odds,Шансы
 hint_weak,You will get smashed. Train more,Тебя размажут. Обучи ещё
 hint_even,A fair fight,Силы равны
 hint_strong,You are stronger,Ты сильнее
@@ -373,21 +343,21 @@ toast_drag_card,"Drag it onto the field, or double click it",Тащи карту
 tut_1,Click DYSON or drag a box around your people to select them.,Кликни по DYSON или обведи своих людей рамкой.
 tut_2,Right click the ground to move there. Right click an orc to attack it.,Правый клик по земле: идти туда. Правый клик по орку: бить его.
 tut_3,Look around with W A S D or the arrow keys. Zoom with the wheel or a pinch.,Осмотрись: клавиши W A S D или стрелки. Приближай колёсиком или щипком.
-tut_4,"Pick a building below: a mine, a farm, a sawmill or a quarry. ILLYOS will put it up. No list? Press the hammer.","Выбери внизу шахту, ферму, лесопилку или каменоломню. ILLYOS построит. Нет списка? Жми молоток."
-tut_5,Dark land is land nobody has walked. Press the map button to see the whole city.,"Темно там, где ещё никто не был. Жми кнопку карты и смотри весь город."
-tut_6,Select your footmen and press G: one man steps out. Send him into the dark.,Выбери мечников и жми G: один выйдет из строя. Отправь его в темноту.
-tut_7,"Signs on the map mark gold, lost men and special items. Beat the guards and walk in.","Знаки на карте: золото, потерянные люди, редкие вещи. Побей охрану и заходи."
-tut_8,Now a home for soldiers: let ILLYOS build a Barracks.,Теперь дом для солдат: пусть ILLYOS построит казарму.
-tut_9,"When the Barracks is ready, click it and train Footmen.","Когда казарма готова, кликни по ней и обучи мечников."
-tut_10,New squads wait in glowing cards. Drag a card onto the snow or press Deploy All.,Новые отряды ждут в светящихся картах. Тащи карту на снег или жми «Всех в бой».
-tut_11,"Select the army, press F and click the Farms to the north-west. Kill the orcs and hold the circle.","Выбери армию, жми F и кликни по Фермам на северо-западе. Убей орков и держи круг."
-tut_12,DYSON grew stronger! Press the glowing Level button on top and pick a skill.,DYSON стал сильнее! Жми светящуюся кнопку уровня сверху и выбери умение.
-tut_13,"Next is the Market. Archers help a lot, and Houses let you have more soldiers.","Дальше Рынок. Лучники очень помогут, а дома дадут место для солдат."
-tut_14,"Break the town gate, beat MONACH and burn the Town Hall. R is the roar.","Сломай ворота, победи MONACH и сожги Ратушу. R: боевой рёв."
+tut_4,"This is ILLYOS, your builder. Click him: everything he can build opens around him.","Это ILLYOS, твой строитель. Кликни по нему: вокруг откроется всё, что он умеет строить."
+tut_6,Dark land is land nobody has walked. Press the map button to see the whole city.,"Темно там, где ещё никто не был. Жми кнопку карты и смотри весь город."
+tut_7,"Click your footmen, the blue soldiers, and press the glowing button below (G): one man steps out. Right click into the dark to send him there.","Кликни по мечникам, это синие солдаты, и жми светящуюся кнопку внизу (G): один выйдет из строя. Правый клик в темноту отправит его туда."
+tut_8,"Right click the sign on the small map: your man goes there. Such signs mean gold, lost men or special items. Some have guards!","Правый клик по знаку на малой карте: твой человек пойдёт туда. Там золото, потерянные люди или редкие вещи. Иногда с охраной!"
+tut_9,Now a home for soldiers. Click ILLYOS and pick the glowing Barracks.,Теперь дом для солдат. Кликни по ILLYOS и выбери светящуюся казарму.
+tut_10,"When the Barracks is ready, click it and pick the glowing Footmen above it.","Когда казарма готова, кликни по ней и выбери над ней светящихся мечников."
+tut_11,The new squad is ready and waits. Press the glowing Deploy All button on the right.,Новый отряд готов и ждёт. Жми справа светящуюся кнопку «Всех в бой».
+tut_14,"Time to fight! Press Army, then F, then click the Farms: follow the gold arrow. Kill the orcs and stay in the circle.","Пора в бой! Жми «Армия», потом F, потом кликни по Фермам: туда ведёт золотая стрелка. Убей орков и держи круг."
+tut_15,DYSON grew stronger! Press the glowing Level button on top and pick a skill.,DYSON стал сильнее! Жми светящуюся кнопку уровня сверху и выбери умение.
+tut_16,"Next is the Market. Orcs will also raid your camp: a Tower helps, and Houses make room for more soldiers.","Дальше Рынок. Орки будут ходить и на твой лагерь: поможет башня, а дома дадут место для новых солдат."
+tut_17,"Break the town gate, beat MONACH and burn the Town Hall. R is the roar.","Сломай ворота, победи MONACH и сожги Ратушу. R: боевой рёв."
 tut_1_t,"Tap DYSON to select him, or press Army to take everyone.","Коснись DYSON или жми «Армия», чтобы взять всех."
 tut_2_t,Tap the ground to move there. Tap an orc to attack it.,Коснись земли: идти туда. Коснись орка: бить его.
 tut_3_t,Drag with one finger to look around. Pinch with two fingers to zoom.,"Води одним пальцем, чтобы осмотреться. Своди два пальца для масштаба."
-tut_4_t,"Pick a mine, a farm, a sawmill or a quarry below, place it and press the tick. No list? Press the hammer.","Выбери внизу шахту, ферму, лесопилку или каменоломню, поставь и жми галочку. Нет списка? Жми молоток."
+tut_4_t,"This is ILLYOS, your builder. Tap him: everything he can build opens around him.","Это ILLYOS, твой строитель. Коснись его: вокруг откроется всё, что он умеет строить."
 menu_tutorial,Tutorial,Обучение
 gm_howto,How to play,Как играть
 hover_squad,"%s soldiers, health %s%%","Бойцов: %s, здоровье %s%%"
@@ -406,7 +376,7 @@ isl_cyborgs,cyborgs,киборги
 isl_aliens,aliens,пришельцы
 isl_unknown,nobody will say,никто не признаётся
 isl_districts,Districts taken: %s of %s,Взято районов: %s из %s
-isl_income,+%s gold every 10 seconds,+%s золота каждые 10 секунд
+isl_income,+%s gold per second,+%s золота в секунду
 isl_march,March,В поход
 isl_return,Return,Вернуться
 isl_visit,Visit,Навестить
@@ -414,7 +384,7 @@ isl_first,Conquer %s first,Сначала захвати %s
 isl_after,After this demo,После этой демки
 isl_later,Later,Позже
 isl_camp,DYSON BELL's camp,Лагерь DYSON BELL
-isl_hint,"Drag to look around, wheel to zoom, click a town","Тяни карту, колесо меняет масштаб, клик по городу"
+isl_hint,"Drag to look around, wheel to zoom, click a town","Тяни карту мышью, колесо меняет масштаб, кликни по городу"
 isl_hint_t,"Drag to look around, pinch to zoom, tap a town","Тяни карту, два пальца меняют масштаб, коснись города"
 isl_rizhon_d,A cold little orc town under the mountains. DYSON's war starts here.,Холодный городок орков под горами. Война DYSON начинается здесь.
 isl_amsterdam_d,"Canals, giant mushrooms and thousands of goblins. JOHN BLACK pays them in promises.","Каналы, огромные грибы и тысячи гоблинов. JOHN BLACK платит им обещаниями."
@@ -432,9 +402,9 @@ b_orc_barracks,Orc Barracks,Казарма орков
 b_orc_barracks_d,Take the base and it will train your men.,"Захвати базу, и тут будут учиться твои."
 u_john,JOHN BLACK,JOHN BLACK
 u_john_d,Orc warlord who hired every goblin on DIH. Never seen smiling.,"Орочий полководец, нанял всех гоблинов DIH. Улыбку никто не видел."
-obj_farms2,Take the East Farms,Захвати вторые фермы на востоке
+obj_farms2,Take the East Farms,Захвати Восточные фермы
 obj_armybase,Take the Army Base,Захвати военную базу
-obj_farms_amsterdam,"Take the West Farms, north over the canal",Захвати западные фермы за каналом на севере
+obj_farms_amsterdam,"Take the West Farms, north over the canal",Захвати Западные фермы за каналом на севере
 obj_title_amsterdam,Conquest of NEW AMSTERDAM,Захват NEW AMSTERDAM
 stage_th_1_amsterdam,Beat JOHN BLACK,Победи JOHN BLACK
 bar_boss_amsterdam,JOHN BLACK,JOHN BLACK
@@ -530,7 +500,7 @@ pl_watch,Old Watchtower,Старая вышка
 pl_quarryhill,Stone Hill,Каменный холм
 pl_lostmen,Lost Footmen,Потерянные мечники
 pl_warlord,Warlord Camp,Лагерь вожака
-pl_deepgold,Deep Gold,Глубокое золото
+pl_deepgold,Deep Gold,Глубокая жила
 pl_grave,Old Grave,Старая могила
 it_vodka,Strong Vodka,Крепкая водка
 it_vodka_d,Builders work twice as fast,Строители работают вдвое быстрее
@@ -543,11 +513,10 @@ it_horn_d,the roar is ready 5 s sooner,рёв готов на 5 с раньше
 it_banner,Old Banner,Старое знамя
 it_banner_d,squads hit 8% harder,отряды бьют на 8% сильнее
 it_coin,Lucky Coin,Счастливая монета
-it_coin_d,10% more income,доход на 10% больше
-tut_6_t,"Tap your footmen, press Send one man, then tap the dark. He opens the map.","Коснись мечников, жми «Отправить одного», потом коснись темноты. Он откроет карту."
-tut_11_t,"Press Army, then the crossed swords, then tap the Farms to the north-west. Hold the circle.","Жми «Армия», потом мечи, потом коснись Ферм на северо-западе. Держи круг."
-toast_newer,"This city was rebuilt, so the battle starts fresh","Город построен заново, поэтому битва начнётся сначала"
-u_g_cutter,Goblin Cutters,Гоблины-резаки
+it_coin_d,10% more income,доход больше на 10%
+tut_7_t,"Tap your footmen, press Send one man, then tap the dark. He opens the map.","Коснись мечников, жми «Отправить одного», потом коснись темноты. Он откроет карту."
+tut_14_t,"Time to fight! Press Army, then the crossed swords, then tap the Farms: follow the gold arrow. Stay in the circle.","Пора в бой! Жми «Армия», потом мечи, потом коснись Ферм: туда ведёт золотая стрелка. Держи круг."
+u_g_cutter,Goblin Cutters,Гоблины-головорезы
 u_g_cutter_d,"Fourteen at once. Weak alone, rude together.","Четырнадцать сразу. По одному слабые, вместе наглые."
 u_g_spear,Goblin Spear Throwers,Гоблины-копейщики
 u_g_spear_d,They throw spears and run out of manners first.,Кидают копья. Манеры у них кончаются раньше копий.
@@ -575,7 +544,7 @@ b_orc_barracks_amsterdam,Goblin Barracks,Казарма гоблинов
 b_orc_mine_amsterdam,Goblin Mine,Шахта гоблинов
 b_orc_mine_d_amsterdam,"They dig with gunpowder. Loud, but it works.","Копают порохом. Громко, зато работает."
 b_orc_lumber_amsterdam,Rattling Saw,Тарахтящая пила
-b_orc_lumber_d_amsterdam,"A saw, a boiler and three missing fingers.","Пила, котёл и трёх пальцев не хватает."
+b_orc_lumber_d_amsterdam,"A saw, a boiler and three missing fingers.","Пила, котёл, а трёх пальцев не хватает."
 b_orc_quarry_amsterdam,Powder Quarry,Пороховая каменоломня
 b_orc_quarry_d_amsterdam,"Light it, run, collect the stones.","Поджёг, убежал, собрал камни."
 b_orchall_amsterdam,Great Mushroom Hall,Большая грибная ратуша
@@ -614,3 +583,42 @@ pl_spire,Crooked Spire,Кривой шпиль
 pl_lostarrows,Lost Archers,Потерянные лучники
 d_farms_amsterdam,West Farms,Зап. фермы
 win_gear_amsterdam,Goblin stew and powder are known in every smithy now.,Похлёбку и порох гоблинов теперь знает каждая кузница.
+per_s,%s/s,%s/с
+gain_s,+%s/s,+%s/с
+hud_pick,What shall I build?,Что строить?
+hud_trains,"Training: %s, queue %s","Учатся: %s, в очереди %s"
+cap_build,Build,Строить
+cap_move,Move,Перенести
+cap_cancel,Cancel,Отмена
+cmd_move,Move,Перенести
+cmd_move_d,Free. The builder takes it apart and puts it up again somewhere else.,Бесплатно. Строитель разберёт её и соберёт на новом месте.
+why_locked,Later,Позже
+why_max,Maximum,Максимум
+why_pop,No beds,Нет мест
+why_queue,Queue full,Полно
+why_builders,Enough,Хватит
+why_owned,Owned,Есть
+why_smithy,No smithy,Нет кузницы
+toast_no_builder,No builder left. Train one here at the camp.,"Строителей нет. Обучи нового здесь, в лагере."
+bo_magnet,Coin Magnet,Магнит для монет
+bo_magnet_d,"Twice as much gold every second, for 5 minutes.","Вдвое больше золота в секунду, 5 минут."
+bo_drum,War Drum,Боевой барабан
+bo_drum_d,"Your soldiers run and hit faster, for 4 minutes.","Твои солдаты бегают и бьют быстрее, 4 минуты."
+bo_bottle,ILLYOS's lost bottle,Потерянная бутылка ILLYOS
+bo_bottle_d,"He is so happy that he builds twice as fast, for 5 minutes.","От радости он строит вдвое быстрее, 5 минут."
+bo_cursed,Cursed Chest,Проклятый сундук
+bo_cursed_d,"Three times more gold for 3 minutes, but the enemy comes to take it back.","Втрое больше золота 3 минуты, но враг придёт его отнять."
+boost_new,A treasure lies somewhere out there. Look for the chest on the map.,Где-то лежит клад. Ищи сундук на карте.
+boost_got,%s! %s,%s! %s
+boost_over,It is over: %s,Закончилось: %s
+boost_cursed,The enemy heard the lid creak. A raid is coming!,Враг услышал скрип крышки. Идёт набег!
+bo_magnet_s,Gold x2,Золото x2
+bo_drum_s,Faster army,Армия быстрее
+bo_bottle_s,Twice as fast to build,Стройка вдвое быстрее
+bo_cursed_s,Gold x3,Золото x3
+tut_4b,"Pick a glowing picture. Under it is the price, red means you cannot pay yet. Then click a free spot near the camp.",Выбери светящуюся картинку. Под ней цена. Красная цена: пока не хватает. Потом кликни по свободному месту у лагеря.
+tut_4b_t,"Pick a glowing picture. Under it is the price, red means you cannot pay yet. Then place it and press the tick.",Выбери светящуюся картинку. Под ней цена. Красная цена: пока не хватает. Потом поставь и жми галочку.
+tut_5,"Top left: what you own, and under it what comes in every second. Gold pays for everything. Food is for soldiers, wood and stone are for buildings.","Слева сверху твои запасы, а под ними доход в секунду. Золото нужно на всё. Еда для солдат, дерево и камень для построек."
+tut_12,"Click any building to upgrade it, move it or demolish it. An upgraded mine brings more gold every second.","Кликни по любой постройке. Её можно улучшить, перенести или снести. Улучшенная шахта даёт больше золота в секунду."
+tut_13,A chest on the map marks a treasure. Walk your soldiers over it and it helps you for a few minutes. The one with a skull also calls the enemy!,"Сундук на карте отмечает клад. Подведи к нему солдат, и он поможет на несколько минут. Сундук с черепом ещё и позовёт врага!"
+tut_8_t,"Tap the map button, then the sign, then Send selected. Such signs mean gold, lost men or special items. Some have guards!","Жми кнопку карты, потом знак, потом «Послать выбранных». Там золото, потерянные люди или редкие вещи. Иногда с охраной!"

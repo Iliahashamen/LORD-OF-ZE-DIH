@@ -56,6 +56,69 @@ func _ready() -> void:
 			b.hud._city._fill()
 			await _wait(0.5)
 			await shot("city")
+		"ring":                                # arcs around builder and buildings, moving, hiding workers, treasures
+			await shot("start")
+			b.pick_builder()
+			await _wait(0.5)
+			await shot("builder")
+			b.hud._ring.turn(1)
+			b.start_placement("goldmine")
+			await _wait(0.2)
+			await shot("ghost")
+			b.cancel_mode()
+			b.sim.res.gold = 500; b.sim.res.food = 60; b.sim.res.wood = 3000; b.sim.res.stone = 3000
+			for q: Array in [["goldmine", -330, -60], ["barracks", 300, -40], ["farm", -400, 120], ["quarry", 330, 160], ["lumberyard", -230, -220]]:
+				b.sim.cmd({"t": "place", "kind": q[0], "pos": Defs.CAMP_POS + Vector2(q[1], q[2])})
+			run(1.0)
+			for x: Object in b.sim.buildings.values():
+				x.progress = 1.0
+				x.hp = x.max_hp
+			b.sim._recount()
+			var by := {}
+			for x: Object in b.sim.buildings.values():
+				if x.team == 0:
+					by[x.kind] = x
+			for n: String in ["camp", "barracks", "goldmine", "farm"]:
+				b.select_building(by[n].id)
+				await _wait(0.5)
+				await shot("r_" + n)
+			b.sim.res.gold = 5000
+			b.upgrade(by.goldmine.id)
+			run(0.2)
+			await _wait(0.3)
+			await shot("gain")
+			b.start_move(by.barracks.id)
+			await _wait(0.2)
+			await shot("move")
+			b.cancel_mode()
+			b.select_army()
+			await _wait(0.3)
+			await shot("army")
+			b.select_squads([])
+			for i in 5:
+				run(3.0)
+				await _wait(0.1)
+			by.lumberyard.hp -= 40; by.farm.hp -= 40
+			await _wait(0.6)
+			await shot("hide0")
+			await _wait(1.0)
+			await shot("hide1")
+			for i in Defs.BOOSTS.size():
+				b.sim.loot.append([9000 + i, Defs.BOOSTS.keys()[i], Defs.CAMP_POS + Vector2(-250 + 160 * i, 330)])
+			await shot("loot")
+			for n: String in ["magnet", "drum"]:
+				b.sim._take_loot(n, Defs.CAMP_POS)
+			b.cam.zoom_goal = 0.5
+			await _wait(1.6)
+			b.select_building(by.camp.id)
+			await _wait(0.5)
+			await shot("far")
+			b.cam.zoom_goal = 1.65
+			b.focus(Defs.CAMP_POS + Vector2(-400, 300))
+			await _wait(1.6)
+			b.select_building(by.farm.id)
+			await _wait(0.5)
+			await shot("near")
 		"map":
 			await shot("camp")
 			for p: Array in [["ford", 1600, 3640], ["farms", 1600, 3080], ["market", 1600, 2020], ["wall", 1600, 1290], ["hall", 1600, 620], ["west", 700, 2700]]:

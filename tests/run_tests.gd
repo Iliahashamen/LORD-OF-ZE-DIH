@@ -343,6 +343,116 @@ func test_build_on_men_and_seal() -> void:
 		ok(s.squads[id].center.distance_to(Defs.DISTRICTS.farms.pos) < 200.0, "squad left the packed camp, stands at %s" % s.squads[id].center)
 
 
+## Up again somewhere else, with everything it was worth.
+func test_move_building() -> void:
+	var s := rich()
+	peace(s)
+	s.cmd({"t": "place", "kind": "goldmine", "pos": Defs.CAMP_POS + Vector2(-330, -60)})
+	s.step()
+	var m := bld(s, "goldmine")
+	m.progress = 1.0
+	m.hp = m.max_hp
+	s.cmd({"t": "upgrade", "b": m.id})
+	run(s, 1.0)
+	eq(m.tier, 1, "second tier")
+	var gold: int = s.prod(m.id).gold
+	var old: Vector2 = m.pos
+	var had: Dictionary = s.res.duplicate()
+	ok(not s.can_move(bld(s, "camp")), "the camp stays")
+	s.cmd({"t": "relocate", "b": bld(s, "camp").id, "pos": Defs.CAMP_POS + Vector2(300, 60)})
+	s.cmd({"t": "relocate", "b": m.id, "pos": Defs.CAMP_POS})
+	s.step()
+	eq(bld(s, "camp").pos, Defs.CAMP_POS, "camp did not move")
+	eq(m.pos, old, "nothing moves onto the camp")
+	eq(s.place_error("goldmine", old + Vector2(24, 0)), "err_place", "a new one can not overlap")
+	eq(s.place_error("goldmine", old + Vector2(24, 0), m.id), "", "the same one may shift a little")
+	var ids := army(s, ["footmen"], Defs.CAMP_POS + Vector2(330, -60))
+	run(s, 1.0)
+	s.cmd({"t": "relocate", "b": m.id, "pos": Defs.CAMP_POS + Vector2(330, -60)})
+	s.step()
+	var n := bld(s, "goldmine")
+	ok(n.pos.distance_to(Defs.CAMP_POS + Vector2(330, -60)) < 1.0, "it stands at the new place, men or not")
+	_sane(s)
+	eq([n.tier, n.max_hp], [1, m.max_hp], "tier and strength come along")
+	ok(n.progress < 1.0 and s.prod(n.id).is_empty(), "it has to be put together first")
+	ok(n.hp >= n.max_hp * 0.5, "taken down, not beaten down")
+	ok(not s.solid(s.cell(old)), "the old place is free")
+	ok(s.res.gold >= had.gold, "moving is free")
+	round_trip(s, "moving house")
+	ok(run(s, 60.0, func() -> bool: return n.progress >= 1.0), "the builder finishes it")
+	eq(s.prod(n.id).gold, gold, "and it earns as before")
+	ok(n.hp >= n.max_hp * 0.98, "whole again, no flames")
+	ok(s.squads.has(ids[0]) and s.squads[ids[0]].units.size() == 12, "nobody was buried")
+	var g0: int = s.res.gold
+	var back: Dictionary = s.refund(n.id)
+	eq(back.gold, 45, "half of the price")
+	s.cmd({"t": "demolish", "b": n.id})
+	s.step()
+	ok(bld(s, "goldmine") == null and absi(int(s.res.gold) - g0 - 45) <= 2, "demolished and paid back")
+
+
+## Treasures: they lie where one can walk, out of sight; soldiers open them, builders do not; they work for their time only.
+func test_treasures() -> void:
+	for t: String in ["rizhon", "amsterdam"]:
+		var s: Object = load("res://sim/sim.gd").new("normal", {}, t)
+		peace(s)
+		run(s, 330.0)
+		eq(s.loot.size(), Defs.LOOT_MAX, "three lie about in " + t)
+		for l: Array in s.loot:
+			ok(not s.solid(s.cell(l[2])) and not s.grid.get_id_path(s.cell(Defs.CAMP_POS + Vector2(0, 118)), s.cell(l[2])).is_empty(), "%s can be reached" % l[1])
+			ok(l[2].distance_to(Defs.CAMP_POS) > 800.0, "not at the door")
+		round_trip(s, "treasures in " + t)
+	var s := rich()
+	peace(s)
+	run(s, 1.0)
+	var gold: int = s.income.gold
+	var p: Vector2 = s.free_near(Defs.CAMP_POS + Vector2(-1500, -300))
+	s.loot = [[7001, "magnet", p]]
+	var il: Object = s.squads.values().filter(func(q: Object) -> bool: return q.kind == "v_builder")[0]
+	il.units[0].pos = p
+	run(s, 1.5)
+	ok(not s.boosts.has("magnet"), "a builder has no time for treasures")
+	var ids := army(s, ["footmen"], p + Vector2(300, 0))
+	s.cmd({"t": "move", "ids": ids, "pos": p})
+	ok(run(s, 15.0, func() -> bool: return s.boosts.has("magnet")), "soldiers pick it up by walking there")
+	ok(s.loot.is_empty() or s.loot[0][0] != 7001, "it is gone from the ground")
+	eq(s.income.gold, gold * 2, "gold doubles")
+	round_trip(s, "with a magnet")
+	s._take_loot("cursed", p)
+	eq(s.income.gold, gold * 6, "both together")
+	s.boosts.cursed = 1.0
+	s.boosts.magnet = 1.0
+	run(s, 2.5)
+	eq([s.income.gold, s.boosts.size()], [gold, 0], "all over")
+	var u: Object = s.squads[ids[0]].units[0]
+	var v: float = u.speed
+	s._take_loot("drum", p)
+	ok(absf(u.speed / v - 1.25) < 0.01, "a quarter faster, got %.2f" % (u.speed / v))
+	s.boosts.clear()
+	s._refresh_fx()
+	eq(u.speed, v, "and back")
+	# the bottle: the same house in about half the time
+	var took: Array = []
+	for i in 2:
+		if i == 1:
+			s._take_loot("bottle", p)
+		s.cmd({"t": "place", "kind": "house", "pos": Defs.CAMP_POS + Vector2(-300 + 600 * i, -100)})
+		s.step()
+		var h: Object = s.buildings.values().filter(func(b: Object) -> bool: return b.kind == "house" and b.progress < 1.0)[0]
+		run(s, 40.0, func() -> bool: return h.progress > 0.0)
+		var t0: int = s.tick
+		run(s, 40.0, func() -> bool: return h.progress >= 1.0)
+		took.append(s.tick - t0)
+	ok(took[1] < took[0] * 0.7, "house in %s ticks" % [took])
+	# the cursed one calls the enemy
+	var q := rich()
+	run(q, 5.0)
+	var r: int = q.ai.raids
+	q._take_loot("cursed", Defs.CAMP_POS)
+	run(q, 30.0)
+	ok(q.ai.raids > r, "the raid comes")
+
+
 # ---------------------------------------------------------------- movement
 
 func test_arrive_and_rest() -> void:
@@ -627,7 +737,7 @@ func test_places() -> void:
 	m.hp = m.max_hp
 	eq(s.prod(m.id).gold, 26, "double")
 	m.hp = m.max_hp * 0.3
-	eq(s.prod(m.id), {}, "nobody works in a burning house")
+	eq(s.prod(m.id).gold, 26, "the men hide inside, the gold keeps coming")
 	for id: String in Defs.PLACES:
 		army(s, ["footmen"], Defs.PLACES[id].pos + Vector2(180, 0))
 	run(s, 3.0)

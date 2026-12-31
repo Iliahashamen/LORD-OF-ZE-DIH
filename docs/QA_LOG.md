@@ -69,3 +69,20 @@ Computer players in NEW AMSTERDAM: weak on casual won in 20.4 min, good on casua
 - Not reproduced: 10 minutes of battle in each of the first two cities, and `tests/soak.mjs` (a computer player plus random clicks), in Chrome with a software renderer. Memory stays level. No real Windows graphics card was available.
 - Changed anyway: a battle holds about 380 MB of pictures instead of 500 MB (`tools/trim_workers.py`; soldiers of later cities are not loaded), and the dark map no longer makes a new texture twice a second.
 - If the graphics or the engine stop, `web/index.html` shows a card with the reason and a way back to the saved battle. The same line is shown on the next start if the page died without a word.
+
+## Arc menus, treasures, new faction looks (31 December, evening)
+| Found | Done |
+|---|---|
+| A moved building had no health left and stood in flames when finished | Keeps its strength while it is taken down and is whole again when built; tested |
+| The cancel button joined the arc after a click, so every picture jumped under the pointer | Cancel sits beside the plate under the building |
+| Arc and text boxes covered the tutorial card | Both keep clear of it |
+| A first-time player had two teachers: the goal at the top and the card | The goal line waits until the tutorial is over |
+| The first treasure was announced in the middle of the lesson on scouting | First treasure after 90 s |
+| The pointer of the lesson was off screen when the player had scrolled away | An arrow at the edge shows which way to look |
+| "Health 3%" on a site under construction | "Building 3%" |
+| About 30 Russian lines were stiff or ambiguous | Rewritten |
+| Unused pictures, sounds, sources and developer scenes | Deleted; the first download went from 15 to 12 MB, the pictures of the first two cities from 29.6 to 24.1 MB |
+
+Three downloads: `game*.bin` (menu), `more*.bin` (cities 1 and 2, preset "Battle"), `last*.bin` (city 3, preset "Later", fetched last).
+Computer players: RIZHON good on normal 21.3 and 23.0 min, weak on casual 14.0; NEW AMSTERDAM good on normal 30.5 and 31.6, weak on casual 19.7.
+The stuck pixels in the snow were never reproduced; dark specks painted into the old snow picture are the likely cause, and the new picture has none.

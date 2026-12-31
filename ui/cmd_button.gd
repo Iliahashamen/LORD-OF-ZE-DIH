@@ -40,6 +40,7 @@ func put(s: Dictionary) -> void:
 	disabled = s.is_empty()
 	var g := "%s|%s|%s|%d|%d|%s|%s|%s" % [s.get("id", ""), s.get("block", ""), s.get("count", ""), int(float(s.get("cd", 0.0)) * 60.0),
 		int(float(s.get("progress", 0.0)) * 60.0), s.get("active", false), s.get("glow", false), s.get("fresh", false)]
+	g += str(s.get("price", "")) + str(s.get("cap", ""))
 	if g != _sig:
 		_sig = g
 		queue_redraw()
@@ -83,6 +84,9 @@ func _draw() -> void:
 		if spec.get("photo", false):
 			ir = r.grow(-5.0)
 			draw_rect(ir, Color(0.10, 0.12, 0.15))
+		elif spec.get("bright", false):              # a building on snow, as it will stand on the map
+			draw_rect(r.grow(-6.0), Color(0.62, 0.68, 0.76) if block == "" else Color(0.30, 0.33, 0.37))
+			ir = r.grow(-3.0)
 		draw_texture_rect(t, fit_rect(t, ir), false, dim)
 	var cd := clampf(float(spec.get("cd", 0.0)), 0.0, 1.0)
 	if cd > 0.0:
@@ -109,8 +113,38 @@ func _draw() -> void:
 		draw_rect(b.grow(1.0), Color(0.05, 0.03, 0.02))
 		draw_rect(b, Color(0.72, 0.16, 0.10))
 		draw_string(UiTheme.font_bold(), Vector2(b.position.x + 4.0, 14.0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UiTheme.GOLD_HI)
+	_price()
 	if spec.get("glow", false):
 		StoneBox.nine(ci, UiTheme.tex("glow"), r.grow(5.0), 36.0, 0.5, Color.WHITE)
+
+
+## Under the button of the ring. price: [[icon, text, colour] ...], or cap: a word, cap_col: its colour.
+func _price() -> void:
+	var f := UiTheme.font_bold()
+	var rows: Array = []
+	var cap := str(spec.get("cap", ""))
+	if cap != "":
+		rows = [[["", cap, spec.get("cap_col", UiTheme.TEXT)]]]
+	elif spec.has("price"):
+		var p: Array = spec.price
+		rows = [p] if p.size() < 3 else [p.slice(0, 2), p.slice(2)]
+	var y := size.y - 1.0
+	for row: Array in rows:
+		var w := 0.0
+		for c: Array in row:
+			w += f.get_string_size(c[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + (15.0 if c[0] != "" else 0.0) + 4.0
+		w -= 4.0
+		var x := (size.x - w) * 0.5
+		var box := Rect2(x - 5.0, y, w + 10.0, 17.0)
+		draw_rect(box.grow(1.0), Color(0.40, 0.31, 0.17, 0.9))
+		draw_rect(box, Color(0.05, 0.05, 0.06, 0.94))
+		for c: Array in row:
+			if c[0] != "":
+				draw_texture_rect(UiTheme.icon(c[0]), Rect2(x, y + 1.0, 15.0, 15.0), false)
+				x += 15.0
+			draw_string(f, Vector2(x, y + 13.0), c[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, c[2])
+			x += f.get_string_size(c[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 4.0
+		y += 18.0
 
 
 static func fit_rect(t: Texture2D, r: Rect2) -> Rect2:

@@ -1,1 +1,0 @@
-{"cell":[101,67],"foot":[48,51],"anims":{"idle":{"row":0,"n":1,"fps":7,"loop":true},"walk":{"row":8,"n":9,"fps":13,"loop":true},"attack":{"row":16,"n":9,"fps":14,"loop":false},"death":{"row":24,"n":8,"fps":12,"loop":false}}}

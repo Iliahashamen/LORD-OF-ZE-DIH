@@ -13,12 +13,12 @@ func _ready() -> void:
 	_bolt = Sprites.unit("projectile")
 	_font = load("res://assets/fonts/text_bold.ttf")
 	for t in 2:
-		_pen[t] = Sprites.building(["flag_human", "flag_orc"][t])
+		_pen[t] = Sprites.building(["flag_human", Defs.foe_flag()][t])
 	Bus.fx.connect(_on_fx)
 
 
 func _on_fx(kind: String, p: Vector2, d: Dictionary) -> void:
-	if kind == "income" and floats.size() < 40:
+	if kind == "income" and floats.size() < 40:         # what a treasure held
 		var c: Color = {"gold": Color(1, 0.84, 0.36), "food": Color(0.93, 0.72, 0.45), "wood": Color(0.80, 0.62, 0.42), "stone": Color(0.85, 0.88, 0.92)}[d.res]
 		floats.append({"p": p + Vector2(0, 16 * floats.size() % 3), "text": "+%d" % d.n, "col": c, "t": 0.0})
 	elif kind == "stuck":
@@ -105,6 +105,9 @@ func _draw() -> void:
 		var o: Dictionary = Defs.PLACES[id]
 		if view.has_point(o.pos) and sim.is_seen(o.pos) and (not sim.found.has(id) or o.kind == "rich" and not _built_on(o)):
 			_sign(o.pos + Vector2(0, -78 + (0.0 if Game.settings.reduced_motion else 4.0 * sin(Time.get_ticks_msec() * 0.003 + o.pos.x))), UiTheme.place_icon(o))
+	for l: Array in sim.loot:
+		if view.has_point(l[2]) and sim.is_seen(l[2]):
+			_sign(l[2] + Vector2(0, -74 + (0.0 if Game.settings.reduced_motion else 5.0 * sin(Time.get_ticks_msec() * 0.004 + l[2].x))), UiTheme.icon("bo_" + str(l[1])))
 	for f: Dictionary in floats:
 		var p: Vector2 = f.p - Vector2(0, f.t * 26.0)
 		var a := clampf((1.6 - f.t) * 2.0, 0.0, 1.0)

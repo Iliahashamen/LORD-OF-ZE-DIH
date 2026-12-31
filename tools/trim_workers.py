@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Workers at the resource buildings only ever show a few directions (view/worker.gd). Repacks their sheets with just those
-frames, which saves some 60 MB of picture memory. Run after the sheets were made: python3 tools/trim_workers.py"""
+"""Workers at the resource buildings do their work in one direction only (view/worker.gd). Repacks their sheets with just those
+frames, which saves some 45 MB of picture memory. Run after the sheets were made: python3 tools/trim_workers.py"""
 import json
 from PIL import Image
 
 KEEP = {  # animation: directions
-    "lumberjack": {"idle": [0], "work": [0]},
-    "digger": {"walk": [1, 2, 5], "work": [0]},
+    "lumberjack": {"idle": [0], "walk": range(8), "work": [0]},
+    "digger": {"walk": range(8), "work": [0]},
     "farmer": {"walk": range(8), "work": [2]},
     "g_worker": {"idle": [0], "walk": range(8), "work": [0, 2]},
 }

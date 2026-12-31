@@ -127,6 +127,10 @@ var units: Array[Unit] = []
 var squads := {}
 var buildings := {}
 var shots: Array = []        # {a, b, t, dur, atk, team, tgt, bld, kind, splash, kb, src}
+var boosts := {}             # name: seconds left
+var loot: Array = []         # treasures in the wild: [id, name, place]
+var loot_t := 90.0           # the first steps are enough to learn before that
+var loot_bag: Array = []
 var respawn: Array = []      # [kind, seconds]
 var ai := {"gold": 120.0, "raid": 210.0, "think": 0.0, "raids": 0, "earned": 0.0, "spent": 0.0, "fill": 0.0, "invest": 60.0, "extra": 0, "up": 0, "call": 12.0, "calls": 0, "refills": 0, "patrol": 0}
 var stats := {"killed": 0, "lost": 0, "built": 0, "trained": 0}
@@ -326,7 +330,7 @@ func gear_block(id: String) -> String:
 func prod(bid: int) -> Dictionary:
 	var b: Bld = buildings.get(bid)
 	var out := {}
-	if b == null or b.progress < 1.0 or b.team != 0 or b.hp < b.max_hp * 0.5 and b.kind != "camp":      # nobody works in a burning house
+	if b == null or b.progress < 1.0 or b.team != 0:      # attacked or not, it brings its share: the workers hide inside
 		return out
 	var p: Dictionary = Defs.BUILDINGS[b.kind].get("prod", {})
 	for k: String in p:
@@ -411,15 +415,20 @@ func in_territory(p: Vector2) -> bool:
 	return false
 
 
-func place_error(kind: String, p: Vector2) -> String:
+## skip: a building that is about to move and does not stand in its own way.
+func place_error(kind: String, p: Vector2, skip := -1) -> String:
 	var d: Dictionary = Defs.BUILDINGS[kind]
 	var q := Rect2(p.x - d.w * 0.5, p.y - d.h * 0.5, d.w, d.h)
 	if not is_seen(p):
 		return "err_dark"
 	if not in_territory(p) and rich_at(kind, p) == "" or p.y < _wall + 80.0 and not captured.has("townhall"):
 		return "err_territory"
+	var own := {}
 	for b: Bld in buildings.values():
-		if b.rect(22.0).intersects(q):
+		if b.id == skip:
+			for c in _cells(b.rect(-4.0)):
+				own[c] = true
+		elif b.rect(22.0).intersects(q):
 			return "err_place"
 	var wide := q.grow(60.0)
 	for u in units:
@@ -429,7 +438,7 @@ func place_error(kind: String, p: Vector2) -> String:
 	var z := Vector2i(q.end / 32.0)
 	for y in range(a.y, z.y + 1):
 		for x in range(a.x, z.x + 1):
-			if solid(Vector2i(x, y)):
+			if solid(Vector2i(x, y)) and not own.has(Vector2i(x, y)):
 				return "err_place"
 	if absf(p.x - Defs.CAMP_POS.x) < 50.0 + d.w * 0.5 and p.y < Defs.CAMP_POS.y - 60.0:
 		return "err_place"   # the main road stays open
@@ -743,7 +752,17 @@ func _apply(c: Dictionary) -> void:
 			b.rich = rich_at(c.kind, c.pos) != ""
 			Bus.fx.emit("build_dust", c.pos, {})
 			Bus.sfx.emit("build", c.pos)
+			_own_job(int(c.get("by", -1)), b)
 			_send_builder()
+		"relocate":
+			var b: Bld = buildings.get(c.b)
+			if b == null or not can_move(b):
+				return
+			var e := place_error(b.kind, c.pos, b.id)
+			if e != "":
+				Bus.toast.emit(e, [], "warn")
+				return
+			_relocate(b, c.pos)
 		"split":
 			_split(squads.get(int(c.id)))
 		"join":
@@ -786,7 +805,7 @@ func _apply(c: Dictionary) -> void:
 		"demolish":
 			var b: Bld = buildings.get(c.b)
 			if b != null and b.team == 0 and not b.kind in ["camp", "humanhall"]:
-				_refund(Defs.BUILDINGS[b.kind].get("cost", {}), 0.5 if b.progress >= 1.0 else 1.0)
+				_refund(Defs.BUILDINGS[b.kind].get("cost", {}), 0.5 if b.paid or b.progress >= 1.0 else 1.0)
 				for k: Dictionary in b.costs:
 					_refund(k, 1.0)
 				_remove_building(b)
@@ -1154,6 +1173,9 @@ func _refresh_fx() -> void:
 		if items.has(n):
 			for k: String in Defs.RELICS[n].fx:
 				_fx[k] += Defs.RELICS[n].fx[k]
+	for n: String in boosts:
+		for k: String in Defs.BOOSTS[n].fx:
+			_fx[k] += Defs.BOOSTS[n].fx[k]
 	if items.has("ring"):
 		_fx.income += Defs.RING.income
 		_fx.hero += Defs.RING.hero
@@ -1185,6 +1207,8 @@ func _recount() -> void:
 			income[k] += int(round(Defs.DISTRICTS[d].income[k] * (1.0 + _fx.income)))
 	for t: String in taken:
 		income.gold += int(Defs.TOWNS[t].tribute)
+	for n: String in boosts:
+		income.gold = int(income.gold * float(Defs.BOOSTS[n].get("gold", 1.0)))
 	pop = int(ceil(p))
 	pop_cap = int(cap)
 
@@ -1246,9 +1270,8 @@ func _second() -> void:
 		b.acc += 1.0
 		if b.acc >= 5.0:
 			b.acc = 0.0
-			var o := prod(b.id)
-			for k: String in o:
-				Bus.fx.emit("income", b.pos + Vector2(0, -70), {"res": k, "n": int(round(o[k] / 2.0))})
+			if boosts.has("magnet") and prod(b.id).has("gold"):          # the coins come flying
+				Bus.fx.emit("goldflash", b.pos + Vector2(0, -30), {})
 	for i in range(respawn.size() - 1, -1, -1):
 		respawn[i][1] -= 1.0
 		if respawn[i][1] <= 0.0:
@@ -1271,6 +1294,7 @@ func _second() -> void:
 				u.hp = minf(u.max_hp, u.hp + u.max_hp * heal)
 	if state == "play" or state == "won":
 		_step_places()
+		_step_loot()
 	if state == "play":
 		_step_district()
 		_step_ai()
@@ -1339,6 +1363,70 @@ func _step_places() -> void:
 		var o: Dictionary = Defs.PLACES[id]
 		if _count_near(0, o.pos, 190.0 if o.kind in ["camp", "rich"] else 130.0, true) > 0 and _count_near(1, o.pos, 380.0) == 0:
 			_find(id, o)
+
+
+## Treasures: one more turns up now and then, somewhere nobody looks. Whoever walks over one opens it.
+func _step_loot() -> void:
+	for n: String in boosts.keys():
+		boosts[n] -= 1.0
+		if boosts[n] <= 0.0:
+			boosts.erase(n)
+			_refresh_fx()
+			Bus.toast.emit("boost_over", ["@bo_" + n], "info")
+	for i in range(loot.size() - 1, -1, -1):
+		if _count_near(0, loot[i][2], Defs.LOOT_R) > 0:
+			var l: Array = loot[i]
+			loot.remove_at(i)
+			_take_loot(l[1], l[2])
+	if state != "play" or loot.size() >= Defs.LOOT_MAX or Defs.PLACES.is_empty():
+		return
+	loot_t -= 1.0
+	if loot_t <= 0.0:
+		var p := _loot_place()
+		loot_t = Defs.LOOT_WAIT if p != Vector2.INF else 10.0
+		if p != Vector2.INF:
+			if loot_bag.is_empty():
+				loot_bag = Defs.BOOSTS.keys()
+			loot.append([_next, loot_bag.pop_at(rng.randi() % loot_bag.size()), p])
+			_next += 1
+			Bus.toast.emit("boost_new", ["@bo_" + str(loot[-1][1])], "info")
+			Bus.sfx.emit("capture", Vector2.INF)
+
+
+## Free ground out of sight, off the roads of the war, not further than an army has any business.
+func _loot_place() -> Vector2:
+	var front := Defs.CAMP_POS.y
+	for d: String in captured:
+		front = minf(front, Defs.DISTRICTS[d].pos.y)
+	for i in 40:
+		var p := Vector2(rng.randf_range(260.0, Defs.MAP.x - 260.0), rng.randf_range(maxf(_wall + 300.0, front - 2400.0), Defs.MAP.y - 260.0))
+		if is_visible(p) or solid(cell(p)) or p.distance_to(Defs.CAMP_POS) < 850.0 or _count_near(1, p, 420.0) > 0:
+			continue
+		if loot.any(func(l: Array) -> bool: return p.distance_to(l[2]) < 1300.0):
+			continue
+		var box := Rect2(p - Vector2(40, 40), Vector2(80, 80))
+		if _cells(box).any(func(c: Vector2i) -> bool: return solid(c)) or grid.get_id_path(cell(free_near(_home_pos())), cell(p)).is_empty():
+			continue
+		return p
+	return Vector2.INF
+
+
+func _take_loot(n: String, p: Vector2) -> void:
+	var b: Dictionary = Defs.BOOSTS[n]
+	boosts[n] = b.time
+	stats["boosts"] = int(stats.get("boosts", 0)) + 1
+	_refresh_fx()
+	_gain_xp(10)
+	Bus.toast.emit("boost_got", ["@bo_" + n, "@bo_%s_s" % n], "good")
+	Bus.sfx.emit("level_up", p)
+	Bus.fx.emit("levelup", p, {})
+	Bus.fx.emit("goldflash", p, {})
+	if b.get("raid", false):
+		ai.raid = minf(ai.raid, 8.0)
+		grace = 0.0
+		ai.gold += 160.0
+		Bus.toast.emit("boost_cursed", [], "warn")
+		Bus.sfx.emit("horn", Vector2.INF)
 
 
 func _find(id: String, o: Dictionary) -> void:
@@ -1628,6 +1716,8 @@ func _begin_attack(u: Unit, d: Dictionary) -> void:
 	u.cd = d.cd * rng.randf_range(0.92, 1.12)
 	if u.team == 0 and roar_t > 0.0 and items.has("koka"):
 		u.cd /= 1.0 + Defs.KOKA.haste
+	if u.team == 0 and boosts.has("drum"):
+		u.cd /= 1.0 + float(Defs.BOOSTS.drum.haste)
 	u.wind = 0.5 if d_engine(u.kind) else 0.3
 	u.anim = "attack"
 	u.anim_t = 0.0
@@ -1891,6 +1981,51 @@ func _step_worker(u: Unit) -> void:
 			_send_builder()
 		_anim(u, "idle")
 		return
+
+
+## The player asked this very builder.
+func _own_job(id: int, b: Bld) -> void:
+	var s: Squad = squads.get(id)
+	if s != null and s.kind == "v_builder" and not s.units.is_empty():
+		s.order = "build"
+		s.tgt_b = b.id
+		_reset_units(s)
+
+
+## What comes back when it is taken down.
+func refund(bid: int) -> Dictionary:
+	var b: Bld = buildings.get(bid)
+	var out := {}
+	if b != null:
+		var c: Dictionary = Defs.BUILDINGS[b.kind].get("cost", {})
+		for k: String in c:
+			out[k] = int(c[k] * (0.5 if b.paid or b.progress >= 1.0 else 1.0))
+	return out
+
+
+## Everything the player put up himself can move. Camp, town hall and captured places stay where they are.
+func can_move(b: Bld) -> bool:
+	return b != null and b.team == 0 and b.kind in Defs.BUILD_ORDER and b.district == ""
+
+
+## Taken apart and carried over: a builder has to put it together again, which goes faster than from nothing.
+func _relocate(b: Bld, p: Vector2) -> void:
+	var hp := b.hp                               # taking it down sets this to nothing
+	_remove_building(b)
+	var n := _add_building(b.kind, p, 0)
+	for k: String in ["tier", "queue", "costs", "train_t", "paid"]:
+		n.set(k, b.get(k))
+	n.max_hp = b.max_hp
+	n.progress = minf(b.progress, 0.4)
+	n.hp = minf(hp, n.max_hp * 0.55)            # moving is no way to mend a wall
+	n.rich = rich_at(b.kind, p) != ""
+	for s: Squad in squads.values():
+		if s.tgt_b == b.id:
+			s.tgt_b = n.id
+	_recount()
+	Bus.fx.emit("build_dust", p, {})
+	Bus.sfx.emit("build", p)
+	_send_builder()
 
 
 ## Work for every builder: first a site nobody is at, then a hand for a site in progress, then repairs.
@@ -2506,7 +2641,7 @@ func _ai_buy(kind: String) -> bool:
 
 ## Everything that steers the simulation goes into "raw" with full precision, so a loaded game
 ## continues tick for tick like the one that was saved. The other keys are for the save list.
-const SAVE_VARS := ["tick", "state", "difficulty", "res", "xp", "level", "points", "tree", "gear", "items", "captured", "stage", "capture_t", "hold_left", "lost_t", "counter_i", "reserves", "grace", "roar_cd", "roar_t", "boss_hp", "gate_hp", "hall_hp", "frenzy", "respawn", "ai", "stats", "_next", "_cmds", "_fx", "_alarm", "_zone", "taken", "found", "seen"]
+const SAVE_VARS := ["tick", "state", "difficulty", "res", "xp", "level", "points", "tree", "gear", "items", "captured", "stage", "capture_t", "hold_left", "lost_t", "counter_i", "reserves", "grace", "roar_cd", "roar_t", "boss_hp", "gate_hp", "hall_hp", "frenzy", "respawn", "ai", "stats", "_next", "_cmds", "_fx", "_alarm", "_zone", "taken", "found", "seen", "boosts", "loot", "loot_t", "loot_bag"]
 const U_VARS := ["id", "kind", "team", "pos", "prev", "hp", "max_hp", "atk", "armor", "reach", "speed", "r", "cd", "slot", "goal", "path", "pi", "repath", "los", "stuck", "near_d", "rest", "dir", "anim", "anim_t", "wind", "kick", "air", "air0", "job"]
 const S_VARS := ["id", "kind", "team", "size0", "xp", "rank", "order", "goal", "tgt_sq", "tgt_b", "home", "raid", "think", "center", "combat", "foe", "foe_t", "post", "after", "after_b", "from", "asleep", "nick"]
 const B_VARS := ["id", "kind", "team", "pos", "tier", "hp", "max_hp", "progress", "queue", "train_t", "worker_name", "district", "cd", "acc", "paid", "costs", "rich"]

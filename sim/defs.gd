@@ -8,24 +8,15 @@ const START_RES := {"gold": 320, "food": 120, "wood": 190, "stone": 90}
 ## size: soldiers per squad. r: body radius. siege: multiplier against buildings.
 ## kb: knockback strength. pop: population used by the squad.
 const UNITS := {
-	# DYSON and the ten role humans (each is a squad of one veteran)
+	# DYSON and ILLYOS, the builder (his kind is still called v_builder)
 	"dyson": {"team": 0, "sprite": "dyson", "size": 1, "hp": 900, "atk": 46, "armor": 9, "range": 0, "speed": 96, "cd": 1.1, "r": 13, "kb": 30, "siege": 0.8, "hero": true, "scale": 1.18},
-	"v_builder": {"team": 0, "sprite": "builder", "size": 1, "hp": 220, "atk": 6, "armor": 2, "range": 0, "speed": 84, "cd": 1.4, "r": 9, "worker": true},
-	"v_archer": {"team": 0, "sprite": "archer", "size": 1, "hp": 210, "atk": 26, "armor": 2, "range": 320, "speed": 88, "cd": 1.5, "r": 9, "vet": true},
-	"v_tank": {"team": 0, "sprite": "shieldman", "size": 1, "hp": 520, "atk": 20, "armor": 9, "range": 0, "speed": 78, "cd": 1.3, "r": 10, "vet": true},
-	"v_sword": {"team": 0, "sprite": "swordsman", "size": 1, "hp": 330, "atk": 28, "armor": 5, "range": 0, "speed": 88, "cd": 1.1, "r": 9, "vet": true},
-	"v_spear": {"team": 0, "sprite": "footman", "size": 1, "hp": 300, "atk": 25, "armor": 4, "range": 110, "speed": 86, "cd": 1.3, "r": 9, "vet": true},
-	"v_axe": {"team": 0, "sprite": "axeman", "size": 1, "hp": 340, "atk": 34, "armor": 4, "range": 0, "speed": 84, "cd": 1.4, "r": 10, "vet": true, "siege": 1.6},
-	"v_healer": {"team": 0, "sprite": "healer", "size": 1, "hp": 200, "atk": 0, "armor": 2, "range": 170, "speed": 84, "cd": 1.6, "r": 9, "heal": 16},
-	"v_farmer": {"team": 0, "sprite": "farmer", "size": 1, "hp": 120, "atk": 0, "armor": 0, "range": 0, "speed": 60, "cd": 2.0, "r": 8, "worker": true, "citizen": true},
-	"v_lumber": {"team": 0, "sprite": "lumberjack", "size": 1, "hp": 120, "atk": 0, "armor": 0, "range": 0, "speed": 60, "cd": 2.0, "r": 8, "worker": true, "citizen": true},
-	"v_miner": {"team": 0, "sprite": "miner", "size": 1, "hp": 120, "atk": 0, "armor": 0, "range": 0, "speed": 60, "cd": 2.0, "r": 8, "worker": true, "citizen": true},
+	"v_builder": {"team": 0, "sprite": "illyos", "size": 1, "hp": 300, "atk": 6, "armor": 2, "range": 0, "speed": 96, "cd": 1.4, "r": 9, "worker": true},
 	# Human squads
 	"footmen": {"team": 0, "sprite": "swordsman", "size": 12, "hp": 95, "atk": 13, "armor": 3, "range": 0, "speed": 82, "cd": 1.1, "r": 9, "cost": {"gold": 80, "food": 45}, "time": 13.0, "pop": 12},
 	"archers": {"team": 0, "sprite": "archer", "size": 10, "hp": 62, "atk": 14, "armor": 1, "range": 330, "speed": 82, "cd": 1.7, "r": 9, "cost": {"gold": 100, "food": 40, "wood": 25}, "time": 15.0, "pop": 10},
-	"pikemen": {"team": 0, "sprite": "shieldman", "size": 10, "hp": 125, "atk": 15, "armor": 6, "range": 0, "speed": 74, "cd": 1.3, "r": 10, "cost": {"gold": 120, "food": 55, "stone": 20}, "time": 17.0, "pop": 10},
-	"knights": {"team": 0, "sprite": "knight", "size": 6, "hp": 250, "atk": 32, "armor": 9, "range": 0, "speed": 98, "cd": 1.3, "r": 12, "kb": 34, "cost": {"gold": 240, "food": 90}, "time": 24.0, "pop": 12},
-	"catapult": {"team": 0, "sprite": "catapult", "size": 1, "hp": 420, "atk": 58, "armor": 4, "range": 430, "speed": 46, "cd": 4.0, "r": 20, "kb": 46, "siege": 5.4, "splash": 58, "min": 110, "cost": {"gold": 180, "wood": 120, "stone": 40}, "time": 26.0, "pop": 6},
+	"pikemen": {"from": 1, "team": 0, "sprite": "shieldman", "size": 10, "hp": 125, "atk": 15, "armor": 6, "range": 0, "speed": 74, "cd": 1.3, "r": 10, "cost": {"gold": 120, "food": 55, "stone": 20}, "time": 17.0, "pop": 10},
+	"knights": {"from": 1, "team": 0, "sprite": "knight", "size": 6, "hp": 250, "atk": 32, "armor": 9, "range": 0, "speed": 98, "cd": 1.3, "r": 12, "kb": 34, "cost": {"gold": 240, "food": 90}, "time": 24.0, "pop": 12},
+	"catapult": {"from": 1, "team": 0, "sprite": "catapult", "size": 1, "hp": 420, "atk": 58, "armor": 4, "range": 430, "speed": 46, "cd": 4.0, "r": 20, "kb": 46, "siege": 5.4, "splash": 58, "min": 110, "cost": {"gold": 180, "wood": 120, "stone": 40}, "time": 26.0, "pop": 6},
 	# Orcs
 	"grunts": {"team": 1, "sprite": "orc", "size": 10, "hp": 80, "atk": 11, "armor": 2, "range": 0, "speed": 88, "cd": 1.2, "r": 10, "cost": {"gold": 75}, "time": 10.0},
 	"bone_archers": {"team": 1, "sprite": "orc_archer", "size": 8, "hp": 52, "atk": 11, "armor": 1, "range": 300, "speed": 84, "cd": 1.9, "r": 9, "cost": {"gold": 95}, "time": 12.0},
@@ -42,27 +33,29 @@ const UNITS := {
 	"john": {"team": 1, "sprite": "john", "size": 1, "hp": 6600, "atk": 58, "armor": 10, "range": 0, "speed": 96, "cd": 1.25, "r": 20, "kb": 80, "siege": 1.5, "splash": 66, "hero": true, "scale": 1.75},
 }
 
-const VETERANS := ["v_builder", "v_archer", "v_tank", "v_sword", "v_spear", "v_axe", "v_healer", "v_farmer", "v_lumber", "v_miner"]
 
 ## w,h: footprint in px (centered on the building's base point). Production is per 10 s by tier.
 ## unlock: district that must be captured first.
 const BUILDINGS := {
-	"camp": {"sprite": "camp", "w": 170, "h": 90, "hp": 3000, "radius": 620, "pop": 40, "prod": {"gold": [8, 12, 16]}, "trains": [], "cost": {"gold": 200, "wood": 150, "stone": 100}, "shoot": {"atk": 18, "range": 340, "cd": 1.0}},
+	"camp": {"sprite": "camp", "w": 170, "h": 90, "hp": 8000, "radius": 680, "pop": 40, "prod": {"gold": [10, 15, 20], "food": [5, 7, 9], "wood": [5, 7, 9], "stone": [3, 5, 7]}, "trains": [], "cost": {"gold": 200, "wood": 150, "stone": 100}, "shoot": {"atk": 24, "range": 360, "cd": 0.9}},
 	"house": {"sprite": "house", "w": 96, "h": 64, "hp": 700, "radius": 0, "cost": {"gold": 60, "wood": 40}, "time": 7.0, "pop": 14},
-	"goldmine": {"sprite": "goldmine", "w": 116, "h": 70, "hp": 900, "radius": 150, "cost": {"gold": 90, "wood": 60}, "time": 9.0, "prod": {"gold": [13, 22, 34]}},
-	"farm": {"sprite": "farm", "w": 190, "h": 110, "hp": 700, "radius": 160, "cost": {"gold": 70, "wood": 30}, "time": 7.0, "prod": {"food": [14, 23, 34]}},
-	"lumberyard": {"sprite": "lumberyard", "w": 120, "h": 74, "hp": 700, "radius": 160, "cost": {"gold": 65, "wood": 20}, "time": 7.0, "prod": {"wood": [13, 21, 30]}},
-	"quarry": {"sprite": "quarry", "w": 110, "h": 74, "hp": 900, "radius": 160, "cost": {"gold": 80, "wood": 40}, "time": 8.0, "prod": {"stone": [10, 17, 25]}},
+	"goldmine": {"works": "gold", "sprite": "goldmine", "w": 116, "h": 70, "hp": 900, "radius": 150, "cost": {"gold": 90, "wood": 60}, "time": 9.0, "prod": {"gold": [13, 22, 34]}},
+	"farm": {"works": "food", "sprite": "farm", "w": 190, "h": 110, "hp": 700, "radius": 160, "cost": {"gold": 70, "wood": 30}, "time": 7.0, "prod": {"food": [14, 23, 34]}},
+	"lumberyard": {"works": "wood", "sprite": "lumberyard", "w": 120, "h": 74, "hp": 700, "radius": 160, "cost": {"gold": 65, "wood": 20}, "time": 7.0, "prod": {"wood": [13, 21, 30]}},
+	"quarry": {"works": "stone", "sprite": "quarry", "w": 110, "h": 74, "hp": 900, "radius": 160, "cost": {"gold": 80, "wood": 40}, "time": 8.0, "prod": {"stone": [10, 17, 25]}},
 	"barracks": {"sprite": "barracks", "w": 150, "h": 84, "hp": 1400, "radius": 0, "cost": {"gold": 120, "wood": 70, "stone": 30}, "time": 11.0, "trains": ["footmen", "pikemen"]},
 	"archery": {"sprite": "archery", "w": 130, "h": 78, "hp": 1100, "radius": 0, "cost": {"gold": 120, "wood": 90}, "time": 11.0, "trains": ["archers"]},
 	"tower": {"sprite": "tower", "w": 62, "h": 46, "hp": 1300, "radius": 330, "cost": {"gold": 90, "wood": 30, "stone": 60}, "time": 9.0, "unlock": "farms", "shoot": {"atk": 26, "range": 330, "cd": 1.1}},
-	"siegeyard": {"sprite": "siegeyard", "w": 150, "h": 84, "hp": 1300, "radius": 0, "cost": {"gold": 180, "wood": 110, "stone": 70}, "time": 13.0, "unlock": "farms", "trains": ["knights", "catapult"]},
+	"siegeyard": {"from": 1, "sprite": "siegeyard", "w": 150, "h": 84, "hp": 1300, "radius": 0, "cost": {"gold": 180, "wood": 110, "stone": 70}, "time": 13.0, "trains": ["knights", "catapult"]},
 	"smithy": {"sprite": "smithy", "w": 124, "h": 76, "hp": 1100, "radius": 0, "cost": {"gold": 160, "wood": 60, "stone": 60}, "time": 11.0, "unlock": "market", "smith": true},
 	"humanhall": {"sprite": "humanhall", "w": 250, "h": 130, "hp": 6000, "radius": 700, "pop": 100, "prod": {"gold": [20, 30, 42]}, "trains": ["footmen", "archers", "pikemen", "knights", "catapult"], "cost": {"gold": 350, "wood": 200, "stone": 200}, "shoot": {"atk": 30, "range": 380, "cd": 0.8}},
 	"market": {"sprite": "orc_market", "w": 180, "h": 100, "hp": 2000, "radius": 0, "cost": {"gold": 220, "wood": 80, "stone": 60}, "prod": {"gold": [10, 18, 28]}, "pop": 20},
 	# Orc-held buildings (never placeable)
-	"orc_farmhouse": {"sprite": "orc_farmhouse", "w": 150, "h": 86, "hp": 1500, "radius": 0, "enemy": true, "becomes": "farm"},
-	"orc_mill": {"sprite": "orc_mill", "w": 130, "h": 80, "hp": 1300, "radius": 0, "enemy": true, "becomes": "farm"},
+	"orc_mine": {"sprite": "orc_mine", "w": 116, "h": 70, "hp": 900, "radius": 0, "enemy": true, "works": "gold"},
+	"orc_lumber": {"sprite": "orc_lumber", "w": 120, "h": 74, "hp": 700, "radius": 0, "enemy": true, "works": "wood"},
+	"orc_quarry": {"sprite": "orc_quarry", "w": 110, "h": 74, "hp": 900, "radius": 0, "enemy": true, "works": "stone"},
+	"orc_farmhouse": {"works": "food", "sprite": "orc_farmhouse", "w": 150, "h": 86, "hp": 1500, "radius": 0, "enemy": true, "becomes": "farm"},
+	"orc_mill": {"works": "food", "sprite": "orc_mill", "w": 130, "h": 80, "hp": 1300, "radius": 0, "enemy": true, "becomes": "farm"},
 	"orc_barracks": {"sprite": "orc_barracks", "w": 150, "h": 84, "hp": 1800, "radius": 0, "enemy": true, "becomes": "barracks"},
 	"cy_forge": {"sprite": "cy_forge", "w": 160, "h": 90, "hp": 2600, "radius": 0, "enemy": true, "becomes": "smithy"},
 	"cy_hut": {"sprite": "cy_hut", "w": 100, "h": 56, "hp": 900, "radius": 0, "enemy": true},
@@ -120,6 +113,19 @@ const ORC_AI := {
 
 const ROAR := {"cd": 25.0, "dur": 10.0, "radius": 300.0, "atk": 0.30}
 const YABLAKA := {"charges": 2, "heal": 0.45, "radius": 240.0}
+## Special things lying about on the map. DYSON keeps them for good. build: ILLYOS works that much faster.
+const RELICS := {
+	"vodka": {"icon": "heart", "fx": {"build": 1.0}},
+	"boots": {"icon": "deploy", "fx": {"speed": 0.10}},
+	"cloak": {"icon": "hold", "fx": {"hero": 0.15}},
+	"horn": {"icon": "horn", "fx": {"roar_cd": -5.0}},
+	"banner": {"icon": "army", "fx": {"army_atk": 0.08}},
+	"coin": {"icon": "res_gold", "fx": {"income": 0.10}},
+}
+const RICH := 2.0                  # a resource building on a rich spot brings this many times as much
+const RICH_R := 150.0              # how far from the spot it may stand
+const FOG := 64.0                  # size of one square of the dark map
+const SIGHT := 470.0               # how far men see
 const CITIZEN_NAMES := ["BORIS", "MOTYA", "ZHORIK", "LYOVA", "SCHMULIK", "GENA", "TOLIK", "FIMA", "YASHA", "KUZYA", "VITALIK", "SEMYON"]
 
 
@@ -128,28 +134,49 @@ const CITIZEN_NAMES := ["BORIS", "MOTYA", "ZHORIK", "LYOVA", "SCHMULIK", "GENA",
 ## tribute: gold per 10 s that a taken town sends to every later battle.
 const TOWNS := {
 	"rizhon": {
-		"map": Vector2(3200, 4600), "camp": Vector2(1600, 4060), "hall": Vector2(1600, 520), "gate": Vector2(1600, 1240), "wall_x": [560.0, 2640.0],
-		"rivers": [{"y": 3640.0, "bend": 46.0, "fords": [700.0, 1600.0, 2500.0]}], "thaw": 0.0, "tribute": 10, "might": 1.0,
+		"rev": 2, "far": 1.5, "map": Vector2(8000, 8000), "camp": Vector2(4000, 7438), "hall": Vector2(4000, 640), "gate": Vector2(4000, 1500), "wall_x": [1090.0, 6910.0],
+		"rivers": [{"y": 6150.0, "bend": 60.0, "fords": [1820.0, 4000.0, 6180.0]}, {"y": 4050.0, "bend": 70.0, "fords": [1515.0, 4000.0, 6485.0]}], "thaw": 0.0, "tribute": 10, "might": 1.0,
+		"start": ["footmen"], "march": [],
 		"boss": "zazi", "order": ["farms", "market", "townhall"],
 		"districts": {
-			"farms": {"order": 0, "pos": Vector2(1600, 3120), "radius": 520, "capture_r": 150, "hold": 60.0,
-				"xp": 120, "gold": 140, "income": {"food": 10, "gold": 5},
+			"farms": {"order": 0, "pos": Vector2(2303, 5111), "radius": 620, "capture_r": 150, "hold": 50.0,
+				"xp": 120, "gold": 160, "income": {"food": 10, "gold": 5},
 				"garrison": [["grunts", -230, -40], ["grunts", 240, 20], ["bone_archers", 0, -170]],
 				"counter": [["grunts", 6.0], ["wargs", 20.0]]},
-			"market": {"order": 1, "pos": Vector2(1600, 2060), "radius": 540, "capture_r": 160, "hold": 90.0,
-				"xp": 220, "gold": 260, "income": {"gold": 18},
+			"market": {"order": 1, "pos": Vector2(5454, 3265), "radius": 640, "capture_r": 160, "hold": 70.0,
+				"xp": 220, "gold": 280, "income": {"gold": 18},
 				"garrison": [["grunts", -280, 90], ["grunts", 280, 90], ["bone_archers", -120, -120], ["bone_archers", 160, -130], ["brutes", 0, 40]],
 				"counter": [["grunts", 5.0], ["brutes", 25.0], ["troll", 50.0]]},
-			"townhall": {"order": 2, "pos": Vector2(1600, 620), "radius": 700, "capture_r": 0, "hold": 0.0,
+			"townhall": {"order": 2, "pos": Vector2(4000, 740), "radius": 760, "capture_r": 0, "hold": 0.0,
 				"xp": 600, "gold": 700, "income": {"gold": 10},
 				"garrison": [["grunts", -330, 330], ["grunts", 330, 330], ["bone_archers", -200, 420], ["bone_archers", 200, 420], ["brutes", -120, 240], ["brutes", 120, 240], ["troll", 0, 330], ["grunts", 0, 440], ["bone_archers", 0, 200]],
 				"counter": []},
 		},
+		# What lies off the road. kind: rich (res: which building doubles there), chest (give), relic (item), lost (men who join),
+		# tower (opens the map around), camp (a small base: guards, buildings, give and perhaps an item)
+		"places": {
+			"wreck": {"kind": "chest", "pos": Vector2(2582, 7053), "give": {"gold": 90, "wood": 70}},
+			"oldwood": {"kind": "rich", "res": "wood", "pos": Vector2(1491, 6756), "guard": [["wargs", 40, -90]], "bld": [["orc_lumber", 0, -60]]},
+			"lostbow": {"kind": "lost", "men": "archers", "pos": Vector2(5527, 6860), "guard": [["grunts", 60, -110]]},
+			"goldhill": {"kind": "rich", "res": "gold", "pos": Vector2(6569, 6619), "guard": [["grunts", -80, 120]], "bld": [["orc_mine", 0, -60]]},
+			"still": {"kind": "relic", "item": "vodka", "pos": Vector2(1067, 5833), "guard": [["bone_archers", 60, -100]]},
+			"wolfden": {"kind": "camp", "pos": Vector2(6485, 5512), "guard": [["wargs", -90, 60], ["wargs", 110, -20]], "bld": [["orc_hut", -40, -110], ["orc_hut", 150, -80]], "give": {"gold": 160, "food": 120}},
+			"cart": {"kind": "chest", "pos": Vector2(4145, 4694), "guard": [["grunts", 0, -90]], "give": {"gold": 120, "stone": 80}},
+			"fatfield": {"kind": "rich", "res": "food", "pos": Vector2(1043, 4429), "guard": [["grunts", 90, 60]], "bld": [["orc_farmhouse", 0, -70]]},
+			"raiders": {"kind": "camp", "pos": Vector2(6569, 4533), "guard": [["grunts", -110, 60], ["grunts", 120, 80], ["bone_archers", 0, -60]], "bld": [["orc_hut", -130, -110], ["orc_barracks", 90, -120], ["orc_tower", -210, 40]], "give": {"gold": 260, "wood": 120}, "item": "boots"},
+			"watch": {"kind": "tower", "pos": Vector2(2970, 3570), "guard": [["bone_archers", 0, -80]], "sight": 1500.0},
+			"quarryhill": {"kind": "rich", "res": "stone", "pos": Vector2(1091, 3329), "guard": [["brutes", 60, 80]], "bld": [["orc_quarry", 0, -60]]},
+			"lostmen": {"kind": "lost", "men": "footmen", "pos": Vector2(1273, 2503), "guard": [["grunts", 70, -90], ["bone_archers", -60, -130]]},
+			"warlord": {"kind": "camp", "pos": Vector2(2606, 2623), "guard": [["grunts", -130, 70], ["grunts", 130, 90], ["brutes", 0, 20], ["bone_archers", -60, -90]], "bld": [["orc_barracks", -10, -170], ["orc_hut", -220, -80], ["orc_hut", 210, -90], ["orc_tower", -170, 130], ["orc_tower", 190, 140]], "give": {"gold": 380, "stone": 150}, "item": "cloak"},
+			"deepgold": {"kind": "rich", "res": "gold", "pos": Vector2(6909, 2463), "guard": [["troll", -60, 90], ["grunts", 70, 110]], "bld": [["orc_mine", 0, -60]]},
+			"grave": {"kind": "relic", "item": "horn", "pos": Vector2(6121, 1885), "guard": [["bone_archers", -90, 40], ["wargs", 60, 60]]},
+		},
 		"raid_from": {
-			"farms": [Vector2(1600, 2680), Vector2(880, 2600), Vector2(2340, 2600)],
-			"market": [Vector2(1600, 1700), Vector2(860, 2300), Vector2(2330, 2300)],
-			"townhall": [Vector2(1600, 1420), Vector2(700, 1500), Vector2(2500, 1500)]}},
+			"farms": [Vector2(2353, 4511), Vector2(4000, 5031), Vector2(1091, 5111)],
+			"market": [Vector2(5404, 2815), Vector2(4000, 3747), Vector2(6666, 3586)],
+			"townhall": [Vector2(4000, 1750), Vector2(2182, 1741), Vector2(5939, 1701)]}},
 	"amsterdam": {
+		"start": ["footmen", "archers"], "march": ["footmen", "archers"],
 		"map": Vector2(3840, 5440), "camp": Vector2(1920, 4900), "hall": Vector2(1920, 680), "gate": Vector2(1920, 1400), "wall_x": [560.0, 3280.0],
 		"rivers": [{"y": 4440.0, "bend": 14.0, "fords": [900.0, 1920.0, 2940.0]}, {"y": 3240.0, "bend": 14.0, "fords": [1120.0, 1920.0, 2720.0]}], "thaw": 1.0, "tribute": 16, "might": 1.4,
 		"boss": "john", "order": ["farms", "farms2", "market", "armybase", "townhall"],
@@ -181,6 +208,7 @@ const TOWNS := {
 			"armybase": [Vector2(1920, 1800), Vector2(1100, 1900), Vector2(3280, 1700)],
 			"townhall": [Vector2(1920, 1600), Vector2(900, 1700), Vector2(3000, 1650)]}},
 	"bomboklat": {
+		"start": ["footmen", "archers", "pikemen", "knights"], "march": ["footmen", "archers"],
 		"map": Vector2(3840, 5760), "camp": Vector2(1150, 5220), "hall": Vector2(2350, 700), "gate": Vector2(2350, 1440), "wall_x": [560.0, 3280.0],
 		"rivers": [{"y": 4060.0, "bend": 40.0, "fords": [860.0, 1920.0, 2900.0]}, {"y": 2720.0, "bend": 30.0, "fords": [1000.0, 1920.0, 2840.0]}], "thaw": 1.0, "ash": 1.0, "tribute": 22, "might": 1.5,
 		"skins": {"orchall": "cy_hall", "orc_tower": "cy_tower"},
@@ -218,6 +246,24 @@ const TOWNS := {
 			"townhall": [Vector2(2350, 1640), Vector2(1300, 1650), Vector2(3200, 1700)]}},
 }
 const CAMPAIGN := ["rizhon", "amsterdam", "bomboklat"]      # playable so far, in order
+## Which town it is in the campaign: units and buildings with "from" appear there for the first time and stay.
+static func stage_no() -> int:
+	return CAMPAIGN.find(TOWN)
+
+
+static func open(d: Dictionary) -> bool:
+	return int(d.get("from", 0)) <= stage_no()
+
+
+## Buildings ILLYOS can put up here.
+static func build_list() -> Array:
+	return BUILD_ORDER.filter(func(k: String) -> bool: return open(BUILDINGS[k]))
+
+
+static func trains(kind: String) -> Array:
+	return BUILDINGS[kind].get("trains", []).filter(func(k: String) -> bool: return open(UNITS[k]))
+
+
 const RIVER_H := 100.0
 const FORD_W := 240.0
 const RING := {"income": 0.25, "hero": 0.10}   # RING OF JU, reward of NEW AMSTERDAM
@@ -229,6 +275,7 @@ static var DISTRICTS := {}
 static var DISTRICT_ORDER: Array = []
 static var RAID_FROM := {}
 static var RIVERS: Array = []
+static var PLACES := {}
 static var BOSS := "zazi"
 static var MAP := Vector2(3200, 4600)
 static var CAMP_POS := Vector2(1600, 4060)
@@ -262,6 +309,7 @@ static func use_town(t: String) -> void:
 	DISTRICT_ORDER = d.order
 	RAID_FROM = d.raid_from
 	RIVERS = d.rivers
+	PLACES = d.get("places", {})
 	BOSS = d.boss
 	MAP = d.map
 	CAMP_POS = d.camp

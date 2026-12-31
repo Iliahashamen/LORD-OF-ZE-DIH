@@ -1,11 +1,17 @@
-"""Bakes the six prologue panels (background + foreground layer each). Run: python3 bake.py <out dir> [panel numbers]"""
+"""Bakes the seven prologue panels (background + foreground layer each). Run: python3 bake.py <out dir> [panel numbers]"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from paint import *
-OUT = sys.argv[1]; WANT = [int(a) for a in sys.argv[2:]] or [1, 2, 3, 4, 5, 6]
+OUT = sys.argv[1]; WANT = [int(a) for a in sys.argv[2:]] or [1, 2, 3, 4, 5, 6, 7]
 N = 2048
 R = np.random.default_rng(3)
 KING = lambda anim, fr=0: hue(unit('hero_barbarian_king', anim, fr), .0, .61, .06, .8, .75)      # blue cape: the human colours
+def ILL(d, fr=0, act='idle'):
+    """ILLYOS from the game sheet. d: 0 east, 2 south, 4 west."""
+    b = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../tools/src/units/illyos.'); j = json.load(open(b + 'json')); w, h = j['cell']; k = j['anims'][act]['row'] + d
+    return strip(Image.open(b + 'png').convert('RGBA').crop((fr * w, k * h, fr * w + w, k * h + h)))
+
+
 gy, gx = np.mgrid[0:N, 0:N].astype(np.float32)
 
 
@@ -63,7 +69,8 @@ def cam(eye, target, fov):
     return project
 
 
-CAMS = {'terrace': cam((0, 2.75, -8.6), (0, 1.72, 0), np.radians(62)), 'camp': cam((0, 3.1, -9.2), (0, 1.35, 0), np.radians(56))}
+HUTCAM = ((-.3, 2.3, -8.4), (-.3, 1.35, 0), np.radians(60))
+CAMS = {'hut': cam(*HUTCAM), 'terrace': cam((0, 2.75, -8.6), (0, 1.72, 0), np.radians(62)), 'camp': cam((0, 3.1, -9.2), (0, 1.35, 0), np.radians(56))}
 
 
 def terrace(day):
@@ -305,17 +312,72 @@ def panel5():
         stage(B, decor(('pine_a', 'pine_b', 'pine_c', 'pine_d')[k_ % 4]), x, y, 120 + (y - 418) * 1.7 + rg.uniform(-18, 18), mv, nb, .5, hz, .45 - (y - 418) / 240, .5, None, None)
     F, m, D, pr = cached('camp1', camp); a = np.ones((H, W)); edge = 470 + (fbm(W, H, 200, 21, 5)[300] - .5) * 36; yy, xx = np.mgrid[0:H, 0:W]; a = np.minimum(blur(m.astype(float), 1), ss(-2, 3, yy - edge[None]))
     fx_, fy_, fs = pr((0, .1, FIRE[2])); warm, cool = C(255, 158, 82) * 1.35, C(46, 58, 96); rim = C(255, 170, 90) * .8
-    P = [('KING', 'talk_s', 1, 0, 2.75, 1.92), ('swordsman_shield', 'idle_se', 0, 1.35, 2.55, 1.66), ('fullplated_knight', 'idle_sw', 0, -1.35, 2.55, 1.74), ('archer_green', 'idle_se', 0, 2.55, 2.0, 1.66), ('axeman', 'idle_sw', 0, -2.55, 2.0, 1.66),
-         ('healer_monk', 'talk_e', 2, 3.5, 1.15, 1.62), ('builder', 'talk_w', 2, -3.45, 1.15, 1.62), ('swordsman', 'idle_e', 0, 4.35, .1, 1.66), ('lumberjack', 'talk_w', 1, -4.3, .1, 1.62), ('peasant_farmer', 'talk_ne', 1, 3.35, -1.35, 1.6), ('soldier', 'idle_nw', 0, -3.35, -1.35, 1.6)]
+    P = [('KING', 'talk_s', 1, 0, 2.75, 1.92)] + [(('swordsman', 'swordsman_shield')[i % 2], ('idle_sw' if x > 0 else 'idle_se') if z > .5 else ('idle_nw' if x > 0 else 'idle_ne'), 0, x, z, 1.62 + .04 * (i % 3))
+        for i, (x, z) in enumerate(((1.25, 2.75), (-1.25, 2.75), (2.3, 2.45), (-2.3, 2.45), (3.2, 1.75), (-3.2, 1.75), (3.95, .75), (-3.95, .75), (4.1, -.45), (-4.1, -.45), (3.3, -1.45), (-3.3, -1.45)))]
     for d, an, fr, x, z, hh in sorted(P, key=lambda q: -q[4]):
         px, py, s = pr((x, 0, z)); im = KING(an, fr) if d == 'KING' else unit(d, an, fr, '_blue' if d == 'soldier' else None); dist = np.hypot(x, z - FIRE[2]); li = warm * (1.12 / (1 + (dist / 4.2) ** 2)); front = z < FIRE[2]
         stage(F, im, px, py + 4, hh * s, li * (.75 if front else 1), cool, float(np.clip(x / 2.2, -1, 1)), None, 0, .7, rim * (1.1 if front else .6), (.72, float(-(x) * -.10 * (-1)), .45) if front else (.6, 0, .12), A=a)
     fire(F, fx_, fy_ + 6, 128, 4, .30); fire(F, fx_ - 24, fy_ + 9, 84, 11, .0); fire(F, fx_ + 26, fy_ + 9, 92, 16, .0)
+    # the mouth of the cave: rock around the picture, lit by the fire from inside, with ice hanging from the edge
+    e = fbm(W, H, 260, 811, 7); e2 = fbm(W, H, 60, 812, 5); rad = np.hypot((xx - 800) / 760, (yy - 560) / np.where(yy < 560, 500, 900)); q = rad + (e - .5) * .34 + (e2 - .5) * .10
+    tooth = np.abs(((xx + 40 * e[60][None]) / 46) % 1 - .5) * 2; ice = ss(.0, .9, tooth) * (.03 + .10 * noise(W, 1, 70, 813)[0][None]) * (yy < 420) * ss(700, 500, np.abs(xx - 800)); q = q + 0 * ice
+    ca = ss(.955, .975, q); gr = np.gradient(blur(e * .7 + e2 * .3, 1)); v = np.clip(.42 + gr[0] * 26 * np.sign(560 - yy) - gr[1] * 26 * np.sign(xx - 800), 0, 1); near = np.exp(-((q - .96) / .16).clip(0) ** 1.3)
+    rock = C(16, 18, 28) * (1 - v[..., None]) + C(66, 64, 78) * v[..., None]; rock = rock * (.35 + .65 * near[..., None]) + C(255, 146, 70) * (v ** 1.4 * near * np.exp(-((yy - 620) / 520) ** 2) * .46)[..., None]
+    ie = ss(.955 - .0, .975, q + ice) * (1 - ca); icec = C(120, 150, 200) * .55 + C(255, 176, 110) * .25 * tooth[..., None]
+    F = over(F, icec, ie * .9); a = np.maximum(a, ie * .9); F = over(F, rock, ca); a = np.maximum(a, ca)
     t = C(60, 60, 90); b, _ = finish(B, 7, 2, t); f_, a = finish(F, 8, 2, t, a); return b, f_, a
 
 
-# ---------------------------------------------------------------- 6: RIZHON below them
-def panel6():
+# ---------------------------------------------------------------- 6: ILLYOS on the way
+def hut():
+    """A house that was nearly finished before the bottle was: walls of logs, half a roof, a ladder."""
+    def scene(p):
+        fl = p[..., 1] + .06 - .14 * noise3(p * np.array([1, 0, 1]), 1.6, 5); ds = [(fl * .85, 0)]
+        q = p - np.array([1.9, 0, 1.6]); y = q[..., 1]; k = np.round(np.clip((y - .13) / .26, 0, 7)); yy = y - .13 - k * .26
+        for sx in (-1, 1): ds.append((np.maximum(np.hypot(q[..., 0] - sx * 1.35, yy) - .135, np.abs(q[..., 2]) - 1.35) * .9, 1))
+        for sz in (-1, 1):
+            w = np.maximum(np.hypot(q[..., 2] - sz * 1.15, yy) - .135, np.abs(q[..., 0]) - 1.6)
+            if sz < 0: w = np.maximum(w, -np.maximum(np.abs(q[..., 0] + .15) - .42, y - 1.55))
+            ds.append((w * .9, 1))
+        for sx in (-1, 1):                                                  # rafters all along, boards only on the back half
+            t = np.arctan2(1.15, 1.6); a_ = np.array([sx * np.cos(t), -np.sin(t)]); v = q[..., :2] - np.array([0, 3.35]); u = v @ a_; d = v @ np.array([sx * np.sin(t), np.cos(t)])
+            zz = q[..., 2] - np.clip(np.round(q[..., 2] / .62), -2, 2) * .62
+            ds.append((np.maximum(np.maximum(np.abs(d) - .06, np.abs(zz) - .06), np.abs(u - .98) - 1.02) * .9, 2))
+            uu = u - np.round(u / .24) * .24
+            ds.append((np.maximum(np.maximum(np.abs(d - .10 - .12 * uu) - .035, np.abs(u - 1.0) - 1.05), np.abs(q[..., 2] - (.80 if sx > 0 else .45)) - (.65 if sx > 0 else 1.0)) * .8, 3))
+        ld = p - np.array([.10, 0, -.25]); an = .28; ly = ld[..., 1] * np.cos(an) - ld[..., 0] * -np.sin(an); lx = ld[..., 0] * np.cos(an) - ld[..., 1] * np.sin(an)
+        for sz in (-.2, .2): ds.append((np.maximum(np.hypot(lx, ld[..., 2] - sz) - .04, np.abs(ly - 1.3) - 1.35) * .9, 2))
+        rg = ly - np.clip(np.round(ly / .34), 0, 7) * .34; ds.append((np.maximum(np.hypot(lx, rg) - .03, np.abs(ld[..., 2]) - .2) * .9, 2))
+        for i, (x, z) in enumerate(((-.62, -1.35), (-.86, -1.05), (.62, -1.75), (.9, -1.45), (.35, -1.25), (-3.05, -1.7))):          # empty bottles
+            b = p - np.array([x, .10, z]); b = b[..., [1, 0, 2]] if i % 2 else b; ds.append((np.minimum(cyl(b, (0, .07, 0), .06, .12), cyl(b, (0, .25, 0), .022, .08)) - .01, 4))
+        for i in range(5): b = p - np.array([3.95 + (i % 3) * .27 + (i // 3) * .13, .12 + (i // 3) * .22, -.9]); ds.append((np.maximum(np.hypot(b[..., 0], b[..., 1]) - .13, np.abs(b[..., 2]) - .85) * .9, 1))
+        D = np.stack([d for d, _ in ds], -1); m = D.argmin(-1); return np.take_along_axis(D, m[..., None], -1)[..., 0], np.array([q_ for _, q_ in ds])[m]
+
+    def tex(p, n, m):
+        g = noise3(p, .3, 1) * .6 + noise3(p, .07, 2) * .4; w = noise3(p * np.array([1, 6, 6]), .5, 4); al = np.array([[.82, .85, .92], [.40, .27, .18], [.52, .38, .24], [.46, .33, .22], [.10, .30, .16]])[m] * (.68 + .4 * g + .35 * w * (m > 0))[:, None]
+        sn = (m > 0) * (m < 4) * ss(.62, .85, n[:, 1] + (g - .5) * .5) * .85; return al * (1 - sn[:, None]) + np.array([.84, .87, .94]) * sn[:, None]
+    return sdf_render(scene, HUTCAM[0], HUTCAM[1], HUTCAM[2], (-.55, .62, -.55), C(255, 226, 190) * 1.0, C(104, 124, 168) * .62, far=30, tex=tex)
+
+
+def panel_ill():
+    hor = 330; n, r = peaks(911); h = 4 + (n - .5) * 30 + r ** 1.25 * 500 * ss(500, 1300, gy + (n - .5) * 420) * (1 - .5 * np.exp(-((gx - 900) / 220) ** 2)) + r * 40
+    L = Land(h, (1024, 0, 74), hor, 1300, (-.7, .2, .5), near=40).trace(); f = fbm(N, N, 40, 3, 6); G = snowland(L, h, f)
+    S = sky(C(70, 92, 134), C(150, 162, 186), C(236, 208, 180), hor, 1407, (C(120, 128, 154), C(248, 224, 204)), (330, 170, C(255, 220, 170) * .4, 380), .9)
+    hz = C(186, 188, 204); c, k = shade_land(L, G, C(255, 226, 196) * .98, C(98, 118, 160) * .74, hz, 1500, 1.35); B = lay(S, L, c); li, am = C(255, 228, 196) * .95, C(92, 106, 142); rg = np.random.default_rng(12)
+    for x, y, i in sorted(((rg.uniform(-30, W + 30), rg.uniform(440, 520), i) for i in range(46)), key=lambda q: q[1]):
+        if 520 < x < 800 and rg.random() < .8: continue
+        stage(B, decor(('pine_a', 'pine_b', 'pine_c', 'pine_d')[i % 4]), x, y, 130 + (y - 440) * 1.6 + rg.uniform(-18, 18), li * .8, am, -.6, hz, .42 - (y - 440) / 300, .6, None, None)
+    F, m, D, pr = cached('hut1', hut); xx = np.arange(W)[None]; edge = 500 + (fbm(W, H, 200, 21, 5)[300] - .5) * 40; yy = np.arange(H)[:, None]; up = m & (D < 12.4); a = np.maximum(np.minimum(blur(m.astype(float), 1), ss(-2, 3, yy - edge[None])), blur((m & (D < 11.6)).astype(float), 1) * (yy < edge[None] + 4)); rim = C(255, 236, 206) * .7
+    P = [('KING', 'walk_w', 2, -2.75, 1.7, 1.98)] + [(('swordsman', 'swordsman_shield')[i % 2], 'walk_w', i % 5, x, z, 1.66) for i, (x, z) in enumerate(((-3.6, 1.5), (-3.7, 2.7), (-4.3, 1.35), (-4.4, 2.5), (-4.0, 3.6), (-4.75, 1.5), (-4.8, 2.5), (-4.85, 3.5), (-5.65, 1.7), (-5.7, 2.7), (-5.75, 3.7), (-6.6, 2.2)))]
+    for d, an, fr, x, z, hh in sorted(P, key=lambda q: -q[4]):
+        px, py, s = pr((x, 0, z)); im = KING(an, fr) if d == 'KING' else unit(d, an, fr); stage(F, im, px, py + 3, hh * s, li * 1.12, am, -.7, None, 0, .8, rim, (.62, .16, .42), A=a)
+    big = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../tools/src/illyos_big.png')); K = finish(F, 12, 2, C(180, 180, 190), a); F, a = K[0], K[1]; F = np.array(F); a = np.array(a)      # he is painted already: no brush over his face
+    stage(F, big, 640, 955, 800, C(255, 238, 216) * .92, C(150, 158, 182) * .9, -.5, None, 0, .92, None, None, A=a)
+    t = C(180, 180, 190); b, _ = finish(B, 11, 2, t, lev=(.05, .95, 1.05)); return b, F, a
+
+
+# ---------------------------------------------------------------- 7: RIZHON below them
+def panel7():
     hor = 300; n, r = peaks(1301); val = np.exp(-((gx - 1040 + (n - .5) * 160) / 330) ** 4)
     h = 5 + (n - .5) * 16 + r ** 1.2 * 470 * ss(1050, 1650, gy + (n - .5) * 300) * (1 - .35 * np.exp(-((gx - 900) / 240) ** 2)) + (1 - val) * (r ** 1.1 * 330 * ss(200, 900, gy) + 20)
     town = np.exp(-(((gx - 1030) / 330) ** 4 + ((gy - 900) / 190) ** 4)); h = h * (1 - town) + 9 * town
@@ -337,15 +399,16 @@ def panel6():
         if nme == 'wall': stage(B, pic(GB + 'wall.png', False).resize((256, 100)), px, py, hh * s, li, am, -.5, hz, hk, .6, None, (.6, .1, .4)); continue
         stage(B, decor(nme) if nme[:4] == 'pine' else pic(GB + nme + '.png', False), px, py, hh * s, li, am, -.6, hz, hk, .6, None, (.6, .12, .4))
     for x, y in ((900, 900), (1160, 960), (1090, 850)): px, py, s, z = L.proj(x, y); smoke(B, px, py - 30 * s, 170, 13, C(120, 112, 120), .5, int(x), .3)
-    # the ledge with DYSON and his ten
+    # the ledge with DYSON, ILLYOS and the twelve
     yy, xx = np.mgrid[0:H, 0:W]; e = fbm(W, H, 300, 71, 7); top = 640 + 210 * ss(420, 1010, xx) - 70 * ss(330, -60, xx) + 300 * ss(1000, 1150, xx) - 420 * ss(1330, 1640, xx) + (e[400][None] - .5) * 60 + (fbm(W, H, 36, 74, 4)[400][None] - .5) * 12
     a = ss(-1.5, 1.5, yy - top); d = np.clip(yy - top, 0, None); lump = fbm(W, H, 130, 72, 7); g = np.gradient(blur(lump, 1)); rg_ = np.gradient(blur(fbm(W, H, 110, 75, 7, True), 1)); v = np.clip(.42 + g[1] * 22 - g[0] * 12, 0, 1); F = C(70, 82, 116) * (1 - v[..., None]) + C(214, 206, 212) * v[..., None]
     rk = np.clip(.35 + rg_[1] * 9 - rg_[0] * 6, 0, 1); F = over(F, C(34, 36, 48) * (1 - rk[..., None]) + C(134, 118, 116) * rk[..., None], ss(60, 130, d + (lump - .5) * 190)); F += C(255, 216, 170) * (np.exp(-d / 6) * .28)[..., None]
     li, am, rim = C(255, 214, 172) * .72, C(72, 82, 116), C(255, 214, 160) * 1.1; T = lambda x: float(top[0, int(np.clip(x, 0, W - 1))])
     for nme, x, dy, hh in (('pine_d', 40, 40, 330), ('pine_a', 1560, 50, 300), ('pine_c', 1470, 70, 220), ('bare_c', 1390, 80, 170)): stage(F, decor(nme), x, T(x) + dy, hh, li, am, .8, None, 0, .6, None, (.6, -.16, .4), A=a)
     stage(F, pic(GB + 'flag_human.png', False), 372, T(372) + 26, 262, li * 1.25, am * 1.1, .8, None, 0, .75, rim * .5, None, A=a)
-    for d_, an, x, dy, hh in (('KING', 'idle_ne', 560, 42, 176), ('swordsman', 'idle_ne', 462, 40, 148), ('archer_green', 'idle_n', 300, 40, 146), ('fullplated_knight', 'idle_ne', 226, 52, 152), ('axeman', 'idle_ne', 152, 60, 148), ('healer_monk', 'talk_n', 664, 46, 138), ('swordsman_shield', 'idle_n', 742, 50, 142), ('lumberjack', 'idle_ne', 400, 96, 156), ('builder', 'talk_ne', 236, 122, 158), ('peasant_farmer', 'idle_ne', 640, 112, 156), ('soldier', 'idle_ne', 828, 58, 138)):
-        stage(F, KING(an) if d_ == 'KING' else unit(d_, an, 0, '_blue' if d_ == 'soldier' else None), x, T(x) + dy, hh, li, am, .8, None, 0, .7, rim * .7, (.7, -.22, .4), A=a)
+    M = [('KING', 0, 560, 42, 176), ('ILL', 7, 664, 50, 172)] + [(('swordsman', 'swordsman_shield')[i % 2], 'idle_ne', x, dy, 146) for i, (x, dy) in enumerate(((462, 40), (380, 60), (300, 46), (226, 52), (152, 60), (90, 84), (742, 50), (828, 58), (430, 112), (330, 122), (236, 126), (560, 126)))]
+    for d_, an, x, dy, hh in M:
+        stage(F, KING('idle_ne') if d_ == 'KING' else ILL(an) if d_ == 'ILL' else unit(d_, an, 0), x, T(x) + dy, hh, li, am, .8, None, 0, .7, rim * .7, (.7, -.22, .4), A=a)
     t = C(200, 170, 160); b, _ = finish(B, 9, 2, t, lev=(.05, .95, 1.05)); f_, a = finish(F, 10, 2, t, a); return b, f_, a
 
 
@@ -358,6 +421,6 @@ def noise_at(x, y): return NA[int(y), int(x)]
 if __name__ == '__main__':
     import time
     for k in WANT:
-        t0 = time.time(); b, f, a = {1: lambda: panel13(True), 2: panel2, 3: lambda: panel13(False), 4: lambda: panel4(), 5: lambda: panel5(), 6: lambda: panel6()}[k]()
+        t0 = time.time(); b, f, a = {1: lambda: panel13(True), 2: panel2, 3: lambda: panel13(False), 4: lambda: panel4(), 5: lambda: panel5(), 6: lambda: panel_ill(), 7: lambda: panel7()}[k]()
         save(f'{OUT}/p{k}_back.webp', b, q=86); save(f'{OUT}/p{k}_front.webp', f, a, q=86); save(f'{OUT}/prev{k}.jpg', over(b, f, a), q=88)
         print(k, '%.0fs' % (time.time() - t0), os.path.getsize(f'{OUT}/p{k}_back.webp') // 1024, os.path.getsize(f'{OUT}/p{k}_front.webp') // 1024, 'KB')

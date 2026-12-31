@@ -86,6 +86,9 @@ func _economy() -> bool:
 		if _place(plan[0]):
 			plan.pop_front()
 			return true
+		if not Defs.open(Defs.BUILDINGS[plan[0]]):
+			plan.pop_front()
+			return false
 		if sim.build_block(plan[0]) == "err_locked":
 			plan.append(plan.pop_front())
 		# Short of wood or stone with gold in the chest: a good player fixes the shortage first.
@@ -122,7 +125,7 @@ func _economy() -> bool:
 	for b: Object in sim.buildings.values():
 		if b.team != 0 or b.progress < 1.0 or b.queue.size() >= 2:
 			continue
-		var opts: Array = Defs.BUILDINGS[b.kind].get("trains", [])
+		var opts: Array = Defs.trains(b.kind)
 		if opts.is_empty():
 			continue
 		var k: String = opts[sim.stats.trained % opts.size()] if mode == "good" or turn % 4 == 0 else opts[0]
@@ -138,7 +141,7 @@ func _war(t: float) -> void:
 		return
 	var n := _count(ids)
 	var foe := _threat()
-	if foe != null and t - defended > (8.0 if mode == "good" else 25.0) and (not pushing or mode == "good" and _center(ids).y > Defs.MAP.y - 2000.0):
+	if foe != null and t - defended > (8.0 if mode == "good" else 25.0) and (not pushing or mode == "good" and _center(ids).distance_to(foe.pos) < 4500.0):
 		defended = t
 		sim.cmd({"t": "attack_move", "ids": ids, "pos": foe.pos})
 		return
@@ -153,6 +156,8 @@ func _war(t: float) -> void:
 		return
 	var d: String = sim.current_district()
 	if d == "":
+		return
+	if not pushing and mode == "good" and _explore(ids, n, t):
 		return
 	var need: Dictionary = {"farms": 30, "farms2": 40, "market": 58, "armybase": 75, "workshop": 85, "townhall": 105} if mode == "good" else {"farms": 28, "farms2": 34, "market": 40, "armybase": 50, "workshop": 60, "townhall": 60 + 20 * mini(4, retreats.townhall)}
 	if not pushing:
@@ -191,6 +196,33 @@ func _war(t: float) -> void:
 				sim.cmd({"t": "attack", "ids": ids, "b": b.id})
 
 
+## A good player looks for places off the road while the army grows: the nearest one that the men at hand can take.
+var trip := ""
+var trip_t := 0.0
+func _explore(ids: Array, n: int, t: float) -> bool:
+	if trip != "" and (sim.found.has(trip) or t - trip_t > 150.0 or n < 8):
+		trip = ""
+		rest_until = t + 8.0
+		order_at = 0.0
+	if trip == "" and t > rest_until and n >= 12 and _threat() == null:
+		var bd := 3300.0
+		for id: String in Defs.PLACES:
+			var o: Dictionary = Defs.PLACES[id]
+			if not sim.found.has(id) and n >= 12 + o.get("guard", []).size() * 11:
+				var q: float = o.pos.distance_to(_rally())
+				if q < bd:
+					bd = q
+					trip = id
+		trip_t = t
+		order_at = 0.0
+	if trip == "":
+		return false
+	if t > order_at:
+		order_at = t + 9.0
+		sim.cmd({"t": "attack_move", "ids": ids, "pos": Defs.PLACES[trip].pos})
+	return true
+
+
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	mode = args[0] if args.size() > 0 else "good"
@@ -202,7 +234,7 @@ func _run() -> void:
 	sim = load("res://sim/sim.gd").new(diff, {}, town, carry)
 	if args.size() > 3:
 		sim.rng.seed = int(args[3])
-	plan = {"good": ["goldmine", "barracks", "lumberyard", "house", "goldmine", "farm", "archery", "house", "goldmine", "house", "quarry", "house", "goldmine", "siegeyard", "house", "smithy", "house"],
+	plan = {"good": ["goldmine", "barracks", "lumberyard", "farm", "house", "goldmine", "quarry", "archery", "house", "goldmine", "house", "house", "goldmine", "siegeyard", "house", "smithy", "house"],
 		"poor": ["goldmine", "barracks", "house", "goldmine", "house", "farm", "house"],
 		"idle": ["goldmine", "barracks"]}[mode]
 	act_every = 4.0 if mode == "good" else 6.5
@@ -242,5 +274,5 @@ func _run() -> void:
 		if talk and int(t) / 60 != log_t:
 			log_t = int(t) / 60
 			print("TEST %2d min  army %3d orcs %3d  gold %4d(+%d) food %d wood %d stone %d pop %d/%d %s gate %.2f boss %.2f hall %.2f  killed %d lost %d lvl %d ai gold %d raids %d up %d extra %d calls %d ref %d push %s camp %.2f" % [log_t, _count(_army()), sim.units.filter(func(u: Object) -> bool: return u.team == 1).size(), sim.res.gold, sim.income.gold, sim.res.food, sim.res.wood, sim.res.stone, sim.pop, sim.pop_cap, str(sim.stage.values()), sim.gate_hp, sim.boss_hp, sim.hall_hp, sim.stats.killed, sim.stats.lost, sim.level, int(sim.ai.gold), sim.ai.raids, sim.ai.up, sim.ai.extra, sim.ai.calls, sim.ai.refills, pushing, low_camp])
-	print("TEST RESULT %-5s %-6s %-5s %5.1f min  taken %s  killed %d lost %d  retreats %s  raids %d spent %d/%d  camp low %.2f  worst tick %.1f ms avg %.2f" % [mode, diff, sim.state, sim.tick * DT / 60.0, str(taken).replace("\"", ""), sim.stats.killed, sim.stats.lost, str(retreats.values()), sim.ai.raids, sim.ai.spent, sim.ai.earned, low_camp, worst / 1000.0, float(Time.get_ticks_msec() - real) / sim.tick])
+	print("TEST RESULT %-5s %-6s %-5s %5.1f min  taken %s  killed %d lost %d  retreats %s  raids %d spent %d/%d  found %d camp low %.2f  worst tick %.1f ms avg %.2f" % [mode, diff, sim.state, sim.tick * DT / 60.0, str(taken).replace("\"", ""), sim.stats.killed, sim.stats.lost, str(retreats.values()), sim.ai.raids, sim.ai.spent, sim.ai.earned, sim.found.size(), low_camp, worst / 1000.0, float(Time.get_ticks_msec() - real) / sim.tick])
 	quit()

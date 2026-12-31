@@ -15,6 +15,45 @@ func _ready() -> void:
 	await _wait(0.6)
 	b.hud._tut.visible = false
 	match a[1]:
+		"new":                                 # the dark map, the works, the framed map and the big one
+			await shot("start")
+			b.sim.res.gold = 5000; b.sim.res.food = 3000; b.sim.res.wood = 3000; b.sim.res.stone = 3000
+			for q: Array in [["goldmine", -330, -60], ["barracks", 300, -40], ["farm", -400, 120], ["quarry", 330, 160], ["lumberyard", -230, -220]]:
+				b.sim.cmd({"t": "place", "kind": q[0], "pos": Defs.CAMP_POS + Vector2(q[1], q[2])})
+			run(1.0)
+			for x: Object in b.sim.buildings.values():
+				x.progress = 1.0
+				x.hp = x.max_hp
+			b.sim._recount()
+			b.focus(Defs.CAMP_POS + Vector2(-40, -10))
+			for i in 4:
+				run(4.7)
+				await _wait(0.8)
+				await shot("works%d" % i)
+			b.select_army()
+			await shot("army")
+			b.scout_to(Vector2(1500, 6700))
+			run(20.0)
+			b.select_army()
+			b.send_to(Vector2(5450, 6800))
+			run(8.0)
+			await shot("march")
+			run(14.0)
+			b.focus(b.sim._dyson.pos)
+			await shot("dark")
+			for id: String in ["goldhill", "wolfden", "quarryhill"]:
+				b.sim._light(b.sim.seen, Defs.PLACES[id].pos, 700.0)
+			b.focus(Defs.PLACES.goldhill.pos)
+			await _wait(0.9)
+			await shot("goldhill")
+			b.focus(Defs.PLACES.wolfden.pos)
+			b.hud.open_city()
+			b.hud._city.pin = Vector2(3000, 5000)
+			for id: String in ["still", "wreck", "raiders"]:
+				b.sim.found[id] = true
+			b.hud._city._fill()
+			await _wait(0.5)
+			await shot("city")
 		"map":
 			await shot("camp")
 			for p: Array in [["ford", 1600, 3640], ["farms", 1600, 3080], ["market", 1600, 2020], ["wall", 1600, 1290], ["hall", 1600, 620], ["west", 700, 2700]]:

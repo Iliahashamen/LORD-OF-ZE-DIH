@@ -29,7 +29,7 @@ export default async (t) => {
   t.ok(await t.qa('return sim.items.has("ring")'), 'RING OF JU'); await t.qa('hud.open_map()'); await t.wait(1200); await t.shot('map3');
   await town('bomboklat'); await t.shot('card3'); await press(6000);
   t.ok(await t.qa('return [sim.town, sim.level, sim.taken.size()]').then(r => r[0] === 'bomboklat' && r[1] >= 4 && r[2] === 2), 'marched on BOMBOKLAT with the same hero');
-  t.ok(await t.qa('return ResourceLoader.exists("res://assets/units/ilam.png")'), 'cyborg file is there');
+  t.ok(await t.qa('return FileAccess.file_exists("res://assets/hd/units/ilam.pic")'), 'cyborg file is there');
   await t.qa('b.cam.zoom_goal = 1.0\nb.focus(Defs.DISTRICTS.workshop.pos)'); await t.wait(2500); await t.shot('workshop');
   await t.qa('sim._wake_boss()\nb.focus(Defs.HALL_POS + Vector2(0,120))'); await t.wait(2500); await t.shot('ilam');
   await t.qa('sim.captured = ["farms","market","armybase","workshop"]\nsim.state = "finale"\nsim.finish_town()'); await t.wait(6000); await t.shot('won3');

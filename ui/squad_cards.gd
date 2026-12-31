@@ -138,6 +138,8 @@ func _draw() -> void:
 		draw_texture_rect(UiTheme.tex("bar"), Rect2(bar.position + Vector2(1, 1), Vector2((bar.size.x - 2.0) * clampf(d.hp, 0.0, 1.0), 5.0)), false, hc)
 		var lit := Color(1.9, 1.5, 0.8) if d.sel else (Color(1.35, 1.35, 1.3) if i == _hover else Color.WHITE)
 		StoneBox.nine(ci, UiTheme.tex("frame_card"), r, 14.0, 0.5, lit)
+		if d.get("lone", false):
+			draw_texture_rect(UiTheme.icon("scout"), Rect2(r.position + Vector2(3, 4), Vector2(20, 20)), false)
 		if d.n0 > 1:
 			var s := str(d.n)
 			var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x

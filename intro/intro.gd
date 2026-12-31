@@ -1,10 +1,10 @@
 extends Control
-## Prologue: six painted panels with slow parallax, weather and a caption. No voices.
+## Prologue: seven painted panels with slow parallax, weather and a caption. No voices.
 ## Click, tap, Space or Enter goes on, Esc or the Skip button ends it.
 
 const ART := "res://intro/art/p%d_%s.webp"
 const PANEL := Vector2(1600, 900)
-const COUNT := 6
+const COUNT := 7
 const FADE := 1.1
 const DRIFT := 16.0              # seconds of camera movement in one panel
 const ATLAS := preload("res://fx/atlas.png")
@@ -16,6 +16,7 @@ const SHOTS := [
 	{"focus": Vector2(850, 640), "pan": Vector2(1, 0.3), "zoom": [1.03, 1.10], "weather": ["ember", 70], "glow": [620, 400, 620, 0.22], "sfx": "collapse"},
 	{"focus": Vector2(760, 560), "pan": Vector2(-1, -0.4), "zoom": [1.15, 1.06], "weather": ["snow", 190]},
 	{"focus": Vector2(800, 560), "pan": Vector2(0.4, 0), "zoom": [1.07, 1.02], "weather": ["spark", 34], "glow": [800, 590, 430, 0.26]},
+	{"focus": Vector2(860, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["snow", 60]},
 	{"focus": Vector2(780, 505), "pan": Vector2(1, -0.5), "zoom": [1.06, 1.12], "weather": ["snow", 70], "sfx": "capture"},
 ]
 

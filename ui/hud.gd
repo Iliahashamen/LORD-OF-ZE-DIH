@@ -12,7 +12,7 @@ extends CanvasLayer
 
 const TOP := 44.0
 const BOT := 154.0
-const MINI := Vector2(148, 206)
+const MINI_W := {"rizhon": 206.0, "amsterdam": 220.0, "bomboklat": 232.0}     # every city has its own size of map
 const GRID := Vector2(62, 64)
 const INFO_W := 264.0
 const COL_W := 130.0
@@ -31,7 +31,10 @@ var _tree_btn: FitButton
 var _tree_glow: Panel
 var _pause_btn: FitButton
 var _speed_btn: FitButton
-var _mini_box: PanelContainer
+var _mini_box: Control
+var _city_btn: FitButton
+var _city_glow: Panel
+var _city: CityMap
 var mini: MiniMap
 var _info: Control
 var _portrait: TextureRect
@@ -129,7 +132,7 @@ func _ready() -> void:
 func is_over_ui(p: Vector2) -> bool:
 	if has_dialog():
 		return true
-	for c: Control in [_top, _bottom, _mini_box, _track, _tut, _arrow, _hint]:
+	for c: Control in [_top, _bottom, _mini_box, _city_btn, _track, _tut, _arrow, _hint]:
 		if c != null and c.mouse_filter != Control.MOUSE_FILTER_IGNORE and c.is_visible_in_tree() and c.get_global_rect().has_point(p):
 			return true
 	return false
@@ -234,6 +237,26 @@ func open_map() -> void:
 		if won or str(_sv("state", "")) == "play":
 			Game.save_game("town_" + Defs.TOWN)       # so the way back is open
 		Game.march(t))
+
+
+## The big map of this city. The battle waits behind it.
+func open_city() -> void:
+	if _city != null or _map != null or has_dialog() or str(_sv("state", "")) == "finale":
+		return
+	_hide_tip()
+	Game.battle.did["map"] = true
+	_city = CityMap.new()
+	_city.hud = self
+	var l := CanvasLayer.new()
+	l.layer = 12
+	add_child(l)
+	l.add_child(_city)
+	get_tree().paused = true
+	UiTheme.sfx("click")
+	_city.closed.connect(func() -> void:
+		get_tree().paused = false
+		l.queue_free()
+		_city = null)
 
 
 func open_tree() -> void: open(TreeScreen.new())
@@ -351,12 +374,22 @@ func _glow_panel() -> Panel:
 func _build_bottom() -> void:
 	_bottom = StoneBar.new(false)
 	root.add_child(_bottom)
-	_mini_box = PanelContainer.new()
-	_mini_box.add_theme_stylebox_override("panel", UiTheme.slim_box(8.0))
+	_mini_box = Control.new()
 	_mini_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(_mini_box)
 	mini = MiniMap.new()
+	mini.big_wanted.connect(open_city)
 	_mini_box.add_child(mini)
+	_city_btn = UiTheme.button("", open_city, 15, Vector2(84, 40))
+	_city_btn.icon = UiTheme.small_icon("map", 22)
+	_city_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_city_btn.focus_mode = Control.FOCUS_NONE
+	UiDialog._thin(_city_btn)
+	_city_btn.mouse_entered.connect(func() -> void: _tip_for(_city_btn, func() -> Dictionary: return {"title": "cm_title", "desc": "cm_title_d", "key": "N"}))
+	_city_btn.mouse_exited.connect(func() -> void: _tip_off(_city_btn))
+	root.add_child(_city_btn)
+	_city_glow = _glow_panel()
+	_city_btn.add_child(_city_glow)
 	# selection info
 	_info = Control.new()
 	_info.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -585,7 +618,10 @@ func _layout() -> void:
 	_ins = WebBridge.insets() * vp.x / _s
 	_put(_top, Rect2(0, 0, u.x, TOP))
 	_put(_bottom, Rect2(0, u.y - BOT - _ins.w, u.x, BOT + _ins.w))
-	_put(_mini_box, Rect2(_ins.x, u.y - MINI.y - _ins.w, MINI.x, MINI.y))
+	var mw: float = MINI_W.get(Defs.TOWN, 206.0)
+	_put(_mini_box, Rect2(_ins.x + 2.0, u.y - mw - _ins.w - 2.0, mw, mw))
+	_put(mini, Rect2(0, 0, mw, mw))
+	_put(_city_btn, Rect2(_ins.x + mw + 6.0, u.y - BOT - _ins.w - 42.0, 84, 40))
 	# top bar
 	var x := 6.0 + _ins.x
 	var chip := 88.0 if u.x >= 1240.0 else 78.0
@@ -609,7 +645,7 @@ func _layout() -> void:
 	_put(_obj, Rect2(x + 8, 2, rx - x - 16, 30))
 	# bottom frame
 	var y := 14.0
-	x = _ins.x + MINI.x + 10.0
+	x = _ins.x + mw + 14.0
 	_put(_info, Rect2(x, y, INFO_W, 132))
 	x += INFO_W + 12.0
 	for i in _grid.size():
@@ -672,6 +708,9 @@ func _input(e: InputEvent) -> void:
 		elif k == KEY_M and not has_dialog():
 			open_map()
 			get_viewport().set_input_as_handled()
+		elif k in [KEY_N, KEY_TAB] and _city == null and not has_dialog():
+			open_city()
+			get_viewport().set_input_as_handled()
 		elif k == KEY_B and not has_dialog():
 			toggle_build_menu()
 			get_viewport().set_input_as_handled()
@@ -709,6 +748,7 @@ func _process(dt: float) -> void:
 	_tree_glow.modulate.a = pulse
 	_deploy_glow.modulate.a = pulse
 	_builder_glow.modulate.a = pulse
+	_city_glow.modulate.a = pulse
 
 
 func _touch() -> bool:
@@ -769,6 +809,9 @@ func _refresh_top() -> void:
 	var pts := int(_sv("points", 0))
 	_tree_btn.raw(UiTheme.t("hud_level_s", [int(_sv("level", 1))]))
 	_tree_glow.visible = pts > 0
+	if _sim() != null:
+		_city_btn.raw("%d%%" % roundi(float(_ask("seen_part", [], 0.0)) * 100.0))
+	_city_glow.visible = _tut.wants("map")
 	var paused: bool = _b("paused", false)
 	_pause_btn.icon = UiTheme.small_icon("play" if paused else "pause", 22)
 	_speed_btn.choose_thin(float(_b("speed", 1.0)) > 1.5)
@@ -830,6 +873,8 @@ func _refresh_info() -> void:
 			_stars.visible = foe == null
 			for i in 3:
 				(_stars.get_child(i) as TextureRect).texture = UiTheme.icon("star" if i < int(q.rank) else "star_empty")
+			if q.from >= 0:
+				_sub.say("hud_scout")
 			if n0 > 1:
 				chips.append(["res_pop", "%d/%d" % [n, n0]])
 			if int(d.get("heal", 0)) > 0:
@@ -859,10 +904,7 @@ func _refresh_info() -> void:
 			_queue_bar.visible = true
 			_queue_bar.put(float(bl.progress), UiTheme.GOLD)
 		else:
-			if str(bl.worker_name) != "":
-				_sub.say("hud_worker", [bl.worker_name])
-			else:
-				_sub.say("hud_tier", [int(bl.tier) + 1])
+			_sub.say("hud_rich" if bl.rich else "hud_tier", [int(bl.tier) + 1])
 			_stars.visible = not d.get("enemy", false)
 			for i in 3:
 				(_stars.get_child(i) as TextureRect).texture = UiTheme.icon("star" if i <= int(bl.tier) else "star_empty")
@@ -933,7 +975,7 @@ func _refresh_grid() -> void:
 
 func _cmds_build() -> Array:
 	var a: Array = []
-	for k: String in Defs.BUILD_ORDER:
+	for k: String in Defs.build_list():
 		var d: Dictionary = Defs.BUILDINGS[k]
 		var block := str(_ask("build_block", [k], ""))
 		a.append({"id": "b:" + k, "tex": UiTheme.building_tex(k), "block": _lock(block, d), "active": str(_b("mode", "")) == "place" and str(_b("place_kind", "")) == k,
@@ -954,6 +996,8 @@ func _cmds_army() -> Array:
 	for id: Variant in sq:
 		if sq[id].kind == "dyson" and not (sq[id].units as Array).is_empty():
 			has_dyson = true
+	var can_split := _selected().any(func(s: Object) -> bool: return s.from < 0 and (s.units as Array).size() > 1)
+	var lone := _selected().any(func(s: Object) -> bool: return s.from >= 0)
 	var cd := float(_sv("roar_cd", 0.0))
 	var full := float(Defs.ROAR.cd) + (float(Defs.TREE.cmd3.fx.roar_cd) if (_sv("tree", {}) as Dictionary).has("cmd3") else 0.0)
 	var ch := int((_sv("items", {}) as Dictionary).get("yablaka", 0))
@@ -968,6 +1012,10 @@ func _cmds_army() -> Array:
 		{"id": "yab", "tex": UiTheme.icon("yablaka"), "key": "Y", "count": str(ch) if ch > 0 else "", "block": "" if ch > 0 else ("cmd_yab_none" if not got else "err_yab"),
 			"act": func() -> void: _act("use_item", ["yablaka"]), "tip": {"title": "cmd_yab", "desc": "cmd_yab_d", "key": "Y", "warn": "" if ch > 0 else ("cmd_yab_none" if not got else "err_yab")}},
 		{"id": "build", "tex": UiTheme.icon("build"), "key": "B", "act": toggle_build_menu, "tip": {"title": "cmd_build", "desc": "cmd_build_d", "key": "B"}},
+		{"id": "scout", "tex": UiTheme.icon("scout"), "key": "G", "block": "" if can_split else "err_split", "act": func() -> void: _act("send_one"), "glow": _tut.wants("scout"),
+			"tip": {"title": "cmd_scout", "desc": "cmd_scout_d", "key": "G", "warn": "" if can_split else "err_split"}},
+		{"id": "rejoin", "tex": UiTheme.icon("rejoin"), "key": "J", "block": "" if lone else "err_rejoin", "act": func() -> void: _act("rejoin"),
+			"tip": {"title": "cmd_rejoin", "desc": "cmd_rejoin_d", "key": "J", "warn": "" if lone else "err_rejoin"}},
 	]
 
 
@@ -986,7 +1034,7 @@ func _cmds_building(bl: Object) -> Array:
 	var a: Array = []
 	var id: int = bl.id
 	var qu: Array = bl.queue
-	for k: String in d.get("trains", []):
+	for k: String in Defs.trains(bl.kind):
 		var block := str(_ask("train_block", [id, k], ""))
 		var n := qu.count(k)
 		a.append({"id": "t:" + k, "tex": UiTheme.unit_tex(k), "photo": UiTheme.has_portrait(k), "block": block, "count": str(n) if n > 0 else "",
@@ -1048,7 +1096,7 @@ func _refresh_cards() -> void:
 			if (groups[k] as Array).has(id):
 				g = int(k)
 		a.append({"id": int(id), "kind": str(s.kind), "n": (s.units as Array).size(), "n0": int(s.size0), "hp": snappedf(float(_ask("squad_hp", [id], 1.0)), 0.02),
-			"rank": int(s.rank), "res": reserves.has(id), "sel": sel.has(id), "group": g})
+			"rank": int(s.rank), "res": reserves.has(id), "sel": sel.has(id), "group": g, "lone": s.from >= 0})
 	a.sort_custom(func(p: Dictionary, q: Dictionary) -> bool:
 		if p.res != q.res: return p.res
 		if (p.kind == "dyson") != (q.kind == "dyson"): return p.kind == "dyson"

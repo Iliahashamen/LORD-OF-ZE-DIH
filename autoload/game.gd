@@ -146,7 +146,7 @@ func save_game(slot: String) -> bool:
 
 func load_game(slot: String) -> bool:
 	var d: Variant = _read(SAVE_DIR + slot + ".json")
-	if not d is Dictionary or int(d.get("version", 0)) != 1 or not d.has("raw"):
+	if not d is Dictionary or int(d.get("version", 0)) != 1 or not d.has("raw") or _stale(d):
 		return false
 	pending_load = d
 	town = d.get("town", "rizhon")
@@ -154,10 +154,15 @@ func load_game(slot: String) -> bool:
 	return true
 
 
+## A battle saved before the city was built anew does not fit its ground any more.
+func _stale(d: Dictionary) -> bool:
+	return int(d.get("rev", 1)) != int(Defs.TOWNS.get(d.get("town", "rizhon"), {}).get("rev", 1))
+
+
 ## {} when the slot is empty, else {when, time, captured}.
 func save_info(slot: String) -> Dictionary:
 	var d: Variant = _read(SAVE_DIR + slot + ".json")
-	if not d is Dictionary or not d.has("version"):
+	if not d is Dictionary or not d.has("version") or _stale(d):
 		return {}
 	return {"when": d.get("when", ""), "town": d.get("town", "rizhon"), "time": float(d.tick) * Defs.TICK, "captured": d.captured}
 

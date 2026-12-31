@@ -90,7 +90,7 @@ var hud: Hud
 func _ready() -> void:
 	Game.battle = self
 	var id := 1
-	for k: String in ["dyson"] + Defs.VETERANS + ["footmen", "archers", "pikemen", "knights", "catapult", "footmen", "archers"]:
+	for k: String in ["dyson", "v_builder"] + ["footmen", "archers", "pikemen", "knights", "catapult", "footmen", "archers"]:
 		var s := Sq.new()
 		s.id = id
 		s.kind = k

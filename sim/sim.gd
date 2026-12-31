@@ -62,6 +62,8 @@ class Squad:
 	var post := Vector2.INF   # where an orc garrison squad returns to
 	var after := Vector2.INF  # goal beyond the wall, resumed once the gate falls
 	var after_b := -1
+	var asleep := false   # a guard with nobody near: only his breathing is counted
+	var from := -1        # squad this lone man was taken from
 
 class Bld:
 	var id: int
@@ -80,6 +82,7 @@ class Bld:
 	var acc := 0.0
 	var paid: Dictionary = {}
 	var costs: Array = []     # price paid for each queued squad
+	var rich := false         # stands on a rich spot
 	func rect(grow := 0.0) -> Rect2:
 		var d: Dictionary = Defs.BUILDINGS[kind]
 		return Rect2(pos.x - d.w * 0.5, pos.y - d.h * 0.5, d.w, d.h).grow(grow)
@@ -134,7 +137,7 @@ var _cmds: Array = []
 var _hash := {}
 var _paths := 0
 var _shared := {}               # path searches of this tick
-var _fx := {"aura": 0.05, "pop": 0.0, "roar_cd": 0.0, "army_hp": 0.0, "army_atk": 0.0, "army_armor": 0.0, "hero": 0.0, "income": 0.0, "train_cost": 0.0, "train_time": 0.0}
+var _fx := {"aura": 0.05, "pop": 0.0, "roar_cd": 0.0, "army_hp": 0.0, "army_atk": 0.0, "army_armor": 0.0, "hero": 0.0, "income": 0.0, "train_cost": 0.0, "train_time": 0.0, "speed": 0.0, "build": 0.0}
 var _alarm := 0.0
 var _dyson: Unit = null
 var _base: PackedByteArray      # natural obstacles only
@@ -144,6 +147,14 @@ var _wall := 1232.0             # troops above this line are behind the wall
 var town := "rizhon"
 var taken: Array = []           # towns conquered earlier, they pay tribute
 var _zone := "farms"            # district being captured
+var found := {}                 # places off the road that are done: id -> true
+var seen: PackedByteArray       # dark map: 255 where somebody of ours has been near
+var vis: PackedByteArray        # 255 where somebody of ours looks right now
+var fog_w := 0
+var fog_h := 0
+var seen_n := 0                 # squares uncovered, for the percentage
+var _fixed: PackedByteArray     # what the buildings see
+var _fixed_key := 0
 var _seal_key := ""
 var _seal := false
 
@@ -164,13 +175,21 @@ func _init(diff := "normal", snap := {}, p_town := "rizhon", carry := {}) -> voi
 	grid.update()
 	_base = m.solid
 	_solid.resize(_base.size())
+	fog_w = int(ceilf(Defs.MAP.x / Defs.FOG))
+	fog_h = int(ceilf(Defs.MAP.y / Defs.FOG))
+	seen.resize(fog_w * fog_h)
+	vis.resize(fog_w * fog_h)
 	if snap.has("raw"):
 		_restore(snap)
 	else:
 		difficulty = diff
 		rng.seed = 1789
 		_new_game(carry)
+		_refresh_fx()
+	for k: String in ["speed", "build"]:
+		_fx[k] = _fx.get(k, 0.0)           # saves from before the relics
 	_recount()
+	_look()
 
 
 func _new_game(carry: Dictionary) -> void:
@@ -185,12 +204,16 @@ func _new_game(carry: Dictionary) -> void:
 	for b: Array in MapRizhon.orc_buildings():
 		var o := _add_building(b[0], Vector2(b[1], b[2]), 1)
 		o.district = b[3]
+	for id: String in Defs.PLACES:
+		for b: Array in Defs.PLACES[id].get("bld", []):
+			_add_building(b[0], Defs.PLACES[id].pos + Vector2(b[1], b[2]), 1).district = "p:" + id
 	_ready = true
 	_rebuild_grid()
-	var i := 0
 	_dyson = _spawn_squad("dyson", 0, Defs.CAMP_POS + Vector2(0, 118)).units[0]
-	for k: String in Defs.VETERANS:
-		_spawn_squad(k, 0, Defs.CAMP_POS + Vector2([-240, -160, -80, 80, 160][i % 5], 125 + (i / 5) * 52))
+	_spawn_squad("v_builder", 0, Defs.CAMP_POS + Vector2(-110, 128))
+	var i := 0
+	for k: String in Defs.TOWNS[town].start:
+		_spawn_squad(k, 0, Defs.CAMP_POS + Vector2(115 + 130 * i, 150))
 		i += 1
 	for u in units:
 		u.dir = 2                    # they look at the player
@@ -199,10 +222,13 @@ func _new_game(carry: Dictionary) -> void:
 			var s := _spawn_squad(g[0], 1, Defs.DISTRICTS[d].pos + Vector2(g[1], g[2]))
 			s.home = d
 			s.post = s.goal
-	if not carry.is_empty():
-		for k: String in ["footmen", "archers"]:          # two squads march along
-			reserves.append(_make_squad(k, 0).id)
-		_refresh_fx()
+	for id: String in Defs.PLACES:
+		for g: Array in Defs.PLACES[id].get("guard", []):
+			var s := _spawn_squad(g[0], 1, Defs.PLACES[id].pos + Vector2(g[1], g[2]))
+			s.home = "p:" + id
+			s.post = s.goal
+	for k: String in Defs.TOWNS[town].march:              # squads that march along and wait to be deployed
+		reserves.append(_make_squad(k, 0).id)
 
 
 # ---------------------------------------------------------------- queries
@@ -220,7 +246,7 @@ func _missing(cost: Dictionary) -> String:
 
 func build_block(kind: String) -> String:
 	var d: Dictionary = Defs.BUILDINGS[kind]
-	if d.has("unlock") and not captured.has(d.unlock):
+	if d.has("unlock") and not captured.has(d.unlock) or not Defs.open(d):
 		return "err_locked"
 	return _missing(d.cost)
 
@@ -233,7 +259,7 @@ func unit_cost(kind: String) -> Dictionary:
 
 func train_block(bid: int, kind: String) -> String:
 	var b: Bld = buildings.get(bid)
-	if b == null or b.progress < 1.0 or not kind in Defs.BUILDINGS[b.kind].get("trains", []):
+	if b == null or b.progress < 1.0 or not kind in Defs.trains(b.kind):
 		return "err_locked"
 	if b.queue.size() >= 5:
 		return "err_queue"
@@ -278,11 +304,11 @@ func gear_block(id: String) -> String:
 func prod(bid: int) -> Dictionary:
 	var b: Bld = buildings.get(bid)
 	var out := {}
-	if b == null or b.progress < 1.0 or b.team != 0:
+	if b == null or b.progress < 1.0 or b.team != 0 or b.hp < b.max_hp * 0.5 and b.kind != "camp":      # nobody works in a burning house
 		return out
 	var p: Dictionary = Defs.BUILDINGS[b.kind].get("prod", {})
 	for k: String in p:
-		out[k] = int(round(p[k][b.tier] * (1.0 + _fx.income)))
+		out[k] = int(round(p[k][b.tier] * (1.0 + _fx.income) * (Defs.RICH if b.rich else 1.0)))
 	return out
 
 
@@ -319,18 +345,17 @@ func objective() -> Array:
 		return ["obj_hold", [int(ceil(hold_left))]]
 	match current_district():
 		"farms":
-			var has_army := false
-			var has_eco := false
-			var has_barracks := false
+			if stage.farms > 0 or captured.size() > 0:
+				return ["obj_farms", []]
+			var works := false
+			var school := false
 			for b: Bld in buildings.values():
 				if b.team == 0:
-					has_eco = has_eco or b.kind == "goldmine"
-					has_barracks = has_barracks or b.kind == "barracks"
-			for s: Squad in squads.values():
-				has_army = has_army or s.team == 0 and s.size0 > 1
-			if has_army or stage.farms > 0:
-				return ["obj_farms", []]
-			return ["obj_army", []] if has_eco and has_barracks else ["obj_build", []]
+					works = works or b.kind != "camp" and Defs.BUILDINGS[b.kind].has("works")
+					school = school or not Defs.trains(b.kind).is_empty()
+			if not works:
+				return ["obj_build", []]
+			return ["obj_farms", []] if stats.trained > 0 else (["obj_army", []] if school else ["obj_school", []])
 		"market":
 			return ["obj_market", []]
 		"farms2", "armybase":
@@ -367,7 +392,9 @@ func in_territory(p: Vector2) -> bool:
 func place_error(kind: String, p: Vector2) -> String:
 	var d: Dictionary = Defs.BUILDINGS[kind]
 	var q := Rect2(p.x - d.w * 0.5, p.y - d.h * 0.5, d.w, d.h)
-	if not in_territory(p) or p.y < _wall + 80.0 and not captured.has("townhall"):
+	if not is_seen(p):
+		return "err_dark"
+	if not in_territory(p) and rich_at(kind, p) == "" or p.y < _wall + 80.0 and not captured.has("townhall"):
 		return "err_territory"
 	for b: Bld in buildings.values():
 		if b.rect(22.0).intersects(q):
@@ -387,6 +414,15 @@ func place_error(kind: String, p: Vector2) -> String:
 	return "err_place" if _seals(q.grow(-4.0)) else ""
 
 
+## The rich spot, already cleared, on which this building would bring double. "" when there is none.
+func rich_at(kind: String, p: Vector2) -> String:
+	for id: String in Defs.PLACES:
+		var o: Dictionary = Defs.PLACES[id]
+		if o.kind == "rich" and found.has(id) and o.res == Defs.BUILDINGS[kind].get("works", "") and p.distance_to(o.pos) < Defs.RICH_R:
+			return id
+	return ""
+
+
 ## Would a building here cut a real piece of the map off? Small pockets are fine: they get filled.
 func _seals(q: Rect2) -> bool:
 	var a := cell(q.position) - Vector2i.ONE
@@ -398,16 +434,50 @@ func _seals(q: Rect2) -> bool:
 	_seal = false
 	if _ring_open(q):
 		return false
-	var g := _solid.duplicate()
-	for c in _cells(q):
-		g[c.y * MapRizhon.W + c.x] = 1
-	var open := _flood(g)
-	var cut := 0
-	for i in g.size():
-		if g[i] == 0 and open[i] == 0 and not _in_gate(i):
-			cut += 1
-	_seal = cut > 14
+	# Look at the pieces around the footprint: pockets are fine, bigger pieces must still find a way to each other.
+	var mine := _cells(q)
+	var were: Array[bool] = []
+	for c in mine:
+		were.append(solid(c))
+		if grid.region.has_point(c):
+			grid.set_point_solid(c)
+	var first := Vector2i(-1, -1)
+	for piece: Array in _pieces(q, 15):
+		if piece.size() < 15:
+			continue
+		if first.x < 0:
+			first = piece[0]
+		elif grid.get_id_path(first, piece[0]).is_empty():
+			_seal = true
+			break
+	for i in mine.size():
+		if grid.region.has_point(mine[i]):
+			grid.set_point_solid(mine[i], were[i])
 	return _seal
+
+
+## Free ground touching a footprint, in connected pieces of at most n cells.
+func _pieces(q: Rect2, n: int) -> Array:
+	var a := cell(q.position) - Vector2i.ONE
+	var z := cell(q.end) + Vector2i.ONE
+	var done := {}
+	var out: Array = []
+	for y in range(a.y, z.y + 1):
+		for x in range(a.x, z.x + 1):
+			var c := Vector2i(x, y)
+			if done.has(c) or solid(c):
+				continue
+			var got: Array = [c]
+			var i := 0
+			done[c] = true
+			while i < got.size() and got.size() < n:
+				for m: Vector2i in [got[i] + Vector2i.LEFT, got[i] + Vector2i.RIGHT, got[i] + Vector2i.UP, got[i] + Vector2i.DOWN]:
+					if not done.has(m) and not solid(m):
+						done[m] = true
+						got.append(m)
+				i += 1
+			out.append(got)
+	return out
 
 
 ## Cells covered by a footprint: those whose centre lies inside it.
@@ -446,6 +516,41 @@ func _ring_open(q: Rect2) -> bool:
 				seen[n] = true
 				todo.append(n)
 	return seen.size() == free.size()
+
+
+## The ground of a building that is gone opens again, and with it the pockets it had closed off.
+func _free_cells(b: Bld) -> void:
+	var under := {}
+	for o: Bld in buildings.values():
+		if o.kind != "gate" and absf(o.pos.x - b.pos.x) < 700.0 and absf(o.pos.y - b.pos.y) < 600.0:
+			for c in _cells(o.rect(-4.0)):
+				under[c] = true
+	var w := MapRizhon.W
+	var got: Array[Vector2i] = []
+	var done := {}
+	for c in _cells(b.rect(-4.0)):
+		if _base[c.y * w + c.x] == 0 and not under.has(c):
+			got.append(c)
+			done[c] = true
+	var i := 0
+	while i < got.size() and i < 400:
+		for n: Vector2i in [got[i] + Vector2i.LEFT, got[i] + Vector2i.RIGHT, got[i] + Vector2i.UP, got[i] + Vector2i.DOWN]:
+			if not done.has(n) and grid.region.has_point(n) and solid(n) and _base[n.y * w + n.x] == 0 and not under.has(n):
+				done[n] = true
+				got.append(n)
+		i += 1
+	for c in got:
+		_solid[c.y * w + c.x] = 0
+		grid.set_point_solid(c, false)
+	if not got.is_empty():
+		for piece: Array in _pieces(b.rect(-4.0), 15):
+			if piece.size() < 15:
+				for c: Vector2i in piece:
+					_solid[c.y * w + c.x] = 1
+					grid.set_point_solid(c)
+		if grid.get_id_path(cell(Defs.CAMP_POS + Vector2(0, -220)), got[0]).is_empty() and gate_hp <= 0.0:
+			_rebuild_grid()
+	_clear_men()
 
 
 func _in_gate(i: int) -> bool:
@@ -615,6 +720,7 @@ func _apply(c: Dictionary) -> void:
 			b.progress = 0.0
 			b.hp = b.max_hp * 0.25
 			b.paid = Defs.BUILDINGS[c.kind].cost
+			b.rich = rich_at(c.kind, c.pos) != ""
 			Bus.fx.emit("build_dust", c.pos, {})
 			Bus.sfx.emit("build", c.pos)
 			_send_builder()
@@ -623,6 +729,13 @@ func _apply(c: Dictionary) -> void:
 				if s.kind == "v_builder" and buildings.has(c.b) and buildings[c.b].team == 0:
 					s.order = "build"
 					s.tgt_b = c.b
+					_reset_units(s)
+		"split":
+			_split(squads.get(int(c.id)))
+		"join":
+			for s in _mine(c.ids):
+				if s.from >= 0 and _join_to(s) != null:
+					s.order = "join"
 					_reset_units(s)
 		"train":
 			var e := train_block(c.b, c.kind)
@@ -711,6 +824,62 @@ func _apply(c: Dictionary) -> void:
 					p = at
 				_deploy(id, p)
 				i += 1
+
+
+## One man leaves his squad and goes his own way.
+func _split(s: Squad) -> void:
+	if s == null or s.team != 0 or s.units.size() < 2 or reserves.has(s.id) or s.from >= 0:
+		return
+	var u: Unit = s.units[-1]
+	s.units.erase(u)
+	var n := Squad.new()
+	n.id = _next
+	_next += 1
+	n.kind = s.kind
+	n.team = 0
+	n.size0 = 1
+	n.rank = s.rank
+	n.xp = s.xp
+	n.from = s.id
+	n.units.append(u)
+	n.center = u.pos
+	n.goal = free_near(u.pos + Vector2(0, 34))
+	u.sq = n
+	u.slot = Vector2.ZERO
+	squads[n.id] = n
+	_reset_units(n)
+	Bus.squad_split.emit(n.id)
+
+
+## The squad a lone man can go back to: his own, or the nearest of his kind with an empty place.
+func _join_to(s: Squad) -> Squad:
+	var best: Squad = null
+	var bd := 1e12
+	for o: Squad in squads.values():
+		if o.team == 0 and o.kind == s.kind and o.from < 0 and o.units.size() < o.size0 and not reserves.has(o.id):
+			var q := 0.0 if o.id == s.from else 1.0 + o.center.distance_squared_to(s.center)
+			if q < bd:
+				bd = q
+				best = o
+	return best
+
+
+func _step_join(s: Squad) -> void:
+	var o := _join_to(s)
+	if o == null:
+		s.order = "idle"
+		s.goal = free_near(s.center)
+		return
+	s.goal = o.center
+	if s.center.distance_to(o.center) < 110.0:
+		for u in s.units:
+			u.sq = o
+			o.units.append(u)
+		s.units.clear()
+		squads.erase(s.id)
+		_form(o, Vector2.UP)
+		_reset_units(o)
+		_recount()
 
 
 func _mine(ids: Array) -> Array[Squad]:
@@ -836,13 +1005,24 @@ func _add_building(kind: String, p: Vector2, team: int) -> Bld:
 	b.team = team
 	b.max_hp = Defs.BUILDINGS[kind].hp
 	b.hp = b.max_hp
-	if Defs.BUILDINGS[kind].has("prod"):
+	if Defs.BUILDINGS[kind].has("works"):
 		b.worker_name = Defs.CITIZEN_NAMES[rng.randi() % Defs.CITIZEN_NAMES.size()]
 	buildings[b.id] = b
 	if _ready and kind != "gate" and _ring_open(b.rect(-4.0)):
 		for c in _cells(b.rect(-4.0)):       # the common case needs no look at the whole map
 			_solid[c.y * MapRizhon.W + c.x] = 1
 			grid.set_point_solid(c)
+		_clear_men()
+	elif _ready and kind != "gate":
+		var q := b.rect(-4.0)
+		for c in _cells(q):
+			_solid[c.y * MapRizhon.W + c.x] = 1
+			grid.set_point_solid(c)
+		for piece: Array in _pieces(q, 15):
+			if piece.size() < 15:                 # a pocket nobody can get out of
+				for c: Vector2i in piece:
+					_solid[c.y * MapRizhon.W + c.x] = 1
+					grid.set_point_solid(c)
 		_clear_men()
 	else:
 		_rebuild_grid()
@@ -852,7 +1032,10 @@ func _add_building(kind: String, p: Vector2, team: int) -> Bld:
 func _remove_building(b: Bld) -> void:
 	buildings.erase(b.id)
 	b.hp = 0.0
-	_rebuild_grid()
+	if b.kind != "gate" and _ready:
+		_free_cells(b)
+	else:
+		_rebuild_grid()
 	Bus.fx.emit("burn_stop", b.pos, {"id": b.id})
 	Bus.fx.emit("stone_debris", b.pos, {})
 	Bus.fx.emit("dust", b.pos, {"scale": 2.0})
@@ -900,6 +1083,7 @@ func _stats(u: Unit) -> void:
 			h += _fx.hero + level * 0.05
 			a += _fx.hero + level * 0.05
 		u.armor = maxf(0.0, u.armor + _fx.army_armor)
+		u.speed *= 1.0 + _fx.speed
 	else:
 		h = Defs.DIFFICULTY[difficulty].hp * (1.0 + 0.06 * ai.up)
 		a = Defs.DIFFICULTY[difficulty].atk * (1.0 + 0.06 * ai.up)
@@ -938,13 +1122,17 @@ func _deploy(id: int, p: Vector2) -> void:
 
 
 func _refresh_fx() -> void:
-	_fx = {"aura": 0.05, "pop": 0.0, "roar_cd": 0.0, "army_hp": 0.0, "army_atk": 0.0, "army_armor": 0.0, "hero": 0.0, "income": 0.0, "train_cost": 0.0, "train_time": 0.0}
+	_fx = {"aura": 0.05, "pop": 0.0, "roar_cd": 0.0, "army_hp": 0.0, "army_atk": 0.0, "army_armor": 0.0, "hero": 0.0, "income": 0.0, "train_cost": 0.0, "train_time": 0.0, "speed": 0.0, "build": 0.0}
 	for n: String in tree:
 		for k: String in Defs.TREE[n].fx:
 			_fx[k] += Defs.TREE[n].fx[k]
 	for n: String in gear:
 		for k: String in Defs.GEAR[n].fx:
 			_fx[k] += Defs.GEAR[n].fx[k]
+	for n: String in Defs.RELICS:
+		if items.has(n):
+			for k: String in Defs.RELICS[n].fx:
+				_fx[k] += Defs.RELICS[n].fx[k]
 	if items.has("ring"):
 		_fx.income += Defs.RING.income
 		_fx.hero += Defs.RING.hero
@@ -958,7 +1146,7 @@ func _recount() -> void:
 	var p := 0.0
 	for s: Squad in squads.values():
 		if s.team == 0:
-			p += float(Defs.UNITS[s.kind].get("pop", 0)) * s.units.size() / s.size0
+			p += float(Defs.UNITS[s.kind].get("pop", 0)) * s.units.size() / Defs.UNITS[s.kind].size
 	var cap: float = _fx.pop
 	income = {"gold": 0, "food": 0, "wood": 0, "stone": 0}
 	for b: Bld in buildings.values():
@@ -976,11 +1164,6 @@ func _recount() -> void:
 			income[k] += int(round(Defs.DISTRICTS[d].income[k] * (1.0 + _fx.income)))
 	for t: String in taken:
 		income.gold += int(Defs.TOWNS[t].tribute)
-	for s: Squad in squads.values():
-		match s.kind:
-			"v_farmer": income.food += 7
-			"v_lumber": income.wood += 7
-			"v_miner": income.stone += 5
 	pop = int(ceil(p))
 	pop_cap = int(cap)
 
@@ -1022,12 +1205,15 @@ func step() -> void:
 	_separate()
 	_step_shots()
 	_step_buildings()
+	if tick % 10 == 5:
+		_look()
 	if tick % 20 == 0:
 		_second()
 	_bury()
 
 
 func _second() -> void:
+	_recount()                    # burning houses stop, repaired ones go on
 	# Whole-second economy: income is stated per 10 seconds.
 	for k: String in income:
 		var f: float = income[k] / 10.0 + float(res.get("_" + k, 0.0))
@@ -1062,9 +1248,102 @@ func _second() -> void:
 			var heal := 0.0006 if s.kind == Defs.BOSS else (0.0015 if s.home == "townhall" and stage.townhall >= 1 else 0.02)
 			for u in s.units:
 				u.hp = minf(u.max_hp, u.hp + u.max_hp * heal)
+	if state == "play" or state == "won":
+		_step_places()
 	if state == "play":
 		_step_district()
 		_step_ai()
+
+
+# ---------------------------------------------------------------- the dark map
+
+func is_seen(p: Vector2) -> bool:
+	var c := Vector2i(p / Defs.FOG)
+	return c.x >= 0 and c.y >= 0 and c.x < fog_w and c.y < fog_h and seen[c.y * fog_w + c.x] > 0
+
+
+func is_visible(p: Vector2) -> bool:
+	var c := Vector2i(p / Defs.FOG)
+	return c.x >= 0 and c.y >= 0 and c.x < fog_w and c.y < fog_h and vis[c.y * fog_w + c.x] > 0
+
+
+func seen_part() -> float:
+	return float(seen_n) / maxf(1.0, seen.size())
+
+
+## Uncovers what our men and houses can see from where they are.
+func _look() -> void:
+	var key := captured.size() * 1000
+	for b: Bld in buildings.values():
+		if b.team == 0 and b.progress >= 1.0:
+			key += b.id * 7 + 1
+	if key != _fixed_key or _fixed.is_empty():
+		_fixed_key = key
+		_fixed = PackedByteArray()
+		_fixed.resize(fog_w * fog_h)
+		for b: Bld in buildings.values():
+			if b.team == 0 and b.progress >= 1.0:
+				_light(_fixed, b.pos, 760.0 if b.kind in ["camp", "humanhall"] else (680.0 if b.kind == "tower" else 380.0))
+		for d: String in captured:
+			_light(_fixed, Defs.DISTRICTS[d].pos, Defs.DISTRICTS[d].radius)
+	vis = _fixed.duplicate()
+	for s: Squad in squads.values():
+		if s.team == 0 and not s.units.is_empty() and not reserves.has(s.id):
+			_light(vis, s.center, Defs.SIGHT)
+	var n := 0
+	for i in vis.size():
+		if vis[i] > 0:
+			seen[i] = 255
+		if seen[i] > 0:
+			n += 1
+	seen_n = n
+
+
+func _light(a: PackedByteArray, p: Vector2, r: float) -> void:
+	var c := p / Defs.FOG - Vector2(0.5, 0.5)
+	var k := r / Defs.FOG
+	for y in range(maxi(0, ceili(c.y - k)), mini(fog_h - 1, floori(c.y + k)) + 1):
+		var w := sqrt(maxf(0.0, k * k - (y - c.y) * (y - c.y)))
+		for i in range(y * fog_w + maxi(0, ceili(c.x - w)), y * fog_w + mini(fog_w - 1, floori(c.x + w)) + 1):
+			a[i] = 255
+
+
+# ---------------------------------------------------------------- places off the road
+
+## A place is done when one of our men stands there and no enemy is left around it.
+func _step_places() -> void:
+	for id: String in Defs.PLACES:
+		if found.has(id):
+			continue
+		var o: Dictionary = Defs.PLACES[id]
+		if _count_near(0, o.pos, 190.0 if o.kind in ["camp", "rich"] else 130.0, true) > 0 and _count_near(1, o.pos, 380.0) == 0:
+			_find(id, o)
+
+
+func _find(id: String, o: Dictionary) -> void:
+	found[id] = true
+	for b: Bld in buildings.values():
+		if b.district == "p:" + id:
+			_remove_building(b)
+	var give: Dictionary = o.get("give", {})
+	for k: String in give:
+		res[k] += int(give[k])
+		Bus.fx.emit("income", o.pos + Vector2(0, -40), {"res": k, "n": int(give[k])})
+	_gain_xp({"camp": 60, "rich": 25, "lost": 30, "tower": 20, "relic": 40}.get(o.kind, 15))
+	if o.has("item"):
+		items[o.item] = 1
+		_refresh_fx()
+	if o.kind == "lost":
+		_spawn_squad(o.men, 0, o.pos + Vector2(0, 60))
+		_recount()
+	elif o.kind == "tower":
+		_light(seen, o.pos, o.sight)
+	Bus.toast.emit("found_" + str(o.kind), ["@pl_" + id], "good")
+	if o.has("item"):
+		Bus.toast.emit("found_item", ["@it_" + str(o.item), "@it_%s_d" % o.item], "good")
+	Bus.sfx.emit("capture", o.pos)
+	Bus.fx.emit("levelup", o.pos, {})
+	Bus.place_found.emit(id)
 
 
 # ---------------------------------------------------------------- squads and soldiers
@@ -1099,6 +1378,7 @@ func _think_squad(s: Squad) -> void:
 				if o.home == s.home and o != s and o.foe_t <= 0.0 and o.center.distance_to(s.center) < 480.0:
 					o.foe = s.foe
 					o.foe_t = 3.9
+					o.asleep = false
 	if s.order == "attack":
 		var ok := s.tgt_sq >= 0 and squads.has(s.tgt_sq) or s.tgt_b >= 0 and buildings.has(s.tgt_b)
 		if not ok:
@@ -1111,9 +1391,19 @@ func _think_squad(s: Squad) -> void:
 	elif s.order in ["move", "attack_move"]:
 		if s.center.distance_to(s.goal) < 30.0 + 3.5 * s.units.size() or s.units.all(func(u: Unit) -> bool: return u.rest >= 0.0):
 			s.order = "idle"
+	elif s.order == "join":
+		_step_join(s)
+		return
 	elif s.raid and s.order == "idle" and s.near.is_empty() and hold_left <= 0.0:
 		_next_raid_goal(s)
-	if d.get("citizen", false) or d.get("heal", 0) > 0:
+	s.asleep = s.team == 1 and s.order == "idle" and not s.raid and s.near.is_empty() and s.combat <= 0.0 and s.foe_t <= 0.0 and s.units.all(func(u: Unit) -> bool: return u.rest >= 0.0)
+	if s.asleep:
+		for u in s.units:
+			_anim(u, "idle")
+			u.tgt = null
+			u.tgt_b = null
+		return
+	if d.get("heal", 0) > 0:
 		return
 	if d.get("worker", false):
 		return
@@ -1200,6 +1490,8 @@ func _step_unit(u: Unit) -> void:
 	if not u.alive:
 		return
 	u.anim_t += DT
+	if u.sq.asleep and u.kick == Vector2.ZERO and u.air <= 0.0:
+		return
 	u.cd = maxf(0.0, u.cd - DT)
 	u.job = maxf(0.0, u.job - DT)
 	if u.air > 0.0 or u.kick != Vector2.ZERO:
@@ -1370,7 +1662,8 @@ func _hurt(v: Unit, a: float, src: Unit, kb: float, from: Vector2, tower: Bld = 
 		return
 	v.hp -= maxf(1.0, a * 10.0 / (10.0 + v.armor))
 	v.sq.combat = 5.0
-	if v.team == 0 and not Defs.UNITS[v.kind].get("citizen", false):
+	v.sq.asleep = false
+	if v.team == 0:
 		_alert(v.pos)
 	Bus.fx.emit("hit", v.pos + Vector2(0, -18), {})
 	if kb > 0.0 and v.r < 14.0:
@@ -1509,7 +1802,7 @@ func _step_healer(u: Unit, d: Dictionary) -> void:
 	_settle(u, s.goal)
 
 
-# Builder raises and repairs; farmer, lumberjack and miner walk between their work and the camp.
+# ILLYOS raises and repairs.
 func _step_worker(u: Unit) -> void:
 	var s := u.sq
 	if s.order in ["move", "attack_move"]:
@@ -1548,8 +1841,8 @@ func _step_worker(u: Unit) -> void:
 			_anim(u, "work")
 			if b.progress < 1.0:
 				var before := b.progress
-				b.progress = minf(1.0, b.progress + DT / Defs.BUILDINGS[b.kind].time)
-				b.hp = minf(b.max_hp, b.hp + b.max_hp * 0.75 * DT / Defs.BUILDINGS[b.kind].time)
+				b.progress = minf(1.0, b.progress + DT * (1.0 + _fx.build) / Defs.BUILDINGS[b.kind].time)
+				b.hp = minf(b.max_hp, b.hp + b.max_hp * 0.75 * DT * (1.0 + _fx.build) / Defs.BUILDINGS[b.kind].time)
 				if int(before * 6.0) != int(b.progress * 6.0):
 					Bus.fx.emit("build_dust", b.pos, {})
 					Bus.sfx.emit("build", b.pos)
@@ -1567,29 +1860,6 @@ func _step_worker(u: Unit) -> void:
 			_send_builder()
 		_anim(u, "idle")
 		return
-	# Citizens: job counts the seconds left at the current end of the trip.
-	if u.job > 0.0:
-		_anim(u, "work" if u.wind < -1.5 else "idle")
-		return
-	var spot := _work_spot(u)
-	var to := spot if u.wind > -1.5 else Defs.CAMP_POS + Vector2(-60 + 60 * (u.id % 3), 62)
-	if u.pos.distance_to(to) > 16.0:
-		_go(u, to, 12.0)
-		return
-	if u.wind > -1.5:
-		u.wind = -2.0
-		u.job = 5.0
-	else:
-		u.wind = -1.0
-		u.job = 0.6
-
-
-func _work_spot(u: Unit) -> Vector2:
-	var want: String = {"v_farmer": "farm", "v_lumber": "lumberyard", "v_miner": "quarry"}[u.kind]
-	for b: Bld in buildings.values():
-		if b.team == 0 and b.kind == want and b.progress >= 1.0 and b.pos.distance_to(Defs.CAMP_POS) < 700.0:
-			return free_near(b.pos + Vector2(0, Defs.BUILDINGS[want].h * 0.5 + 18.0))
-	return Defs.CAMP_POS + {"v_farmer": Vector2(-200, 70), "v_lumber": Vector2(-275, 130), "v_miner": Vector2(210, 110)}[u.kind]
 
 
 func _send_builder() -> void:
@@ -1603,7 +1873,7 @@ func _send_builder() -> void:
 				continue
 			var q := b.pos.distance_to(s.units[0].pos)
 			if b.progress >= 1.0:
-				if b.hp >= b.max_hp * 0.98 or q > 700.0:
+				if b.hp >= b.max_hp * 0.98 or q > 1000.0:
 					continue
 				q += 2000.0
 			if q < bd:
@@ -1706,7 +1976,7 @@ func _go(u: Unit, to: Vector2, stop: float) -> void:
 
 func _separate() -> void:
 	for u in units:
-		if (tick + u.id) % 2 or not u.alive:
+		if (tick + u.id) % 2 or not u.alive or u.sq.asleep:
 			continue
 		var h := Vector2i(u.pos / 48.0)
 		var push := Vector2.ZERO
@@ -1884,10 +2154,10 @@ func finish_town() -> void:
 
 # ---------------------------------------------------------------- conquest
 
-func _count_near(team: int, p: Vector2, r: float) -> int:
+func _count_near(team: int, p: Vector2, r: float, all := false) -> int:
 	var n := 0
 	for u in units:
-		if u.team == team and u.pos.distance_to(p) < r and not Defs.UNITS[u.kind].get("worker", false):
+		if u.team == team and u.pos.distance_to(p) < r and (all or not Defs.UNITS[u.kind].get("worker", false)):
 			n += 1
 	return n
 
@@ -2136,7 +2406,7 @@ func _ai_raid(d: String, dif: Dictionary) -> bool:
 	if sent == 0:
 		return false
 	ai.raids += 1
-	ai.raid = Defs.ORC_AI.raid_every * dif.raid / Defs.TOWNS[town].might
+	ai.raid = Defs.ORC_AI.raid_every * dif.raid * float(Defs.TOWNS[town].get("far", 1.0)) / Defs.TOWNS[town].might      # long roads: raids come less often
 	Bus.toast.emit("toast_raid", [], "warn")
 	Bus.sfx.emit("horn", Vector2.INF)
 	return true
@@ -2180,10 +2450,10 @@ func _ai_buy(kind: String) -> bool:
 
 ## Everything that steers the simulation goes into "raw" with full precision, so a loaded game
 ## continues tick for tick like the one that was saved. The other keys are for the save list.
-const SAVE_VARS := ["tick", "state", "difficulty", "res", "xp", "level", "points", "tree", "gear", "items", "captured", "stage", "capture_t", "hold_left", "lost_t", "counter_i", "reserves", "grace", "roar_cd", "roar_t", "boss_hp", "gate_hp", "hall_hp", "frenzy", "respawn", "ai", "stats", "_next", "_cmds", "_fx", "_alarm", "_zone", "taken"]
+const SAVE_VARS := ["tick", "state", "difficulty", "res", "xp", "level", "points", "tree", "gear", "items", "captured", "stage", "capture_t", "hold_left", "lost_t", "counter_i", "reserves", "grace", "roar_cd", "roar_t", "boss_hp", "gate_hp", "hall_hp", "frenzy", "respawn", "ai", "stats", "_next", "_cmds", "_fx", "_alarm", "_zone", "taken", "found", "seen"]
 const U_VARS := ["id", "kind", "team", "pos", "prev", "hp", "max_hp", "atk", "armor", "reach", "speed", "r", "cd", "slot", "goal", "path", "pi", "repath", "los", "stuck", "near_d", "rest", "dir", "anim", "anim_t", "wind", "kick", "air", "air0", "job"]
-const S_VARS := ["id", "kind", "team", "size0", "xp", "rank", "order", "goal", "tgt_sq", "tgt_b", "home", "raid", "think", "center", "combat", "foe", "foe_t", "post", "after", "after_b"]
-const B_VARS := ["id", "kind", "team", "pos", "tier", "hp", "max_hp", "progress", "queue", "train_t", "worker_name", "district", "cd", "acc", "paid", "costs"]
+const S_VARS := ["id", "kind", "team", "size0", "xp", "rank", "order", "goal", "tgt_sq", "tgt_b", "home", "raid", "think", "center", "combat", "foe", "foe_t", "post", "after", "after_b", "from", "asleep"]
+const B_VARS := ["id", "kind", "team", "pos", "tier", "hp", "max_hp", "progress", "queue", "train_t", "worker_name", "district", "cd", "acc", "paid", "costs", "rich"]
 
 
 func _pack(o: Object, vars: Array) -> Array:
@@ -2218,7 +2488,7 @@ func snapshot() -> Dictionary:
 	var raw := {"vars": _pack(self, SAVE_VARS), "rng": rng.state, "squads": sl, "shots": hl,
 		"units": units.filter(func(u: Unit) -> bool: return u.alive).map(func(u: Unit) -> int: return u.id),
 		"buildings": buildings.values().map(func(b: Bld) -> Array: return _pack(b, B_VARS))}
-	return {"version": 1, "town": town, "tick": tick, "state": state, "difficulty": difficulty, "captured": captured.duplicate(), "raw": Marshalls.variant_to_base64(raw)}
+	return {"version": 1, "rev": int(Defs.TOWNS[town].get("rev", 1)), "town": town, "tick": tick, "state": state, "difficulty": difficulty, "captured": captured.duplicate(), "raw": Marshalls.variant_to_base64(raw)}
 
 
 func _restore(d: Dictionary) -> void:
@@ -2256,6 +2526,9 @@ func _restore(d: Dictionary) -> void:
 		q.bld = buildings.get(q.bld)
 		q.tower = buildings.get(q.tower)
 		shots.append(q)
+	if seen.size() != fog_w * fog_h:
+		seen = PackedByteArray()
+		seen.resize(fog_w * fog_h)
 	_ready = true
 	_rebuild_grid()
 	rng.state = raw.rng

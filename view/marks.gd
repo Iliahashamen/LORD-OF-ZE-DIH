@@ -30,7 +30,7 @@ func _draw() -> void:
 	var sim: Sim = battle.sim
 	var view: Rect2 = battle.cam.rect().grow(80.0)
 	for u in sim.units:
-		if not view.has_point(u.pos):
+		if not view.has_point(u.pos) or battle.unseen(u):
 			continue
 		var p := u.prev.lerp(u.pos, battle.alpha)
 		if u.team == 0 and battle.sel.has(u.sq.id):
@@ -64,6 +64,11 @@ func _draw() -> void:
 	if battle.mode != "place" and battle.hud.cards.dragging >= 0:
 		_territory(sim)
 	if battle.mode == "place":
+		var need: String = Defs.BUILDINGS[battle.place_kind].get("works", "")
+		for id: String in Defs.PLACES:                    # rich ground for this very building
+			var o: Dictionary = Defs.PLACES[id]
+			if need != "" and o.get("res", "") == need and sim.found.has(id):
+				ring(o.pos, Defs.RICH_R, Color(1.0, 0.84, 0.35, 0.9), true)
 		for b: Sim.Bld in sim.buildings.values():
 			if b.team == 0:
 				draw_rect(b.rect(8.0), Color(0.9, 0.4, 0.3, 0.14))

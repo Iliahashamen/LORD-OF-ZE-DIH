@@ -154,6 +154,39 @@ func spawn(kind: String, pos: Vector2, data: Dictionary = {}) -> void:
 		"heal": _heal(pos)
 		"roar": _roar(pos, float(data.get("radius", 300.0)))
 		"levelup": _levelup(pos)
+		"goldflash":
+			var tint := Color(1.0, 0.84, 0.30) if not data.get("green", false) else Color(0.86, 0.95, 0.34)
+			for i in 3:
+				var f := _new(SPRITE, R_GLOW, pos + Vector2(0, -4 * i), 1.0 + 0.3 * i)
+				f.s0 = 26.0 + 20.0 * i
+				f.s1 = 96.0 + 50.0 * i
+				f.col = tint
+				f.a = 0.85 - 0.2 * i
+				f.add = ADD
+				f.fade_in = 0.18
+			for i in 12:
+				var q := _new(STREAK, R_STREAK, pos + Vector2(randf_range(-8, 8), randf_range(-8, 8)), randf_range(0.5, 1.0))
+				q.vel = Vector2.from_angle(randf_range(-2.7, -0.4)) * randf_range(50, 130)
+				q.grav = 190.0
+				q.s0 = randf_range(7, 12)
+				q.s1 = 2.0
+				q.col = tint
+				q.add = ADD
+		"chips":
+			for i in 5:
+				var q := _new(STREAK, R_STREAK, pos + Vector2(randf_range(-3, 3), randf_range(-3, 3)), randf_range(0.25, 0.45))
+				q.vel = Vector2.from_angle(randf_range(-2.8, -0.3)) * randf_range(45, 110)
+				q.grav = 340.0
+				q.s0 = randf_range(5, 9)
+				q.s1 = 3.0
+				q.col = data.get("col", Color(0.8, 0.7, 0.5))
+		"pop":
+			_puff(pos, 3, 13.0, Color(0.60, 0.72, 0.45), 0.6)
+			var f := _new(SPRITE, R_GLOW, pos, 0.16)
+			f.s0 = 34.0
+			f.s1 = 14.0
+			f.col = Color(1.0, 0.80, 0.40)
+			f.add = ADD
 
 
 ## --- effects ---

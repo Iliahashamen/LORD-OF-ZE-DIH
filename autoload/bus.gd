@@ -17,4 +17,6 @@ signal fx(kind: String, pos: Vector2, data: Dictionary)  # see docs/CONTRACT.md
 signal sfx(name: String, pos: Vector2)                   # pos == Vector2.INF means UI sound
 signal locale_changed()
 signal settings_changed()
+signal place_found(id: String)
+signal squad_split(id: int)          # one man left his squad
 @warning_ignore_restore("unused_signal")

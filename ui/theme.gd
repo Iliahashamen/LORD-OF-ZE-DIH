@@ -57,6 +57,17 @@ static func unit_tex(kind: String, aspect := 1.0) -> Texture2D:
 	return icon(UNIT_ICON.get(kind, "helm" if d.get("team", 0) == 0 else "skull"))
 
 
+## Sign of a place off the road.
+static func place_icon(o: Dictionary) -> Texture2D:
+	match str(o.kind):
+		"rich": return icon("res_" + str(o.res))
+		"chest": return icon("chest")
+		"relic": return icon("star")
+		"lost": return icon("army")
+		"tower": return icon("b_tower")
+	return icon("skull")
+
+
 static func has_portrait(kind: String) -> bool:
 	return _res(FACES % Defs.UNITS.get(kind, {}).get("sprite", kind)) != null
 

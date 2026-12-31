@@ -6,10 +6,11 @@ extends PanelContainer
 const PATH := "user://tutorial.json"
 const STEPS := 14
 ## Picture beside the text: a mouse gesture ("m:...") or an interface icon.
-const PICS := ["m:left", "m:right", "m:wheel", "b_goldmine", "b_barracks", "sword", "m:drag", "b_farm", "amove", "army", "crown", "b_archery", "gate", "skull"]
+const PICS := ["m:left", "m:right", "m:wheel", "build", "map", "scout", "chest", "b_barracks", "sword", "m:drag", "amove", "crown", "b_archery", "skull"]
 ## Steps that take minutes. "Got it" folds the card away until the goal is reached.
-const LONG := [10, 12, 13, 14]
-const FINGER := [1, 2, 3, 4, 9]
+const LONG := [7, 11, 13, 14]
+const FINGER := [1, 2, 3, 4, 6, 11]
+const WORKS := ["goldmine", "farm", "lumberyard", "quarry"]
 static var SPOT: Vector2:
 	get: return Defs.CAMP_POS + Vector2(330, 150)
 
@@ -193,10 +194,11 @@ func wants(id: String) -> bool:
 	if _done or not visible:
 		return false
 	match step:
-		4: return id in ["build:goldmine", "builder"]
-		5: return id in ["build:barracks", "builder"]
-		6: return id == "train:footmen"
-		8: return id in ["build:farm", "builder"]
+		4: return id == "builder" or id.begins_with("build:") and id.substr(6) in WORKS
+		5: return id == "map"
+		6: return id == "scout"
+		8: return id in ["build:barracks", "builder"]
+		9: return id == "train:footmen"
 	return false
 
 
@@ -219,8 +221,8 @@ func refresh() -> void:
 ## True when the player is already past this step.
 func _behind() -> bool:
 	var cap: Array = hud._sv("captured", [])
-	return step < 4 and (achieved(4) or achieved(6)) or step < 7 and achieved(7) and _has_building("barracks") \
-		or step < 11 and cap.has("farms") or step < 13 and cap.has("market") or step < 14 and achieved(13)
+	return step < 4 and achieved(4) or step in [5, 6] and (achieved(7) or achieved(9)) or step == 7 and (cap.has("farms") or achieved(9) and not visible) \
+		or step in [8, 9] and cap.has("farms") or step < 12 and cap.has("farms") or step < 14 and cap.has("market")
 
 
 ## What the player has done, looked up in the state of the game, so the order does not matter.
@@ -236,16 +238,16 @@ func achieved(s: int) -> bool:
 				_cam = cam.position
 				_zoom = cam.zoom_goal
 			return cam.position.distance_to(_cam) > 140.0 or absf(cam.zoom_goal - _zoom) > 0.1
-		4: return _has_building("goldmine")
-		5: return _has_building("barracks")
-		6: return _has_squad() or int((hud._sv("stats", {}) as Dictionary).get("trained", 0)) > 0
-		7: return _has_squad() and (hud._sv("reserves", []) as Array).is_empty()
-		8: return _has_building("farm")
-		9: return did.has("amove") or did.has("attack")
-		10: return cap.has("farms")
-		11: return int(hud._sv("level", 1)) > 1 and int(hud._sv("points", 0)) == 0
-		12: return cap.has("market")
-		13: return float(hud._sv("gate_hp", 1.0)) <= 0.0
+		4: return WORKS.any(_has_building)
+		5: return did.has("map")
+		6: return did.has("scout")
+		7: return not (hud._sv("found", {}) as Dictionary).is_empty()
+		8: return _has_building("barracks")
+		9: return _trained()
+		10: return _trained() and (hud._sv("reserves", []) as Array).is_empty()
+		11: return cap.has("farms")
+		12: return int(hud._sv("level", 1)) > 1 and int(hud._sv("points", 0)) == 0
+		13: return cap.has("market")
 		14: return cap.has("townhall")
 	return false
 
@@ -258,13 +260,8 @@ func _has_building(kind: String) -> bool:
 	return false
 
 
-## A trained squad (the veterans are squads of one).
-func _has_squad() -> bool:
-	var sq: Dictionary = hud._sv("squads", {})
-	for id: Variant in sq:
-		if sq[id].team == 0 and sq[id].size0 > 1:
-			return true
-	return false
+func _trained() -> bool:
+	return int((hud._sv("stats", {}) as Dictionary).get("trained", 0)) > 0
 
 
 # ---------------------------------------------------------------- pointer on the field
@@ -278,10 +275,10 @@ func _target() -> Vector2:
 					return s.units[0].pos + Vector2(0, -78)
 		2:
 			return SPOT
-		4, 5, 8:
+		4, 8:
 			if Game.battle.mode == "place":
 				return _spot(Game.battle.place_kind)
-		6:
+		9:
 			for b: Sim.Bld in sim.buildings.values():
 				if b.kind == "barracks" and b.team == 0 and b.progress >= 1.0 and Game.battle.sel_building != b.id:
 					return b.pos + Vector2(0, -110)
@@ -309,7 +306,7 @@ func _draw_pointer() -> void:
 	var xf: Transform2D = Game.battle.get_canvas_transform()
 	var s: float = hud.root.scale.x
 	var p := xf * w / s
-	if step in [2, 4, 5, 8]:
+	if step in [2, 4, 8]:
 		_ptr.draw_set_transform(p, 0.0, Vector2(1.0, 0.55))
 		_ptr.draw_arc(Vector2.ZERO, 30.0, 0.0, TAU, 40, Color(0, 0, 0, 0.5), 6.0, true)
 		_ptr.draw_arc(Vector2.ZERO, 30.0, 0.0, TAU, 40, UiTheme.GOLD, 3.0, true)

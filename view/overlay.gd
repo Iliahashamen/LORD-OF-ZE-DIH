@@ -65,7 +65,7 @@ func _draw() -> void:
 			_arrow(p, v.angle(), 15.0 if s.kind == "arrow" else 26.0, 1.0)
 	for id: int in sim.squads:
 		var s: Sim.Squad = sim.squads[id]
-		if s.units.is_empty() or sim.reserves.has(id):
+		if s.units.is_empty() or sim.reserves.has(id) or s.team == 1 and battle.unseen(s.units[0]):
 			continue
 		var on: bool = battle.sel.has(id) or battle.hover_sq == id or battle.focus_sq == id
 		if s.size0 > 1:
@@ -81,7 +81,7 @@ func _draw() -> void:
 				var big: float = Defs.UNITS[u.kind].get("scale", 1.0)
 				_bar(p + Vector2(0, (-50.0 if big < 1.5 else -72.0) * big), 22.0 * big, f, u.team)
 	for b: Sim.Bld in sim.buildings.values():
-		if not view.has_point(b.pos) or b.hp <= 0.0:
+		if not view.has_point(b.pos) or b.hp <= 0.0 or b.team == 1 and not sim.is_seen(b.pos):
 			continue
 		var w: float = Defs.BUILDINGS[b.kind].w
 		var top := b.pos + Vector2(0, -minf(150.0, Sprites.building(Defs.sprite_of(b.kind)).f.y) - 8.0)
@@ -91,6 +91,10 @@ func _draw() -> void:
 			_bar(top, w * 0.6, b.hp / b.max_hp, b.team)
 		if not b.queue.is_empty():
 			_bar(top + Vector2(0, -9), w * 0.5, b.train_t, 2)
+	for id: String in Defs.PLACES:                       # what can still be found, once it has been seen
+		var o: Dictionary = Defs.PLACES[id]
+		if view.has_point(o.pos) and sim.is_seen(o.pos) and (not sim.found.has(id) or o.kind == "rich" and not _built_on(o)):
+			_sign(o.pos + Vector2(0, -78 + (0.0 if Game.settings.reduced_motion else 4.0 * sin(Time.get_ticks_msec() * 0.003 + o.pos.x))), UiTheme.place_icon(o))
 	for f: Dictionary in floats:
 		var p: Vector2 = f.p - Vector2(0, f.t * 26.0)
 		var a := clampf((1.6 - f.t) * 2.0, 0.0, 1.0)
@@ -105,6 +109,21 @@ func _draw() -> void:
 		draw_texture_rect(i.tex, Rect2(battle.ghost_pos - i.f, i.sz), false, Color(0.65, 1.0, 0.65, 0.72) if ok else Color(1.0, 0.45, 0.40, 0.72))
 		var d: Dictionary = Defs.BUILDINGS[battle.place_kind]
 		draw_rect(Rect2(battle.ghost_pos - Vector2(d.w, d.h) * 0.5, Vector2(d.w, d.h)), Color(0.4, 1.0, 0.4, 0.8) if ok else Color(1.0, 0.3, 0.25, 0.8), false, 2.0)
+
+
+func _built_on(o: Dictionary) -> bool:
+	for b: Sim.Bld in battle.sim.buildings.values():
+		if b.rich and b.pos.distance_to(o.pos) < Defs.RICH_R:
+			return true
+	return false
+
+
+## A round sign on a short pointer.
+func _sign(p: Vector2, t: Texture2D) -> void:
+	draw_colored_polygon(PackedVector2Array([p + Vector2(-8, 14), p + Vector2(8, 14), p + Vector2(0, 27)]), Color(0.07, 0.06, 0.05, 0.92))
+	draw_circle(p, 19.0, Color(0.07, 0.06, 0.05, 0.92), true, -1.0, true)
+	draw_circle(p, 17.0, UiTheme.GOLD, false, 1.8, true)
+	draw_texture_rect(t, Rect2(p - Vector2(13, 13), Vector2(26, 26)), false)
 
 
 func _bar(p: Vector2, w: float, f: float, team: int) -> void:

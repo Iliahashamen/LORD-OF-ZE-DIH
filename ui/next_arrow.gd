@@ -19,7 +19,7 @@ func _init() -> void:
 
 ## Where to go next in world px, or INF while the player still has to build up.
 static func target(sim: Object) -> Vector2:
-	if sim == null or sim.state != "play" or sim.objective()[0] in ["obj_build", "obj_army"]:
+	if sim == null or sim.state != "play" or sim.objective()[0] in ["obj_build", "obj_school", "obj_army"]:
 		return Vector2.INF
 	var d: String = sim.current_district()
 	if d == "townhall":

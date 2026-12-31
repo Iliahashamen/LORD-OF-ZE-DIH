@@ -32,6 +32,10 @@ static func wanted(town: String) -> Array:
 		var n := "units/" + str(d.sprite)
 		if not out.has(n) and (d.get("team", 0) == 0 or k == Defs.TOWNS[town].boss or not d.get("hero", false) and (iron or not d.get("iron", false))):
 			out.append(n)
+	for f: String in ["human", str(Defs.TOWNS[town].get("folk", "orc"))]:
+		for n: String in WorkerView.LOOK[f].values():
+			if not out.has("units/" + n):
+				out.append("units/" + n)
 	return out + ["terrain/snow", "terrain/dirt", "terrain/rock", "terrain/ice", "terrain/field", "terrain/decor"]
 
 

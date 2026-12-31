@@ -6,7 +6,7 @@ from PIL import Image
 W, H = 1600, 900
 U = '/home/user/handoff/handoff/assets/units/'
 HB = '/home/user/handoff/handoff/assets/buildings/reiner_ready/'
-GB = '/home/user/lozd/assets/buildings/'
+GB = '/home/user/lozd/tools/src/buildings/'
 C = lambda *a: np.array(a, float) / 255
 
 
@@ -145,7 +145,7 @@ def pic(p, noshadow=True):
 
 
 def decor(k):
-    d = '/home/user/lozd/assets/terrain/decor'; x, y, w, h = json.load(open(d + '.json'))[k]['rect']
+    d = '/home/user/lozd/tools/src/terrain/decor'; x, y, w, h = json.load(open(d + '.json'))[k]['rect']
     a = np.asarray(Image.open(d + '.png').convert('RGBA').crop((x, y, x + w, y + h))).copy(); a[..., 3] = np.where(a[..., 3] > 170, a[..., 3], 0)
     im = Image.fromarray(a); return im.crop(im.getbbox())
 

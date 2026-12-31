@@ -1,9 +1,9 @@
 class_name Defs
-## All balance and content data for RIZHON. Later towns add data here, not code.
+## All balance and content data. The town that is being played is chosen with use_town(); a new town adds data here, not code.
 
 const TICK := 0.05
-const RES := ["gold", "food", "wood", "stone", "gems"]
-const START_RES := {"gold": 320, "food": 120, "wood": 190, "stone": 90, "gems": 5}
+const RES := ["gold", "food", "wood", "stone"]
+const START_RES := {"gold": 320, "food": 120, "wood": 190, "stone": 90}
 
 ## size: soldiers per squad. r: body radius. siege: multiplier against buildings.
 ## kb: knockback strength. pop: population used by the squad.
@@ -24,7 +24,7 @@ const UNITS := {
 	"footmen": {"team": 0, "sprite": "swordsman", "size": 12, "hp": 95, "atk": 13, "armor": 3, "range": 0, "speed": 82, "cd": 1.1, "r": 9, "cost": {"gold": 80, "food": 45}, "time": 13.0, "pop": 12},
 	"archers": {"team": 0, "sprite": "archer", "size": 10, "hp": 62, "atk": 14, "armor": 1, "range": 330, "speed": 82, "cd": 1.7, "r": 9, "cost": {"gold": 100, "food": 40, "wood": 25}, "time": 15.0, "pop": 10},
 	"pikemen": {"team": 0, "sprite": "shieldman", "size": 10, "hp": 125, "atk": 15, "armor": 6, "range": 0, "speed": 74, "cd": 1.3, "r": 10, "cost": {"gold": 120, "food": 55, "stone": 20}, "time": 17.0, "pop": 10},
-	"knights": {"team": 0, "sprite": "knight", "size": 6, "hp": 250, "atk": 32, "armor": 9, "range": 0, "speed": 98, "cd": 1.3, "r": 12, "kb": 34, "cost": {"gold": 210, "food": 90, "gems": 2}, "time": 24.0, "pop": 12},
+	"knights": {"team": 0, "sprite": "knight", "size": 6, "hp": 250, "atk": 32, "armor": 9, "range": 0, "speed": 98, "cd": 1.3, "r": 12, "kb": 34, "cost": {"gold": 240, "food": 90}, "time": 24.0, "pop": 12},
 	"catapult": {"team": 0, "sprite": "catapult", "size": 1, "hp": 420, "atk": 58, "armor": 4, "range": 430, "speed": 46, "cd": 4.0, "r": 20, "kb": 46, "siege": 5.4, "splash": 58, "min": 110, "cost": {"gold": 180, "wood": 120, "stone": 40}, "time": 26.0, "pop": 6},
 	# Orcs
 	"grunts": {"team": 1, "sprite": "orc", "size": 10, "hp": 80, "atk": 11, "armor": 2, "range": 0, "speed": 88, "cd": 1.2, "r": 10, "cost": {"gold": 75}, "time": 10.0},
@@ -32,7 +32,8 @@ const UNITS := {
 	"brutes": {"team": 1, "sprite": "ogre", "size": 5, "hp": 210, "atk": 26, "armor": 4, "range": 0, "speed": 74, "cd": 1.6, "r": 13, "kb": 26, "cost": {"gold": 145}, "time": 15.0},
 	"wargs": {"team": 1, "sprite": "warg", "size": 6, "hp": 110, "atk": 18, "armor": 2, "range": 0, "speed": 135, "cd": 1.1, "r": 11, "kb": 12, "cost": {"gold": 130}, "time": 13.0},
 	"troll": {"team": 1, "sprite": "troll", "size": 1, "hp": 950, "atk": 62, "armor": 6, "range": 0, "speed": 60, "cd": 2.0, "r": 18, "kb": 70, "siege": 2.0, "splash": 40, "cost": {"gold": 260}, "time": 22.0, "scale": 1.5},
-	"zazi": {"team": 1, "sprite": "zazi", "size": 1, "hp": 5400, "atk": 54, "armor": 8, "range": 0, "speed": 92, "cd": 1.3, "r": 20, "kb": 70, "siege": 1.5, "splash": 54, "hero": true, "scale": 1.7},
+	"zazi": {"team": 1, "sprite": "monach", "size": 1, "hp": 6000, "atk": 54, "armor": 8, "range": 0, "speed": 92, "cd": 1.3, "r": 28, "kb": 70, "siege": 1.5, "splash": 54, "hero": true, "scale": 2.2},
+	"john": {"team": 1, "sprite": "john", "size": 1, "hp": 6600, "atk": 58, "armor": 10, "range": 0, "speed": 96, "cd": 1.25, "r": 20, "kb": 80, "siege": 1.5, "splash": 66, "hero": true, "scale": 1.75},
 }
 
 const VETERANS := ["v_builder", "v_archer", "v_tank", "v_sword", "v_spear", "v_axe", "v_healer", "v_farmer", "v_lumber", "v_miner"]
@@ -55,7 +56,9 @@ const BUILDINGS := {
 	"market": {"sprite": "orc_market", "w": 180, "h": 100, "hp": 2000, "radius": 0, "cost": {"gold": 220, "wood": 80, "stone": 60}, "prod": {"gold": [10, 18, 28]}, "pop": 20},
 	# Orc-held buildings (never placeable)
 	"orc_farmhouse": {"sprite": "orc_farmhouse", "w": 150, "h": 86, "hp": 1500, "radius": 0, "enemy": true, "becomes": "farm"},
-	"orc_market": {"sprite": "orc_market", "w": 180, "h": 100, "hp": 2000, "radius": 0, "enemy": true},
+	"orc_mill": {"sprite": "orc_mill", "w": 130, "h": 80, "hp": 1300, "radius": 0, "enemy": true, "becomes": "farm"},
+	"orc_barracks": {"sprite": "orc_barracks", "w": 150, "h": 84, "hp": 1800, "radius": 0, "enemy": true, "becomes": "barracks"},
+	"orc_market": {"sprite": "orc_market", "w": 180, "h": 100, "hp": 2000, "radius": 0, "enemy": true, "becomes": "market"},
 	"orc_hut": {"sprite": "orc_hut", "w": 92, "h": 60, "hp": 600, "radius": 0, "enemy": true},
 	"orc_tower": {"sprite": "orc_tower", "w": 62, "h": 46, "hp": 1000, "radius": 0, "enemy": true, "shoot": {"atk": 16, "range": 300, "cd": 1.6}},
 	"gate": {"sprite": "gate", "w": 192, "h": 60, "hp": 5000, "radius": 0, "enemy": true},
@@ -64,23 +67,6 @@ const BUILDINGS := {
 const BUILD_ORDER := ["house", "goldmine", "farm", "lumberyard", "quarry", "barracks", "archery", "tower", "siegeyard", "smithy"]
 const MAX_TIER := 3
 const UPGRADE_MULT := [1.0, 1.4, 2.2]  # upgrade cost = cost * mult[tier]
-
-## Conquest order with stages. Captured rewards are paid once; income is per 10 s forever.
-const DISTRICTS := {
-	"farms": {"order": 0, "pos": Vector2(1600, 3120), "radius": 520, "capture_r": 150, "hold": 60.0,
-		"xp": 120, "gold": 140, "gems": 3, "income": {"food": 10, "gold": 5},
-		"garrison": [["grunts", -230, -40], ["grunts", 240, 20], ["bone_archers", 0, -170]],
-		"counter": [["grunts", 6.0], ["wargs", 20.0]]},
-	"market": {"order": 1, "pos": Vector2(1600, 2060), "radius": 540, "capture_r": 160, "hold": 90.0,
-		"xp": 220, "gold": 260, "gems": 5, "income": {"gold": 18},
-		"garrison": [["grunts", -280, 90], ["grunts", 280, 90], ["bone_archers", -120, -120], ["bone_archers", 160, -130], ["brutes", 0, 40]],
-		"counter": [["grunts", 5.0], ["brutes", 25.0], ["troll", 50.0]]},
-	"townhall": {"order": 2, "pos": Vector2(1600, 620), "radius": 700, "capture_r": 0, "hold": 0.0,
-		"xp": 600, "gold": 700, "gems": 15, "income": {"gold": 10},
-		"garrison": [["grunts", -330, 330], ["grunts", 330, 330], ["bone_archers", -200, 420], ["bone_archers", 200, 420], ["brutes", -120, 240], ["brutes", 120, 240], ["troll", 0, 330], ["grunts", 0, 440], ["bone_archers", 0, 200]],
-		"counter": []},
-}
-const DISTRICT_ORDER := ["farms", "market", "townhall"]
 
 const XP_LEVELS := [100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200]
 
@@ -102,8 +88,8 @@ const TREE_BRANCHES := ["commander", "warrior", "ruler"]
 const GEAR := {
 	"blades": {"cost": {"gold": 150, "stone": 60}, "fx": {"army_atk": 0.10}},
 	"mail": {"cost": {"gold": 150, "stone": 80}, "fx": {"army_armor": 2}},
-	"orc_cleaver": {"cost": {"gold": 200, "gems": 3}, "fx": {"army_atk": 0.20, "army_armor": -1}, "unlock": "townhall"},
-	"orc_hide": {"cost": {"gold": 200, "gems": 3}, "fx": {"army_armor": 3}, "unlock": "townhall"},
+	"orc_cleaver": {"cost": {"gold": 300, "stone": 100}, "fx": {"army_atk": 0.20, "army_armor": -1}, "unlock": "townhall"},
+	"orc_hide": {"cost": {"gold": 300, "stone": 100}, "fx": {"army_armor": 3}, "unlock": "townhall"},
 }
 
 ## Difficulty scales orc hp/attack, orc income and raid delay, and caps what the orcs may buy.
@@ -116,16 +102,12 @@ const DIFFICULTY := {
 ## Orc war chest: income per second by district held, and what the gold buys.
 ## arms: steps of +6% health and attack; guards, calls, refills: extra town hall squads (see DIFFICULTY).
 const ORC_AI := {
-	"income": {"farms": 0.9, "market": 1.6, "townhall": 1.5},
+	"income": {"farms": 0.9, "farms2": 0.9, "market": 1.6, "armybase": 1.4, "townhall": 1.5},
 	"raid_every": 150.0, "fill": 30.0, "invest": 45.0, "arms_cost": 300.0, "call_every": 13.0,
 	"guards": [["grunts", 0, 250], ["bone_archers", 0, 400], ["brutes", -260, 200], ["grunts", 260, 200], ["troll", 0, 170]],
 	"patrol": [["grunts", -60, 200], ["brutes", 120, 180]],
 	"last_stand": ["grunts", "wargs", "brutes", "grunts", "bone_archers", "brutes", "troll"],
 	"raid_roster": [["grunts"], ["grunts", "wargs"], ["wargs", "grunts", "brutes"]],
-	"raid_from": {
-		"farms": [Vector2(1600, 2680), Vector2(880, 2600), Vector2(2340, 2600)],
-		"market": [Vector2(1600, 1700), Vector2(860, 2300), Vector2(2330, 2300)],
-		"townhall": [Vector2(1600, 1420), Vector2(700, 1500), Vector2(2500, 1500)]},
 }
 
 const ROAR := {"cd": 25.0, "dur": 10.0, "radius": 300.0, "atk": 0.30}
@@ -133,16 +115,102 @@ const YABLAKA := {"charges": 2, "heal": 0.45, "radius": 240.0}
 const CITIZEN_NAMES := ["BORIS", "MOTYA", "ZHORIK", "LYOVA", "SCHMULIK", "GENA", "TOLIK", "FIMA", "YASHA", "KUZYA", "VITALIK", "SEMYON"]
 
 
-## --- Map of RIZHON ---
-const MAP := Vector2(3200, 4600)
-const CAMP_POS := Vector2(1600, 4060)
-const WALL_Y := 1240.0
-const WALL_X0 := 560.0
-const WALL_X1 := 2640.0
-const GATE_POS := Vector2(1600, 1240)
-const HALL_POS := Vector2(1600, 520)
-## Frozen river between the camp and the Farms, crossed by three fords.
-const RIVER_Y := 3640.0
+## --- Towns ---
+## xp, gold, income: what a district pays once and per 10 s. raid_from: where raids gather while that district is the front.
+## tribute: gold per 10 s that a taken town sends to every later battle.
+const TOWNS := {
+	"rizhon": {
+		"map": Vector2(3200, 4600), "camp": Vector2(1600, 4060), "hall": Vector2(1600, 520), "gate": Vector2(1600, 1240), "wall_x": [560.0, 2640.0],
+		"rivers": [{"y": 3640.0, "bend": 46.0, "fords": [700.0, 1600.0, 2500.0]}], "thaw": 0.0, "tribute": 10, "might": 1.0,
+		"boss": "zazi", "order": ["farms", "market", "townhall"],
+		"districts": {
+			"farms": {"order": 0, "pos": Vector2(1600, 3120), "radius": 520, "capture_r": 150, "hold": 60.0,
+				"xp": 120, "gold": 140, "income": {"food": 10, "gold": 5},
+				"garrison": [["grunts", -230, -40], ["grunts", 240, 20], ["bone_archers", 0, -170]],
+				"counter": [["grunts", 6.0], ["wargs", 20.0]]},
+			"market": {"order": 1, "pos": Vector2(1600, 2060), "radius": 540, "capture_r": 160, "hold": 90.0,
+				"xp": 220, "gold": 260, "income": {"gold": 18},
+				"garrison": [["grunts", -280, 90], ["grunts", 280, 90], ["bone_archers", -120, -120], ["bone_archers", 160, -130], ["brutes", 0, 40]],
+				"counter": [["grunts", 5.0], ["brutes", 25.0], ["troll", 50.0]]},
+			"townhall": {"order": 2, "pos": Vector2(1600, 620), "radius": 700, "capture_r": 0, "hold": 0.0,
+				"xp": 600, "gold": 700, "income": {"gold": 10},
+				"garrison": [["grunts", -330, 330], ["grunts", 330, 330], ["bone_archers", -200, 420], ["bone_archers", 200, 420], ["brutes", -120, 240], ["brutes", 120, 240], ["troll", 0, 330], ["grunts", 0, 440], ["bone_archers", 0, 200]],
+				"counter": []},
+		},
+		"raid_from": {
+			"farms": [Vector2(1600, 2680), Vector2(880, 2600), Vector2(2340, 2600)],
+			"market": [Vector2(1600, 1700), Vector2(860, 2300), Vector2(2330, 2300)],
+			"townhall": [Vector2(1600, 1420), Vector2(700, 1500), Vector2(2500, 1500)]}},
+	"amsterdam": {
+		"map": Vector2(3840, 5440), "camp": Vector2(1920, 4900), "hall": Vector2(1920, 680), "gate": Vector2(1920, 1400), "wall_x": [560.0, 3280.0],
+		"rivers": [{"y": 4440.0, "bend": 14.0, "fords": [900.0, 1920.0, 2940.0]}, {"y": 3240.0, "bend": 14.0, "fords": [1120.0, 1920.0, 2720.0]}], "thaw": 1.0, "tribute": 16, "might": 1.4,
+		"boss": "john", "order": ["farms", "farms2", "market", "armybase", "townhall"],
+		"districts": {
+			"farms": {"order": 0, "pos": Vector2(1120, 3860), "radius": 520, "capture_r": 150, "hold": 45.0,
+				"xp": 120, "gold": 160, "income": {"food": 10, "gold": 5},
+				"garrison": [["grunts", -230, -40], ["grunts", 240, 20], ["bone_archers", 0, -170], ["wargs", 0, 120]],
+				"counter": [["grunts", 5.0], ["wargs", 18.0]]},
+			"farms2": {"order": 1, "pos": Vector2(2720, 3860), "radius": 520, "capture_r": 150, "hold": 45.0,
+				"xp": 140, "gold": 180, "income": {"food": 10, "gold": 5},
+				"garrison": [["grunts", -240, 20], ["grunts", 230, -40], ["bone_archers", 0, -170], ["bone_archers", 120, -170], ["brutes", 0, 110]],
+				"counter": [["grunts", 5.0], ["brutes", 18.0]]},
+			"market": {"order": 2, "pos": Vector2(1920, 2720), "radius": 540, "capture_r": 160, "hold": 75.0,
+				"xp": 240, "gold": 300, "income": {"gold": 20},
+				"garrison": [["grunts", -280, 90], ["grunts", 280, 90], ["bone_archers", -120, -120], ["bone_archers", 160, -130], ["brutes", 0, 40], ["wargs", -300, -60]],
+				"counter": [["grunts", 5.0], ["brutes", 22.0], ["troll", 45.0]]},
+			"armybase": {"order": 3, "pos": Vector2(2740, 2000), "radius": 520, "capture_r": 160, "hold": 75.0,
+				"xp": 320, "gold": 350, "income": {"gold": 12, "stone": 8},
+				"garrison": [["grunts", -260, 80], ["grunts", 0, 170], ["grunts", 240, 80], ["bone_archers", -130, -100], ["bone_archers", 150, -110], ["brutes", -60, 60], ["brutes", 120, 60], ["troll", 0, 20]],
+				"counter": [["brutes", 5.0], ["wargs", 20.0], ["troll", 40.0]]},
+			"townhall": {"order": 4, "pos": Vector2(1920, 780), "radius": 720, "capture_r": 0, "hold": 0.0,
+				"xp": 900, "gold": 1000, "income": {"gold": 16},
+				"garrison": [["grunts", -330, 330], ["grunts", 330, 330], ["bone_archers", -200, 420], ["bone_archers", 200, 420], ["brutes", -120, 240], ["brutes", 120, 240], ["troll", 0, 330], ["grunts", 0, 440], ["bone_archers", 0, 200], ["wargs", -440, 260], ["wargs", 440, 260], ["troll", -240, 330], ["bone_archers", -80, 540]],
+				"counter": []}},
+		"raid_from": {
+			"farms": [Vector2(1120, 3420), Vector2(1920, 3560), Vector2(560, 3700)],
+			"farms2": [Vector2(2720, 3420), Vector2(1920, 3560), Vector2(3280, 3700)],
+			"market": [Vector2(1920, 2280), Vector2(1080, 2500), Vector2(2720, 2620)],
+			"armybase": [Vector2(1920, 1800), Vector2(1100, 1900), Vector2(3280, 1700)],
+			"townhall": [Vector2(1920, 1600), Vector2(900, 1700), Vector2(3000, 1650)]}},
+}
+const CAMPAIGN := ["rizhon", "amsterdam"]      # playable so far, in order
 const RIVER_H := 100.0
-const FORDS := [700.0, 1600.0, 2500.0]
 const FORD_W := 240.0
+const RING := {"income": 0.25, "hero": 0.10}   # RING OF JU, reward of NEW AMSTERDAM
+
+static var TOWN := ""
+static var DISTRICTS := {}
+static var DISTRICT_ORDER: Array = []
+static var RAID_FROM := {}
+static var RIVERS: Array = []
+static var BOSS := "zazi"
+static var MAP := Vector2(3200, 4600)
+static var CAMP_POS := Vector2(1600, 4060)
+static var GATE_POS := Vector2(1600, 1240)
+static var HALL_POS := Vector2(1600, 520)
+static var WALL_Y := 1240.0
+static var WALL_X0 := 560.0
+static var WALL_X1 := 2640.0
+
+
+static func _static_init() -> void:
+	use_town("rizhon")
+
+
+static func use_town(t: String) -> void:
+	if t == TOWN or not TOWNS.has(t):
+		return
+	TOWN = t
+	var d: Dictionary = TOWNS[t]
+	DISTRICTS = d.districts
+	DISTRICT_ORDER = d.order
+	RAID_FROM = d.raid_from
+	RIVERS = d.rivers
+	BOSS = d.boss
+	MAP = d.map
+	CAMP_POS = d.camp
+	GATE_POS = d.gate
+	HALL_POS = d.hall
+	WALL_Y = d.gate.y
+	WALL_X0 = d.wall_x[0]
+	WALL_X1 = d.wall_x[1]

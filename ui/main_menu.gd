@@ -70,8 +70,7 @@ func _show(page: String) -> void:
 		c.queue_free()
 	var rows: Array = []
 	if page == "root":
-		rows = [["menu_single", _show.bind("single")], ["menu_multi", func() -> void: open(Dialogs.info("multi_title", "multi_text"))],
-			["menu_sandbox", func() -> void: open(Dialogs.sandbox())], ["menu_settings", func() -> void: open(Dialogs.settings(open))], ["menu_quit", _quit]]
+		rows = [["menu_single", _show.bind("single")], ["menu_sandbox", func() -> void: open(Dialogs.sandbox())], ["menu_settings", func() -> void: open(Dialogs.settings(open))], ["menu_quit", _quit]]
 	else:
 		var slot := Game.latest_slot()
 		if slot != "":
@@ -79,8 +78,10 @@ func _show(page: String) -> void:
 		rows.append(["menu_new", func() -> void: open(Dialogs.new_game(Game.new_game))])
 		rows.append(["menu_tutorial", func() -> void:
 			Tutorial.reset()
+			Game.town = "rizhon"
 			Game.pending_load = {}
 			Game.start_battle()])
+		rows.append(["menu_map", _open_map])
 		rows.append(["menu_load", func() -> void: open(Dialogs.slots("load", Callable()))])
 		rows.append(["back", _show.bind("root")])
 	for i: Array in rows:
@@ -88,6 +89,14 @@ func _show(page: String) -> void:
 	_layout()
 	if page != "root" or is_inside_tree() and _t > 0.5:
 		(_box.get_child(0) as Control).grab_focus.call_deferred(true)
+
+
+func _open_map() -> void:
+	var m := IslandMap.new()
+	add_child(m)
+	m.setup(Game.map_state(), false)
+	m.closed.connect(m.queue_free)
+	m.march.connect(Game.march)
 
 
 func _continue(slot: String) -> void:

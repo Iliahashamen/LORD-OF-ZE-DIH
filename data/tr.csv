@@ -8,7 +8,7 @@ cancel,Cancel,Отмена
 on,On,Вкл
 off,Off,Выкл
 game_title,LORD OF ZE DIH,LORD OF ZE DIH
-game_sub,RIZHON: the first town,RIZHON: первый город
+game_sub,Take back the island,Верни себе остров
 version,Demo %s,Демо %s
 menu_single,Single Player,Кампания
 menu_multi,Multiplayer,Мультиплеер
@@ -80,7 +80,7 @@ slot_n,Slot %s,Ячейка %s
 slot_auto,Autosave,Автосохранение
 slot_quick,Quick save,Быстрое
 slot_empty,Empty,Пусто
-slot_info,"%s, districts %s/3","%s, районы %s/3"
+slot_info,"%s, %s, districts %s/%s","%s, %s, районы %s/%s"
 save_title,Save game,Сохранение
 load_title,Load game,Загрузка
 save_failed,Could not save the game,Не удалось сохранить
@@ -94,14 +94,12 @@ intro_6,RIZHON. Take back the island.,RIZHON. Верни себе остров.
 intro_skip,Skip,Пропустить
 intro_next,Next,Дальше
 res_gold,Gold,Золото
-res_gems,Purple Gems,Самоцветы
 res_food,Food,Еда
 res_wood,Wood,Дерево
 res_stone,Stone,Камень
 res_pop,Population,Население
 res_pop_d,Soldiers used and the limit. Build houses for more.,"Сколько солдат занято и сколько можно. Больше домов, больше места."
 res_gold_d,"Pays for everything. Mines, camp and captured districts bring it.","Нужно на всё. Дают шахты, лагерь и захваченные районы."
-res_gems_d,Rare. Knights and orc gear need them. Capture districts to get more.,Редкость. Нужны рыцарям и для оркской снаряги. Дают за захват районов.
 res_food_d,Feeds recruits. Build farms.,Кормит новобранцев. Строй фермы.
 res_wood_d,"For buildings, bows and catapults. Build lumberyards.","Для построек, луков и катапульт. Строй лесопилки."
 res_stone_d,For military buildings and armor. Build quarries.,Для военных построек и брони. Строй каменоломни.
@@ -186,9 +184,9 @@ obj_locked,Later,Позже
 stage_0,Clear the garrison,Разбей гарнизон
 stage_1,Hold the square,Удержи площадь
 stage_th_0,Break the gate,Сломай ворота
-stage_th_1,Beat ZAZI BAZAZI,Победи ZAZI BAZAZI
+stage_th_1,Beat MONACH,Победи MONACH
 stage_th_2,Destroy the hall,Разрушь ратушу
-bar_boss,ZAZI BAZAZI,ZAZI BAZAZI
+bar_boss,MONACH,MONACH
 bar_gate,Town gate,Ворота
 bar_hall,Orc town hall,Ратуша орков
 bar_hold,Hold: %s,Держись: %s
@@ -292,7 +290,7 @@ u_wargs,Wargs,Варги
 u_wargs_d,Fast and hungry.,Быстрые и голодные.
 u_troll,Troll,Тролль
 u_troll_d,Big. Hits several people at once.,Большой. Бьёт сразу нескольких.
-u_zazi,ZAZI BAZAZI,ZAZI BAZAZI
+u_zazi,MONACH,MONACH
 u_zazi_d,Orc boss of RIZHON. Angry since birth.,Орочий вожак RIZHON. Злой с рождения.
 b_camp,DYSON's Camp,Лагерь DYSON
 b_camp_d,Your base. New buildings go near it.,Твоя база. Строить можно рядом.
@@ -329,7 +327,7 @@ b_orc_tower_d,Shoots at your soldiers.,Стреляет по твоим солд
 b_gate,Town Gate,Ворота
 b_gate_d,The only way in. Knock with a catapult.,Другого входа нет. Стучать катапультой.
 b_orchall,Orc Town Hall,Ратуша орков
-b_orchall_d,ZAZI BAZAZI sleeps inside.,Внутри дрыхнет ZAZI BAZAZI.
+b_orchall_d,MONACH sleeps inside.,Внутри дрыхнет MONACH.
 d_farms,Farms,Фермы
 d_market,Market,Рынок
 d_townhall,Town Hall,Ратуша
@@ -337,7 +335,6 @@ err_gold,Not enough Gold,Не хватает золота
 err_food,Not enough Food,Не хватает еды
 err_wood,Not enough Wood,Не хватает дерева
 err_stone,Not enough Stone,Не хватает камня
-err_gems,Not enough Purple Gems,Не хватает самоцветов
 err_pop,"No room for more soldiers, build houses","Солдатам негде спать, строй дома"
 err_locked,Locked: capture the next district first,Закрыто: сначала захвати район
 err_locked_farms,Capture the Farms first,Сначала захвати Фермы
@@ -354,7 +351,7 @@ err_smithy,You need a Smithy,Нужна кузница
 toast_captured,%s captured!,Захвачено: %s!
 toast_counter,Counter-attack! Hold the ground,Контратака! Держи позицию
 toast_raid,Orc raid on your camp!,Орки идут на твой лагерь!
-toast_boss,"ZAZI BAZAZI woke up, and not in a good mood","ZAZI BAZAZI проснулся, и он не в духе"
+toast_boss,"MONACH woke up, and not in a good mood","MONACH проснулся, и он не в духе"
 toast_gate,The gate is down!,Ворота снесены!
 toast_trained,%s ready to fight,Готовы к бою: %s
 toast_built,%s built,Построено: %s
@@ -370,7 +367,7 @@ obj_farms,"Take the Farms, north of the river",Захвати Фермы к се
 obj_hold,Hold the ground: %s s,Удержи позицию: %s с
 obj_market,Take the Market,Захвати Рынок
 obj_gate,Break the town gate,Сломай ворота города
-obj_boss,Beat ZAZI BAZAZI,Победи ZAZI BAZAZI
+obj_boss,Beat MONACH,Победи MONACH
 obj_hall,Destroy the orc Town Hall,Разрушь ратушу орков
 obj_won,RIZHON is yours,RIZHON твой
 hint_title,Your odds,Шансы
@@ -400,7 +397,7 @@ tut_10,"Cross a ford north to the Farms. Kill the orcs, then hold the circle unt
 tut_11,DYSON grew stronger! Press the glowing Level button on top and pick a skill.,"DYSON стал сильнее! Жми светящуюся кнопку уровня сверху и выбери умение."
 tut_12,"Next is the Market. Archers help a lot, and Houses let you have more soldiers.","Дальше Рынок. Лучники очень помогут, а дома дадут место для солдат."
 tut_13,A wall guards the Town Hall. Build a Siege Yard and break the gate with catapults.,Ратушу закрывает стена. Построй осадный двор и сломай ворота катапультами.
-tut_14,"Beat ZAZI BAZAZI, then burn the Town Hall. R is the roar, Y heals your people.","Победи ZAZI BAZAZI и сожги Ратушу. R: боевой рёв, Y: лечение своих."
+tut_14,"Beat MONACH, then burn the Town Hall. R is the roar, Y heals your people.","Победи MONACH и сожги Ратушу. R: боевой рёв, Y: лечение своих."
 tut_1_t,"Tap DYSON to select him, or press Army to take everyone.","Коснись DYSON или жми «Армия», чтобы взять всех."
 tut_2_t,"Tap the ground to move there. Tap an orc to attack it.","Коснись земли: идти туда. Коснись орка: бить его."
 tut_3_t,Drag with one finger to look around. Pinch with two fingers to zoom.,"Води одним пальцем, чтобы осмотреться. Своди два пальца для масштаба."
@@ -408,3 +405,60 @@ tut_4_t,"Gold first. Press Builder, pick the Gold Mine, place it and press the t
 tut_9_t,"Press Army, then the crossed swords, then tap ground ahead. They fight everyone on the way.","Жми «Армия», потом мечи, потом коснись земли впереди. Они побьют всех по пути."
 menu_tutorial,Tutorial,Обучение
 gm_howto,How to play,Как играть
+hover_squad,"%s soldiers, health %s%%","Бойцов: %s, здоровье %s%%"
+hover_foes,"%s orcs, health %s%%","Орков: %s, здоровье %s%%"
+hover_one,Health %s%%,Здоровье %s%%
+hover_foe,"Orc, health %s%%","Орки, здоровье %s%%"
+isl_progress,Conquered %s of %s towns,Захвачено городов: %s из %s
+isl_left,Left in %s: %s,Осталось в %s: %s
+isl_next,Next: %s,Дальше: %s
+isl_all_done,The whole island is yours,Весь остров твой
+isl_held,Held by: %s,Хозяева: %s
+isl_yours,This town is yours,Этот город твой
+isl_orcs,orcs,орки
+isl_orcs_cyborgs,orcs and cyborgs,орки и киборги
+isl_cyborgs,cyborgs,киборги
+isl_aliens,aliens,пришельцы
+isl_unknown,nobody will say,никто не признаётся
+isl_districts,Districts taken: %s of %s,Взято районов: %s из %s
+isl_income,+%s gold every 10 seconds,+%s золота каждые 10 секунд
+isl_march,March,В поход
+isl_return,Return,Вернуться
+isl_visit,Visit,Навестить
+isl_first,Conquer %s first,Сначала захвати %s
+isl_after,After this demo,После этой демки
+isl_later,Later,Позже
+isl_camp,DYSON BELL's camp,Лагерь DYSON BELL
+isl_hint,"Drag to look around, wheel to zoom, click a town","Тяни карту, колесо меняет масштаб, клик по городу"
+isl_hint_t,"Drag to look around, pinch to zoom, tap a town","Тяни карту, два пальца меняют масштаб, коснись города"
+isl_rizhon_d,"A cold little orc town under the mountains. DYSON's war starts here.","Холодный городок орков под горами. Война DYSON начинается здесь."
+isl_amsterdam_d,"Canals, windmills and far more orcs. The snow is melting, their patience too.","Каналы, мельницы и гораздо больше орков. Снег тает, их терпение тоже."
+isl_bomboklat_d,"Orcs do the shouting, cyborgs run the furnaces. Nobody opens a window.","Орки кричат, киборги топят печи. Окна никто не открывает."
+isl_telka_d,"Iron domes in straight rows. The cyborgs measured everything twice.","Железные купола ровными рядами. Киборги всё измерили дважды."
+isl_yorkinshtak_d,"The far end of DIH. The houses here were not built, they grew.","Дальний край DIH. Дома здесь не строили, они выросли сами."
+isl_batyah_d,"A quiet port on the south coast. Ships come in, nobody asks why.","Тихий порт на южном берегу. Корабли приходят, никто не спрашивает зачем."
+d_farms2,East Farms,Фермы 2
+d_armybase,Army Base,База
+menu_map,Island map,Карта острова
+win_ring_d,"+25% gold income, DYSON hits harder and lives longer.","+25% дохода золота, DYSON бьёт сильнее и живёт дольше."
+b_orc_mill,Orc Windmill,Мельница орков
+b_orc_mill_d,"They grind flour, bones and each other's nerves.","Мелют муку, кости и нервы друг другу."
+b_orc_barracks,Orc Barracks,Казарма орков
+b_orc_barracks_d,Take the base and it will train your men.,"Захвати базу, и тут будут учиться твои."
+u_john,JOHN BLACK,JOHN BLACK
+u_john_d,Orc warlord of NEW AMSTERDAM. Never seen smiling.,Орочий полководец NEW AMSTERDAM. Улыбку никто не видел.
+obj_farms2,"Take the East Farms",Захвати вторые фермы на востоке
+obj_armybase,Take the Army Base,Захвати военную базу
+obj_farms_amsterdam,"Take the Farms, north-west over the canal",Захвати фермы за каналом на северо-западе
+obj_title_amsterdam,Conquest of NEW AMSTERDAM,Захват NEW AMSTERDAM
+stage_th_1_amsterdam,Beat JOHN BLACK,Победи JOHN BLACK
+bar_boss_amsterdam,JOHN BLACK,JOHN BLACK
+obj_boss_amsterdam,Beat JOHN BLACK,Победи JOHN BLACK
+obj_won_amsterdam,NEW AMSTERDAM is yours,NEW AMSTERDAM твой
+gm_restart_ask_amsterdam,Start NEW AMSTERDAM again? Unsaved progress is lost.,Начать NEW AMSTERDAM заново? Всё несохранённое пропадёт.
+win_title_amsterdam,NEW AMSTERDAM IS YOURS,NEW AMSTERDAM ТВОЙ
+win_text_amsterdam,"The canals are quiet, the big hall is yours. Two towns down, three to go.","На каналах тишина, большая ратуша твоя. Два города есть, осталось три."
+win_reward_amsterdam,Special item: RING OF JU,Особый предмет: RING OF JU
+toast_boss_amsterdam,JOHN BLACK is here. He brought no friends. He has none.,JOHN BLACK здесь. Друзей не привёл. У него их нет.
+b_orchall_d_amsterdam,JOHN BLACK rules from here.,Отсюда правит JOHN BLACK.
+b_humanhall_d_amsterdam,The heart of your NEW AMSTERDAM. Trains every squad.,Сердце твоего NEW AMSTERDAM. Обучает любые отряды.

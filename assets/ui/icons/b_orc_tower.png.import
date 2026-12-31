@@ -15,10 +15,10 @@ dest_files=["res://.godot/imported/b_orc_tower.png-48ac7fcb4fd2df5fe43b5a7daa2ff
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -19,7 +19,7 @@ func _ready() -> void:
 
 func _on_fx(kind: String, p: Vector2, d: Dictionary) -> void:
 	if kind == "income" and floats.size() < 40:
-		var c: Color = {"gold": Color(1, 0.84, 0.36), "food": Color(0.93, 0.72, 0.45), "wood": Color(0.80, 0.62, 0.42), "stone": Color(0.85, 0.88, 0.92), "gems": Color(0.78, 0.55, 1.0)}[d.res]
+		var c: Color = {"gold": Color(1, 0.84, 0.36), "food": Color(0.93, 0.72, 0.45), "wood": Color(0.80, 0.62, 0.42), "stone": Color(0.85, 0.88, 0.92)}[d.res]
 		floats.append({"p": p + Vector2(0, 16 * floats.size() % 3), "text": "+%d" % d.n, "col": c, "t": 0.0})
 	elif kind == "stuck":
 		if stuck.size() > 90:
@@ -79,7 +79,7 @@ func _draw() -> void:
 			if (on and (f < 0.995 or s.size0 == 1) or f < 0.995 and s.combat > 0.0) and view.has_point(u.pos):
 				var p := u.prev.lerp(u.pos, battle.alpha)
 				var big: float = Defs.UNITS[u.kind].get("scale", 1.0)
-				_bar(p + Vector2(0, -50.0 * big), 22.0 * big, f, u.team)
+				_bar(p + Vector2(0, (-50.0 if big < 1.5 else -72.0) * big), 22.0 * big, f, u.team)
 	for b: Sim.Bld in sim.buildings.values():
 		if not view.has_point(b.pos) or b.hp <= 0.0:
 			continue

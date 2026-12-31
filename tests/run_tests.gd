@@ -438,6 +438,8 @@ func test_town_hall_and_after() -> void:
 	eq(s.objective()[0], "obj_won", "objective")
 	_sane(s)
 	var hall := bld(s, "humanhall")
+	kill(s, func(u: Object) -> bool: return u.kind == "knights")      # room for new men
+	s._recount()
 	for k: String in ["footmen", "catapult"]:
 		s.cmd({"t": "train", "b": hall.id, "kind": k})
 	kill(s, func(u: Object) -> bool: return u.kind in ["dyson", "v_builder"])
@@ -612,6 +614,43 @@ func test_random_orders() -> void:
 		if i % 40 == 0:
 			_sane(s)
 	round_trip(s, "random orders")
+
+
+# ---------------------------------------------------------------- the second town
+
+func test_second_town() -> void:
+	var c := {"level": 5, "xp": 720, "points": 2, "tree": {"war1": true}, "gear": {"blades": true}, "items": {"yablaka": 1}, "taken": ["rizhon"]}
+	var s: Object = load("res://sim/sim.gd").new("normal", {}, "amsterdam", c)
+	eq(s.town, "amsterdam", "town")
+	eq(s.level, 5, "level carried")
+	eq(s.reserves.size(), 2, "two squads march along")
+	ok(s.income.gold >= 10, "RIZHON pays tribute")
+	eq(s.current_district(), "farms", "first district")
+	# Every garrison and yard can be reached from the camp through the gate or the bridges.
+	for d: String in Defs.DISTRICT_ORDER.slice(0, -1):
+		var ids := army(s, ["knights", "knights", "knights"], Defs.CAMP_POS + Vector2(0, -230))
+		kill(s, func(u: Object) -> bool: return u.team == 1)
+		s.ai.gold = 0.0
+		s.cmd({"t": "move", "ids": ids, "pos": Defs.DISTRICTS[d].pos + Vector2(0, 60)})
+		ok(run(s, 150.0, func() -> bool: return s.stage[d] == 2), d + " falls")
+	eq(s.objective()[0], "obj_gate", "gate next")
+	round_trip(s, "second town")
+	kill(s, func(u: Object) -> bool: return u.team == 1)
+	var ids := army(s, ["knights", "knights", "pikemen", "pikemen", "knights", "knights", "pikemen", "pikemen"], Defs.GATE_POS + Vector2(0, 260))
+	s.ai.gold = 0.0
+	s.cmd({"t": "attack", "ids": ids, "b": bld(s, "orchall").id})
+	ok(run(s, 120.0, func() -> bool: return s.stage.townhall == 1), "gate falls")
+	s._wake_boss()
+	ok(squad(s, "john") != null, "JOHN BLACK fights here")
+	kill(s, func(u: Object) -> bool: return u.kind == "john")
+	ok(run(s, 3.0, func() -> bool: return s.stage.townhall == 2), "boss falls")
+	s._hurt_building(bld(s, "orchall"), 99999.0, Defs.HALL_POS)
+	run(s, 9.0)
+	s.finish_town()
+	eq(s.state, "won", "won")
+	ok(s.items.has("ring"), "RING OF JU")
+	round_trip(s, "second town won")
+	load("res://sim/sim.gd").new()                       # back to RIZHON for the other tests
 
 
 # ---------------------------------------------------------------- performance

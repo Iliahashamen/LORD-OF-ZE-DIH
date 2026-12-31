@@ -43,6 +43,9 @@ func put(s: Dictionary) -> void:
 	if g != _sig:
 		_sig = g
 		queue_redraw()
+	if _hover and not get_global_rect().has_point(get_global_mouse_position()):
+		_hover = false
+		queue_redraw()
 	if _hover and not s.is_empty():
 		tip_wanted.emit(self, true)
 

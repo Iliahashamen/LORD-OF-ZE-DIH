@@ -14,7 +14,7 @@ func setup(unit: Sim.Unit) -> void:
 	texture = sheet.tex
 	centered = false
 	region_enabled = true
-	_base = Defs.UNITS[u.kind].get("scale", 1.0)
+	_base = Defs.UNITS[u.kind].get("scale", 1.0) / sheet.res
 	offset = -sheet.foot
 	scale = Vector2.ONE * _base
 	modulate = Color.WHITE

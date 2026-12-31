@@ -8,6 +8,8 @@ func _ready() -> void:
 	out = a[0]
 	DirAccess.make_dir_recursive_absolute(out)
 	Game.settings.master = 0.0
+	if OS.has_environment("TOWN"):
+		Game.town = OS.get_environment("TOWN")
 	b = load("res://view/battle.tscn").instantiate()
 	add_child(b)
 	await _wait(0.6)
@@ -26,8 +28,24 @@ func _ready() -> void:
 			b.focus(Defs.CAMP_POS + Vector2(0, -120))
 			await _wait(1.0)
 			await shot("camp_near")
+		"town":                                # every district of the chosen town, then the whole of it
+			await shot("camp")
+			b.cam.zoom_goal = 0.75
+			for d: String in Defs.DISTRICT_ORDER:
+				b.focus(Defs.DISTRICTS[d].pos)
+				await _wait(0.6)
+				await shot(d)
+			b.focus(Defs.GATE_POS)
+			await shot("gate")
+			b.cam.zoom_goal = 0.28
+			b.focus(Defs.MAP / 2.0)
+			await _wait(0.8)
+			await shot("all")
+			b.hud.open_map()
+			await _wait(1.5)
+			await shot("island")
 		"fight":
-			b.sim.res.gold = 9000; b.sim.res.food = 5000; b.sim.res.wood = 5000; b.sim.res.stone = 5000; b.sim.res.gems = 50
+			b.sim.res.gold = 9000; b.sim.res.food = 5000; b.sim.res.wood = 5000; b.sim.res.stone = 5000
 			for q: Array in [["goldmine", -330, -60], ["barracks", 300, -40], ["archery", 330, 130], ["house", -190, 150], ["farm", -400, 120], ["house", 130, 170], ["quarry", 480, -30], ["lumberyard", -480, -190]]:
 				b.sim.cmd({"t": "place", "kind": q[0], "pos": Defs.CAMP_POS + Vector2(q[1], q[2])})
 			run(1.0)

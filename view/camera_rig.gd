@@ -2,7 +2,7 @@ class_name CameraRig
 extends Camera2D
 ## Fixed 3/4 camera. It moves only on keys, drag, pinch, minimap or an explicit focus, never by itself.
 
-const ZOOM_MIN := 0.65
+const ZOOM_MIN := 0.28
 const ZOOM_MAX := 1.65
 const STEP := 0.12
 const PAN_SPEED := 900.0
@@ -43,6 +43,7 @@ func _process(dt: float) -> void:
 		position = position.lerp(goal, 1.0 - exp(-7.0 * dt))
 		if position.distance_to(goal) < 2.0:
 			goal = Vector2.INF
+	zoom_goal = maxf(zoom_goal, zoom_min())
 	if zoom.x != zoom_goal:
 		zoom = Vector2.ONE * move_toward(zoom.x, zoom_goal, 1.4 * dt)
 	position = clamped(position)
@@ -75,6 +76,12 @@ func _notification(what: int) -> void:
 		_held.clear()
 
 
+## As far out as the whole width of the map, never past its edge.
+func zoom_min() -> float:
+	var v := get_viewport_rect().size
+	return clampf(maxf(v.x / bounds.size.x, (v.y - margin_top - margin_bottom) / bounds.size.y), ZOOM_MIN, 1.0)
+
+
 func clamped(p: Vector2) -> Vector2:
 	var half := get_viewport_rect().size * 0.5 / zoom.x
 	var lo := bounds.position + half - Vector2(0, margin_top / zoom.x)
@@ -91,7 +98,7 @@ func wheel(dir: float, factor: float) -> void:
 	if absf(factor) < WHEEL_DEAD or _wheel_t > 0.0:
 		return
 	_wheel_t = WHEEL_GAP
-	zoom_goal = clampf(zoom_goal + STEP * dir, ZOOM_MIN, ZOOM_MAX)
+	zoom_goal = clampf(zoom_goal * (1.0 + STEP * dir), zoom_min(), ZOOM_MAX)
 
 
 ## A finger resting on the pad must not zoom: the first 4 % are swallowed, after that the zoom follows the fingers.
@@ -107,7 +114,7 @@ func pinch(factor: float) -> void:
 		factor = 1.0 + (_pinch - 1.0) * 0.5
 	_pinch = 1.0
 	_pinch_t = now
-	zoom_goal = clampf(zoom.x * factor, ZOOM_MIN, ZOOM_MAX)
+	zoom_goal = clampf(zoom.x * factor, zoom_min(), ZOOM_MAX)
 	zoom = Vector2.ONE * zoom_goal
 	position = clamped(position)
 

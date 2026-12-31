@@ -3,27 +3,35 @@ extends SceneTree
 const S := 8.0
 
 func _initialize() -> void:
+	for t: String in Defs.CAMPAIGN:
+		Defs.use_town(t)
+		_bake("" if t == "rizhon" else "_" + t)
+	quit()
+
+
+func _bake(end: String) -> void:
 	var w := int(Defs.MAP.x / S)
 	var h := int(Defs.MAP.y / S)
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	var mini_img := Image.create(w / 2, h / 2, false, Image.FORMAT_RGB8)
-	var n := FastNoiseLite.new()
-	n.seed = 7
-	n.frequency = 0.0022
+	var n := MapRizhon.noise()
+	var yards: Array = [[Defs.CAMP_POS + Vector2(0, -30), 250.0], [Defs.HALL_POS + Vector2(0, 180), 330.0]]
+	for d: String in Defs.DISTRICT_ORDER.slice(0, -1):
+		yards.append([Defs.DISTRICTS[d].pos + Vector2(0, -110 if d == "farms" else -70), 190.0 if d.begins_with("farms") else 270.0])
 	for y in h:
 		for x in w:
 			var p := Vector2(x + 0.5, y + 0.5) * S
 			var road := 1.0 - smoothstep(26.0, 62.0, MapRizhon.road_dist(p))
-			for c: Array in [[Defs.CAMP_POS + Vector2(0, -30), 250.0], [Vector2(1600, 3010), 190.0], [Vector2(1600, 1990), 270.0], [Vector2(1600, 700), 330.0]]:
+			for c: Array in yards:
 				road = maxf(road, 0.85 * (1.0 - smoothstep(c[1] * 0.35, c[1], p.distance_to(c[0]))))
-			var ice := 1.0 - smoothstep(Defs.RIVER_H * 0.5 - 8.0, Defs.RIVER_H * 0.5 + 14.0, absf(p.y - MapRizhon.river_y(p.x)))
+			var ice := 1.0 - smoothstep(Defs.RIVER_H * 0.5 - 8.0, Defs.RIVER_H * 0.5 + 14.0, MapRizhon.river_dist(p))
 			var field := 0.0
 			for f: Rect2 in MapRizhon.FIELDS:
 				var q := Vector2(maxf(maxf(f.position.x - p.x, p.x - f.end.x), 0.0), maxf(maxf(f.position.y - p.y, p.y - f.end.y), 0.0)).length()
 				field = maxf(field, 1.0 - smoothstep(0.0, 14.0, q))
 			var rock := 1.0 - smoothstep(-40.0, 70.0, MapRizhon.edge(p, n))
 			img.set_pixel(x, y, Color(road, field, ice, rock))
-	img.save_png("res://assets/terrain/mask.png")
+	img.save_png("res://assets/terrain/mask%s.png" % end)
 	var decor: Array = MapRizhon.build().decor
 	for y in h / 2:
 		for x in w / 2:
@@ -39,5 +47,4 @@ func _initialize() -> void:
 	for x in range(int(Defs.WALL_X0 / 16), int(Defs.WALL_X1 / 16)):
 		for k in 3:
 			mini_img.set_pixel(x, int(Defs.WALL_Y / 16) + k - 2, Color(0.25, 0.25, 0.29))
-	mini_img.save_png("res://assets/terrain/minimap.png")
-	quit()
+	mini_img.save_png("res://assets/terrain/minimap%s.png" % end)

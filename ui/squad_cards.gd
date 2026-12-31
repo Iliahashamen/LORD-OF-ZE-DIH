@@ -23,6 +23,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_exited.connect(func() -> void:
 		_hover = -1
+		hud.card_tip({})
 		queue_redraw())
 
 

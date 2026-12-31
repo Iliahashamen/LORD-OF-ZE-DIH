@@ -2,10 +2,13 @@ extends Node
 ## App state: settings, scene flow, saves.
 
 const SETTINGS_PATH := "user://settings.json"
+const CAMPAIGN_PATH := "user://campaign.json"
 const SAVE_DIR := "user://saves/"
 
 var settings := {"locale": "en", "master": 0.8, "music": 0.6, "sfx": 0.8, "difficulty": "normal", "fullscreen": false, "reduced_motion": false}
 var pending_load: Dictionary = {}   # snapshot for the next battle scene, empty means new game
+var town := "rizhon"            # town of the current or next battle
+var campaign := {"taken": {}, "progress": {}}   # taken: town -> what DYSON carries on; progress: town -> districts
 var battle: Node = null             # the running battle scene (view/battle.gd) or null
 
 
@@ -17,6 +20,9 @@ func _ready() -> void:
 			if d.has(k) and typeof(d[k]) == typeof(settings[k]):
 				settings[k] = d[k]
 	TranslationServer.set_locale(settings.locale)
+	var c: Variant = _read(CAMPAIGN_PATH)
+	if c is Dictionary and c.get("taken") is Dictionary and c.get("progress") is Dictionary:
+		campaign = c
 
 
 func set_setting(key: String, value: Variant) -> void:
@@ -32,11 +38,82 @@ func set_setting(key: String, value: Variant) -> void:
 
 func new_game() -> void:
 	pending_load = {}
+	town = "rizhon"
+	campaign = {"taken": {}, "progress": {}, "since": Time.get_datetime_string_from_system(false, true)}
+	_write(CAMPAIGN_PATH, campaign)
 	goto("res://intro/intro.tscn")
 
 
 func start_battle() -> void:
 	goto("res://view/battle.tscn")
+
+
+# ---------------------------------------------------------------- campaign
+
+func conquered(sim: Sim) -> void:
+	var got: Array = sim.taken.duplicate()
+	if not got.has(sim.town):
+		got.append(sim.town)
+	campaign.taken[sim.town] = {"level": sim.level, "xp": sim.xp, "points": sim.points, "tree": sim.tree, "gear": sim.gear, "items": sim.items, "taken": got}
+	note_progress(sim)
+	_save_as.call_deferred("town_" + sim.town)
+
+
+func _save_as(slot: String) -> void:
+	save_game(slot)
+
+
+func note_progress(sim: Sim) -> void:
+	campaign.progress[sim.town] = sim.captured.duplicate()
+	_write(CAMPAIGN_PATH, campaign)
+
+
+## What DYSON brings into a town: everything from the last town taken before it.
+func carry(t: String) -> Dictionary:
+	var out := {}
+	for q: String in Defs.CAMPAIGN:
+		if q == t:
+			break
+		if campaign.taken.has(q):
+			out = (campaign.taken[q] as Dictionary).duplicate(true)
+	for k: String in ["level", "xp", "points"]:
+		if out.has(k):
+			out[k] = int(out[k])            # JSON gives floats
+	return out
+
+
+## For IslandMap.setup().
+func map_state() -> Dictionary:
+	var out := {}
+	for t: String in Defs.CAMPAIGN:
+		var def: Dictionary = Defs.TOWNS[t]
+		var got: Array = campaign.progress.get(t, [])
+		if battle != null and battle.sim.town == t:
+			got = battle.sim.captured
+		var ds: Array = []
+		for d: String in def.order:
+			ds.append(["d_" + d, got.has(d)])
+		out[t] = {"status": "taken" if campaign.taken.has(t) else "open", "done": got.size(), "total": def.order.size(), "districts": ds, "income": def.tribute}
+	return {"towns": out, "here": town if battle != null else ""}
+
+
+## Go to a town: back to the saved town if there is one, else a fresh battle.
+func march(t: String) -> void:
+	var slot := ""
+	var when := str(campaign.get("since", ""))     # saves of an older campaign do not count
+	for s: String in ["town_" + t, "auto", "quick", "1", "2", "3"]:
+		var i := save_info(s)
+		if not i.is_empty() and i.town == t and str(i.when) >= when:
+			when = i.when
+			slot = s
+	if slot != "" and load_game(slot):
+		return
+	town = t
+	pending_load = {}
+	if t == "rizhon":
+		goto("res://intro/intro.tscn")
+	else:
+		start_battle()
 
 
 func to_menu() -> void:
@@ -62,6 +139,7 @@ func load_game(slot: String) -> bool:
 	if not d is Dictionary or int(d.get("version", 0)) != 1 or not d.has("raw"):
 		return false
 	pending_load = d
+	town = d.get("town", "rizhon")
 	start_battle()
 	return true
 
@@ -71,7 +149,7 @@ func save_info(slot: String) -> Dictionary:
 	var d: Variant = _read(SAVE_DIR + slot + ".json")
 	if not d is Dictionary or not d.has("version"):
 		return {}
-	return {"when": d.get("when", ""), "time": float(d.tick) * Defs.TICK, "captured": d.captured}
+	return {"when": d.get("when", ""), "town": d.get("town", "rizhon"), "time": float(d.tick) * Defs.TICK, "captured": d.captured}
 
 
 func latest_slot() -> String:
@@ -79,7 +157,7 @@ func latest_slot() -> String:
 	var when := ""
 	for s: String in ["auto", "quick", "1", "2", "3"]:
 		var i := save_info(s)
-		if not i.is_empty() and str(i.when) > when:
+		if not i.is_empty() and str(i.when) >= when:
 			when = i.when
 			best = s
 	return best

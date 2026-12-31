@@ -62,7 +62,7 @@ static func slots(mode: String, done: Callable) -> UiDialog:
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if not i.is_empty():
 			l.add_theme_color_override("font_color", UiTheme.TEXT)
-			l.say("slot_info", [str(i.when).substr(0, 16), (i.captured as Array).size()])
+			l.say("slot_info", [IslandMap.NAMES[i.town], str(i.when).substr(5, 11), (i.captured as Array).size(), Defs.TOWNS[i.town].order.size()])
 		elif mode == "load":
 			b.disabled = true
 		b.pressed.connect(func() -> void:
@@ -121,7 +121,7 @@ static func controls() -> UiDialog:
 	var d := UiDialog.new("set_controls", 700)
 	d.body.add_theme_constant_override("separation", 1)
 	for c: Array in [["ctl_pan", "@ctl_pan_k"], ["ctl_zoom", "@ctl_zoom_k"], ["ctl_select", "@ctl_select_k"], ["ctl_order", "@ctl_order_k"],
-			["ctl_amove", "F"], ["ctl_hold", "H"], ["ctl_stop", "X"], ["ctl_roar", "R"], ["ctl_yab", "Y"], ["ctl_build", "B"],
+			["ctl_amove", "F"], ["ctl_hold", "H"], ["ctl_stop", "X"], ["ctl_roar", "R"], ["ctl_yab", "Y"], ["ctl_build", "B"], ["menu_map", "M"],
 			["ctl_groups", "@ctl_groups_k"], ["ctl_pause", "@ctl_pause_k"], ["ctl_save", "F5, F9"], ["ctl_menu", "Esc"]]:
 		var v := UiTheme.label("", 18, UiTheme.GOLD)
 		if String(c[1]).begins_with("@"):
@@ -171,7 +171,7 @@ static func sandbox() -> UiDialog:
 	d.body.add_child(UiTheme.para("sandbox_text", 17, UiTheme.MUTED))
 	d.section("sandbox_factions")
 	d.body.add_child(_lock_grid([["helm", "fac_humans", "lock_after_demo"], ["skull", "fac_orcs", "lock_after_demo"],
-		["gear", "fac_cyborgs", "lock_town3"], ["res_gems", "fac_aliens", "lock_town5"]], 4))
+		["gear", "fac_cyborgs", "lock_town3"], ["star", "fac_aliens", "lock_town5"]], 4))
 	d.section("sandbox_towns")
 	d.body.add_child(_lock_grid([["hall", "RIZHON", "lock_after_demo"], ["gate", "NEW AMSTERDAM", "lock_town2"], ["b_smithy", "town_3", "lock_town3"],
 		["gear", "town_4", "lock_town4"], ["crown", "town_5", "lock_town5"]], 5))

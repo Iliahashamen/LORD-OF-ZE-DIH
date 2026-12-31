@@ -1,5 +1,5 @@
 extends SceneTree
-## Plays RIZHON headless through the public command API, at a human pace: one decision every few seconds.
+## Plays a town (TOWN=amsterdam; FRESH=1 without the hero of RIZHON) headless through the public command API, at a human pace: one decision every few seconds.
 ## godot --headless --path . -s tests/bot.gd -- <good|poor|idle> <difficulty> [max minutes] [seed] [log]
 ##   good  steady economy, mixed army, waits until the odds look right, pulls back to regroup, defends the camp
 ##   poor  slow, few mines, footmen mostly, attacks too early, notices trouble late, never upgrades
@@ -16,7 +16,7 @@ var push_size := 0
 var rest_until := 0.0
 var order_at := 0.0
 var defended := -99.0
-var retreats := {"farms": 0, "market": 0, "townhall": 0}
+var retreats := {"farms": 0, "farms2": 0, "market": 0, "armybase": 0, "townhall": 0}
 var taken := {}
 var low_camp := 1.0
 var extra := {"wood": 0, "stone": 0}
@@ -67,16 +67,15 @@ func _center(ids: Array) -> Vector2:
 
 
 func _rally() -> Vector2:
-	if sim.captured.has("market"):
-		return Defs.DISTRICTS.market.pos + Vector2(0, 60)
-	if sim.captured.has("farms"):
-		return Defs.DISTRICTS.farms.pos + Vector2(0, 40)
+	for d: String in ["armybase", "market", "farms2", "farms"]:
+		if sim.captured.has(d) and (sim.stage.get("armybase", 0) == 2 or d != "farms2"):
+			return Defs.DISTRICTS[d].pos + Vector2(0, 60)
 	return Defs.CAMP_POS + Vector2(0, -230)
 
 
 func _threat() -> Object:
 	for u: Object in sim.units:
-		if u.team == 1 and (u.pos.distance_to(Defs.CAMP_POS) < 700.0 or sim.captured.has("farms") and u.pos.distance_to(Defs.DISTRICTS.farms.pos) < 300.0):
+		if u.team == 1 and (u.pos.distance_to(Defs.CAMP_POS) < 700.0 or sim.captured.any(func(d: String) -> bool: return u.pos.distance_to(Defs.DISTRICTS[d].pos) < 300.0)):
 			return u
 	return null
 
@@ -139,7 +138,7 @@ func _war(t: float) -> void:
 		return
 	var n := _count(ids)
 	var foe := _threat()
-	if foe != null and t - defended > (8.0 if mode == "good" else 25.0) and (not pushing or mode == "good" and _center(ids).y > 2600.0):
+	if foe != null and t - defended > (8.0 if mode == "good" else 25.0) and (not pushing or mode == "good" and _center(ids).y > Defs.MAP.y - 2000.0):
 		defended = t
 		sim.cmd({"t": "attack_move", "ids": ids, "pos": foe.pos})
 		return
@@ -155,7 +154,7 @@ func _war(t: float) -> void:
 	var d: String = sim.current_district()
 	if d == "":
 		return
-	var need: Dictionary = {"farms": 30, "market": 58, "townhall": 105} if mode == "good" else {"farms": 28, "market": 40, "townhall": 60 + 20 * mini(4, retreats.townhall)}
+	var need: Dictionary = {"farms": 30, "farms2": 40, "market": 58, "armybase": 75, "townhall": 105} if mode == "good" else {"farms": 28, "farms2": 34, "market": 40, "armybase": 50, "townhall": 60 + 20 * mini(4, retreats.townhall)}
 	if not pushing:
 		var ready: bool = n >= need[d] or n >= sim.pop_cap - 14 and plan.is_empty()
 		if mode == "good" and d != "farms" and sim.power_hint(d) == "hint_weak" and n < sim.pop_cap - 14:
@@ -198,7 +197,9 @@ func _run() -> void:
 	var diff := args[1] if args.size() > 1 else "normal"
 	var limit := (float(args[2]) if args.size() > 2 else 45.0) * 60.0
 	var talk := args.size() > 4
-	sim = load("res://sim/sim.gd").new(diff)
+	var town := OS.get_environment("TOWN") if OS.has_environment("TOWN") else "rizhon"
+	var carry := {} if town == "rizhon" or OS.has_environment("FRESH") else {"level": 6, "xp": 0, "points": 1, "tree": {"war1": true, "rul1": true, "war2": true, "cmd1": true}, "gear": {"blades": true, "mail": true}, "items": {"yablaka": 1}, "taken": ["rizhon"]}
+	sim = load("res://sim/sim.gd").new(diff, {}, town, carry)
 	if args.size() > 3:
 		sim.rng.seed = int(args[3])
 	plan = {"good": ["goldmine", "barracks", "lumberyard", "house", "goldmine", "farm", "archery", "house", "goldmine", "house", "quarry", "house", "goldmine", "siegeyard", "house", "smithy", "house"],

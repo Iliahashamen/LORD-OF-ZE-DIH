@@ -60,9 +60,10 @@ var _rise_t := -1.0
 
 func _ready() -> void:
 	Game.battle = self
-	sim = Sim.new(Game.settings.difficulty, Game.pending_load)
+	sim = Sim.new(Game.settings.difficulty, Game.pending_load, Game.town, Game.carry(Game.town))
 	Game.pending_load = {}
-	minimap_tex = load("res://assets/terrain/minimap.png")
+	Game.town = sim.town
+	minimap_tex = load("res://assets/terrain/minimap%s.png" % _suffix())
 	cam = CameraRig.new()
 	_build_world()
 	add_child(cam)
@@ -74,7 +75,10 @@ func _ready() -> void:
 	_margins()
 	_open_view()
 	Bus.finale_started.connect(_finale)
-	Bus.district_captured.connect(func(_d: String) -> void: _save_t = 1.0)
+	Bus.district_captured.connect(func(_d: String) -> void:
+		_save_t = 1.0
+		Game.note_progress(sim))
+	Bus.town_captured.connect(func() -> void: Game.conquered(sim))
 	_play("calm")
 	_make_cursors()
 
@@ -126,13 +130,16 @@ func _build_world() -> void:
 	m.shader = load("res://view/ground.gdshader")
 	for k: String in ["snow", "dirt", "rock", "ice", "field"]:
 		m.set_shader_parameter(k, load("res://assets/terrain/%s.png" % k))
-	m.set_shader_parameter("mask", load("res://assets/terrain/mask.png"))
+	m.set_shader_parameter("mask", load("res://assets/terrain/mask%s.png" % _suffix()))
+	m.set_shader_parameter("map_size", Defs.MAP)
+	m.set_shader_parameter("thaw", float(Defs.TOWNS[sim.town].thaw))
 	g.material = m
 	add_child(g)
 	var under := Node2D.new()
 	add_child(under)
-	for x: float in Defs.FORDS:
-		_static(under, Sprites.building("bridge"), Vector2(x, MapRizhon.river_y(x)))
+	for i in Defs.RIVERS.size():
+		for x: float in Defs.RIVERS[i].fords:
+			_static(under, Sprites.building("bridge"), Vector2(x, MapRizhon.river_y(x, i)))
 	_marks = preload("res://view/marks.gd").new()
 	_marks.battle = self
 	add_child(_marks)
@@ -169,6 +176,10 @@ func _build_world() -> void:
 		_world.add_child(f)
 
 
+func _suffix() -> String:
+	return "" if sim.town == "rizhon" else "_" + sim.town
+
+
 func _static(parent: Node2D, info: Dictionary, p: Vector2) -> Sprite2D:
 	var s := Sprite2D.new()
 	s.texture = info.tex
@@ -193,8 +204,10 @@ func _build_wall() -> void:
 			s.region_rect = Rect2(0, 0, w, h)
 			x += w
 	var t := Sprites.building("walltower")
-	for x: float in [Defs.WALL_X0, 860.0, 1160.0, 2040.0, 2340.0, Defs.WALL_X1]:
-		_static(_world, t, Vector2(x, Defs.WALL_Y + 4.0))
+	for side in 2:
+		var x := Defs.WALL_X0 if side == 0 else Defs.WALL_X1
+		for i in int(round((absf(x - Defs.GATE_POS.x) - 440.0) / 300.0)) + 1:
+			_static(_world, t, Vector2(x + (300.0 if side == 0 else -300.0) * i, Defs.WALL_Y + 4.0))
 	if sim.gate_hp <= 0.0:
 		_static(_world, Sprites.building("gate_broken"), Defs.GATE_POS)
 

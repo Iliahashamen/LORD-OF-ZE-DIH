@@ -10,7 +10,8 @@ const PICS := ["m:left", "m:right", "m:wheel", "b_goldmine", "b_barracks", "swor
 ## Steps that take minutes. "Got it" folds the card away until the goal is reached.
 const LONG := [10, 12, 13, 14]
 const FINGER := [1, 2, 3, 4, 9]
-const SPOT := Defs.CAMP_POS + Vector2(330, 150)
+static var SPOT: Vector2:
+	get: return Defs.CAMP_POS + Vector2(330, 150)
 
 var hud: Hud
 var step := 1
@@ -81,6 +82,8 @@ func _init() -> void:
 	if d is Dictionary:
 		_done = bool(d.get("done", false))
 		step = clampi(int(d.get("step", 1)), 1, STEPS)
+	if Defs.TOWN != "rizhon":
+		_done = true                    # one town is enough school
 	visible = not _done
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 5)
@@ -133,6 +136,8 @@ func _ready() -> void:
 
 func _process(_dt: float) -> void:
 	_ptr.queue_redraw()
+	if visible and str(hud._sv("state", "")) == "won":
+		visible = false                  # nothing left to teach in a taken town
 
 
 func _show() -> void:

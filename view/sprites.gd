@@ -9,7 +9,7 @@ static var _d := {}
 static func unit(name: String) -> Dictionary:
 	if not _u.has(name):
 		var d: Dictionary = _json("res://assets/units/%s.json" % name)
-		_u[name] = {"tex": load("res://assets/units/%s.png" % name), "cell": Vector2(d.cell[0], d.cell[1]), "foot": Vector2(d.foot[0], d.foot[1]), "anims": d.anims}
+		_u[name] = {"tex": load("res://assets/units/%s.png" % name), "cell": Vector2(d.cell[0], d.cell[1]), "foot": Vector2(d.foot[0], d.foot[1]), "anims": d.anims, "res": float(d.get("res", 1.0))}
 	return _u[name]
 
 

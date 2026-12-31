@@ -17,7 +17,7 @@ const ICONS := "res://assets/ui/icons/"
 const UNIT_ICON := {
 	"dyson": "crown", "v_builder": "build", "v_archer": "bow", "v_tank": "hold", "v_sword": "sword", "v_spear": "sword",
 	"v_axe": "axe", "v_healer": "cross", "v_farmer": "b_farm", "v_lumber": "axe", "v_miner": "b_quarry",
-	"footmen": "sword", "archers": "bow", "pikemen": "hold", "knights": "knight", "catapult": "catapult", "zazi": "skull",
+	"footmen": "sword", "archers": "bow", "pikemen": "hold", "knights": "knight", "catapult": "catapult", "zazi": "skull", "john": "skull",
 }
 const NODE_ICON := {
 	"cmd1": "horn", "cmd2": "camp", "cmd3": "roar", "war1": "heart", "war2": "sword", "war3": "crown",
@@ -78,6 +78,11 @@ static func sfx(name: String) -> void:
 ## Translate with arguments. Arguments starting with "@" are keys too.
 static func t(key: String, args: Array = []) -> String:
 	var s := String(TranslationServer.translate(key))
+	if Defs.TOWN != "rizhon" and Game.battle != null:          # some lines name the town or its boss
+		var own := key + "_" + Defs.TOWN
+		var q := String(TranslationServer.translate(own))
+		if q != own:
+			s = q
 	if args.is_empty() or s.count("%s") != args.size():
 		return s
 	var a: Array = []

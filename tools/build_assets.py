@@ -561,6 +561,19 @@ def orc_hut():
     b = Bld(s); y = b.y; b.put(banner(RED, 62, (24, 17), 1, 9), 90, y + 5).put(spikes(3, 11).scale(.8), 12, y + 8); return b.done(60)
 
 
+def orc_barracks():
+    s = house_of("T_barracks/*light*", (22, 684, 244, 972), *R_BARR, width=162, roof_rgb=(74, 52, 48), sat=.38, wall=(.80, .76, .76), amt=.30, seed=52)
+    b = Bld(s); y = b.y; b.put(banner(RED, 78, (32, 23), 1, 2), 150, y - 58, True); b.put(drape(RED, 13, 34, 1), 27, y - 28).put(drape(RED, 13, 34, 1), 84, y - 28)
+    b.put(rack(), 122, y + 4).put(spikes(4, 5), -6, y + 9).put(spikes(3, 8).scale(.9), 176, y + 9); return b.done(84)
+
+
+def orc_mill():
+    """Windmill of NEW AMSTERDAM, sails still (farms never move)."""
+    a = np.asarray(Image.open(HAND + "/buildings/reiner_ready/windmill.png").convert("RGBA"), np.float32); al = (a[..., 3] > 128) & (a[..., :3].sum(2) > 60)
+    s = biggest(Spr(a[..., :3].copy(), al.astype(np.float32))).scale(1.3); s.c = grade(s.c, .55, (.88, .86, .88)); s = cast(snowy(s, 23, .35, 2), .10, .5)
+    b = Bld(s); y = b.y; b.put(banner(RED, 62, (24, 17), 1, 9), 178, y + 2).put(snowy(prop("sack").scale(.6), 4), 40, y + 8); return b.done(70)
+
+
 def orc_market():
     s = key(src("T_market_place/*"), (268, 10, 500, 226)); s.c = grade(s.c, .42, (.72, .66, .63)); s = snowy(s, 151, .75).trim()
     s2 = key(src("T_market_place/*"), (536, 562, 760, 756)); s2.c = grade(s2.c, .42, (.72, .66, .63))
@@ -687,7 +700,7 @@ def flag(team):
 
 
 HUMAN = {"house": human_house, "goldmine": goldmine, "farm": farm, "lumberyard": lumberyard, "quarry": quarry, "barracks": barracks, "archery": archery, "siegeyard": siegeyard, "smithy": smithy, "camp": camp, "tower": lambda: tower(0), "humanhall": lambda: hall(0)}
-ORC = {"orchall": lambda: hall(1), "orc_farmhouse": lambda: farm(True), "orc_market": orc_market, "orc_hut": orc_hut, "orc_tower": lambda: tower(1), "gate": gate, "gate_broken": gate_broken, "wall": wall, "walltower": walltower,
+ORC = {"orchall": lambda: hall(1), "orc_farmhouse": lambda: farm(True), "orc_market": orc_market, "orc_mill": orc_mill, "orc_barracks": orc_barracks, "orc_hut": orc_hut, "orc_tower": lambda: tower(1), "gate": gate, "gate_broken": gate_broken, "wall": wall, "walltower": walltower,
        "rubble": rubble, "scaffold": scaffold, "bridge": bridge, "flag_human": lambda: flag(0), "flag_orc": lambda: flag(1)}
 ALL_B = {**HUMAN, **ORC}
 
@@ -722,9 +735,10 @@ def one_building(n):
 
 
 def buildings():
-    res = {}
+    """BUILD_ONLY=name,name rebuilds just those."""
+    only = os.environ.get("BUILD_ONLY"); res = json.load(open(f"{OUT}/buildings/buildings.json")) if only else {}
     with Pool() as p:
-        for r in p.imap(one_building, list(ALL_B)): res.update(r)
+        for r in p.imap(one_building, only.split(",") if only else list(ALL_B)): res.update(r)
     dump(res, f"{OUT}/buildings/buildings.json")
 
 

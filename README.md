@@ -1,7 +1,7 @@
 # LORD OF ZE DIH
 
 A free real-time strategy game made for friends, in the spirit of Tzar and The Battle for Middle-earth II.
-This demo is the first town, **RIZHON**: take the Farms, the Market and the Town Hall of ZAZI BAZAZI.
+This demo has the island map and the first two towns: **RIZHON** (boss MONACH) and **NEW AMSTERDAM** (boss JOHN BLACK).
 
 Built with Godot 4.8 (GDScript). English and Russian.
 

@@ -5,6 +5,7 @@ uniform sampler2D dirt : filter_linear_mipmap, repeat_enable;
 uniform sampler2D rock : filter_linear_mipmap, repeat_enable;
 uniform sampler2D ice : filter_linear_mipmap, repeat_enable;
 uniform sampler2D field : filter_linear_mipmap, repeat_enable;
+uniform float thaw = 0.0;          // 0 deep snow, 1 a town where spring has started
 uniform vec2 map_size = vec2(3200.0, 4600.0);
 
 void fragment() {
@@ -16,6 +17,11 @@ void fragment() {
 	vec3 c = sn * mix(0.86, 1.10, smoothstep(0.62, 0.95, big.g));
 	float n = (sn.g - 0.8) * 1.6 + (texture(dirt, t * 0.9 + 0.2).g - 0.4) * 1.3;
 	vec4 m = texture(mask, UV + (texture(dirt, t * 0.31).rg - 0.45) * 0.010);
+	if (thaw > 0.0) {
+		float w = texture(dirt, t * 0.11 + 0.31).g * 0.55 + texture(dirt, t.yx * 0.047 + 0.7).r * 0.75 + (sn.g - 0.8) * 0.5;
+		vec3 grass = texture(dirt, t * 0.8 + 0.4).rgb * vec3(0.66, 0.74, 0.50);
+		c = mix(c, grass, thaw * 0.76 * smoothstep(0.47, 0.66, w));
+	}
 	c = mix(c, texture(rock, t * 0.9).rgb * 0.95, smoothstep(0.45, 0.75, m.a + n * 0.7));
 	c = mix(c, texture(dirt, t).rgb, 0.88 * smoothstep(0.38, 0.72, m.r + n * 0.55));
 	c = mix(c, texture(field, t).rgb, smoothstep(0.4, 0.6, m.g + n * 0.25));

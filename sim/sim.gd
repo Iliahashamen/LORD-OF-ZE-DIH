@@ -1,6 +1,6 @@
 class_name Sim
 extends RefCounted
-## RIZHON simulation. Fixed 20 ticks per second, seeded, changed only through cmd().
+## Simulation of one town. Fixed 20 ticks per second, seeded, changed only through cmd().
 ## It knows nothing about nodes: the view interpolates it and Bus carries events out.
 
 class Unit:
@@ -89,7 +89,6 @@ class Bld:
 
 const DT := Defs.TICK
 const RAIDER_CAP := 45
-const WALL_LINE := 1232.0
 const DYSON_WAIT := 40.0
 
 var rng := RandomNumberGenerator.new()
@@ -107,7 +106,7 @@ var tree := {}
 var gear := {}
 var items := {}
 var captured: Array = []
-var stage := {"farms": 0, "market": 0, "townhall": 0}
+var stage := {}
 var capture_t := 0.0
 var hold_left := 0.0
 var lost_t := 0.0
@@ -141,12 +140,21 @@ var _dyson: Unit = null
 var _base: PackedByteArray      # natural obstacles only
 var _solid: PackedByteArray     # what the grid holds now
 var _ready := false
+var _wall := 1232.0             # troops above this line are behind the wall
+var town := "rizhon"
+var taken: Array = []           # towns conquered earlier, they pay tribute
 var _zone := "farms"            # district being captured
 var _seal_key := ""
 var _seal := false
 
 
-func _init(diff := "normal", snap := {}) -> void:
+## carry: what DYSON brings from the last town {level, xp, points, tree, gear, items, taken}.
+func _init(diff := "normal", snap := {}, p_town := "rizhon", carry := {}) -> void:
+	town = snap.get("town", p_town)
+	Defs.use_town(town)
+	_wall = Defs.WALL_Y - 8.0
+	for d: String in Defs.DISTRICT_ORDER:
+		stage[d] = 0
 	var m := MapRizhon.build()
 	decor = m.decor
 	grid.region = Rect2i(0, 0, MapRizhon.W, MapRizhon.H)
@@ -161,12 +169,18 @@ func _init(diff := "normal", snap := {}) -> void:
 	else:
 		difficulty = diff
 		rng.seed = 1789
-		_new_game()
+		_new_game(carry)
 	_recount()
 
 
-func _new_game() -> void:
+func _new_game(carry: Dictionary) -> void:
 	res = Defs.START_RES.duplicate()
+	for k: String in ["level", "xp", "points", "tree", "gear", "items", "taken"]:
+		if carry.has(k):
+			set(k, carry[k].duplicate() if carry[k] is Dictionary or carry[k] is Array else carry[k])
+	if not carry.is_empty():
+		for k: String in res:
+			res[k] *= 2
 	_add_building("camp", Defs.CAMP_POS, 0)
 	for b: Array in MapRizhon.orc_buildings():
 		var o := _add_building(b[0], Vector2(b[1], b[2]), 1)
@@ -185,6 +199,10 @@ func _new_game() -> void:
 			var s := _spawn_squad(g[0], 1, Defs.DISTRICTS[d].pos + Vector2(g[1], g[2]))
 			s.home = d
 			s.post = s.goal
+	if not carry.is_empty():
+		for k: String in ["footmen", "archers"]:          # two squads march along
+			reserves.append(_make_squad(k, 0).id)
+		_refresh_fx()
 
 
 # ---------------------------------------------------------------- queries
@@ -315,6 +333,8 @@ func objective() -> Array:
 			return ["obj_army", []] if has_eco and has_barracks else ["obj_build", []]
 		"market":
 			return ["obj_market", []]
+		"farms2", "armybase":
+			return ["obj_" + current_district(), []]
 		"townhall":
 			return [["obj_gate", "obj_boss", "obj_hall"][mini(2, stage.townhall)], []]
 	return ["obj_won", []]
@@ -347,7 +367,7 @@ func in_territory(p: Vector2) -> bool:
 func place_error(kind: String, p: Vector2) -> String:
 	var d: Dictionary = Defs.BUILDINGS[kind]
 	var q := Rect2(p.x - d.w * 0.5, p.y - d.h * 0.5, d.w, d.h)
-	if not in_territory(p) or p.y < WALL_LINE + 80.0 and not captured.has("townhall"):
+	if not in_territory(p) or p.y < _wall + 80.0 and not captured.has("townhall"):
 		return "err_territory"
 	for b: Bld in buildings.values():
 		if b.rect(22.0).intersects(q):
@@ -362,7 +382,7 @@ func place_error(kind: String, p: Vector2) -> String:
 		for x in range(a.x, z.x + 1):
 			if solid(Vector2i(x, y)):
 				return "err_place"
-	if absf(p.x - 1600.0) < 50.0 + d.w * 0.5 and p.y < Defs.CAMP_POS.y - 60.0:
+	if absf(p.x - Defs.CAMP_POS.x) < 50.0 + d.w * 0.5 and p.y < Defs.CAMP_POS.y - 60.0:
 		return "err_place"   # the main road stays open
 	return "err_place" if _seals(q.grow(-4.0)) else ""
 
@@ -429,7 +449,7 @@ func _ring_open(q: Rect2) -> bool:
 
 
 func _in_gate(i: int) -> bool:
-	return absf((i % MapRizhon.W + 0.5) * 32.0 - Defs.GATE_POS.x) < 62.0 and absi(i / MapRizhon.W - 38) <= 1
+	return absf((i % MapRizhon.W + 0.5) * 32.0 - Defs.GATE_POS.x) < 62.0 and absi(i / MapRizhon.W - int(_wall / 32.0)) <= 1
 
 
 ## 1 for every cell that can be walked to from the camp, the gate counting as open.
@@ -439,7 +459,7 @@ func _flood(g: PackedByteArray) -> PackedByteArray:
 	out.resize(g.size())
 	var todo := PackedInt32Array()
 	todo.resize(g.size() + 4)
-	todo[0] = cell(Defs.CAMP_POS + Vector2(0, -220)).y * w + 50
+	todo[0] = cell(Defs.CAMP_POS + Vector2(0, -220)).y * w + int(Defs.CAMP_POS.x / 32.0)
 	out[todo[0]] = 1
 	var n := 1
 	while n > 0:
@@ -465,8 +485,9 @@ func _rebuild_grid() -> void:
 		for c in _cells(b.rect(-4.0)):
 			g[c.y * w + c.x] = 1
 	# The gate towers stay; the opening between them is free once the gate is down.
-	for y in range(37, 40):
-		for x in range(47, 53):
+	var gc := cell(Vector2(Defs.GATE_POS.x, _wall))
+	for y in range(gc.y - 1, gc.y + 2):
+		for x in range(gc.x - 3, gc.x + 3):
 			g[y * w + x] = 0 if gate_hp <= 0.0 and _in_gate(y * w + x) else 1
 	var open := _flood(g)
 	for i in g.size():
@@ -503,7 +524,7 @@ func _eject(u: Unit) -> void:
 
 ## The closed wall parts the field: nobody aims or walks across it.
 func _blocked(a: Vector2, b: Vector2) -> bool:
-	return gate_hp > 0.0 and (a.y < WALL_LINE) != (b.y < WALL_LINE)
+	return gate_hp > 0.0 and (a.y < _wall) != (b.y < _wall)
 
 
 func _home_pos() -> Vector2:
@@ -882,7 +903,7 @@ func _stats(u: Unit) -> void:
 	else:
 		h = Defs.DIFFICULTY[difficulty].hp * (1.0 + 0.06 * ai.up)
 		a = Defs.DIFFICULTY[difficulty].atk * (1.0 + 0.06 * ai.up)
-		if u.kind == "zazi" and frenzy:
+		if u.kind == Defs.BOSS and frenzy:
 			a *= 1.3
 			u.speed *= 1.25
 	u.max_hp = d.hp * h
@@ -924,6 +945,9 @@ func _refresh_fx() -> void:
 	for n: String in gear:
 		for k: String in Defs.GEAR[n].fx:
 			_fx[k] += Defs.GEAR[n].fx[k]
+	if items.has("ring"):
+		_fx.income += Defs.RING.income
+		_fx.hero += Defs.RING.hero
 	for s: Squad in squads.values():
 		for u in s.units:
 			_stats(u)
@@ -936,7 +960,7 @@ func _recount() -> void:
 		if s.team == 0:
 			p += float(Defs.UNITS[s.kind].get("pop", 0)) * s.units.size() / s.size0
 	var cap: float = _fx.pop
-	income = {"gold": 0, "food": 0, "wood": 0, "stone": 0, "gems": 0}
+	income = {"gold": 0, "food": 0, "wood": 0, "stone": 0}
 	for b: Bld in buildings.values():
 		if b.team != 0:
 			continue
@@ -950,6 +974,8 @@ func _recount() -> void:
 	for d: String in captured:
 		for k: String in Defs.DISTRICTS[d].income:
 			income[k] += int(round(Defs.DISTRICTS[d].income[k] * (1.0 + _fx.income)))
+	for t: String in taken:
+		income.gold += int(Defs.TOWNS[t].tribute)
 	for s: Squad in squads.values():
 		match s.kind:
 			"v_farmer": income.food += 7
@@ -1033,7 +1059,7 @@ func _second() -> void:
 				u.hp = minf(u.max_hp, u.hp + u.max_hp * 0.02)
 		elif s.team == 1 and s.home != "" and s.combat <= 0.0:
 			# Behind a broken gate wounds stay open, so every assault leaves its mark.
-			var heal := 0.0006 if s.kind == "zazi" else (0.0015 if s.home == "townhall" and stage.townhall >= 1 else 0.02)
+			var heal := 0.0006 if s.kind == Defs.BOSS else (0.0015 if s.home == "townhall" and stage.townhall >= 1 else 0.02)
 			for u in s.units:
 				u.hp = minf(u.max_hp, u.hp + u.max_hp * heal)
 	if state == "play":
@@ -1160,7 +1186,7 @@ func _pick_building(u: Unit, reach: float) -> Bld:
 	var best: Bld = null
 	var bd := reach
 	for b: Bld in buildings.values():
-		if b.team != u.team and not (u.team == 0 and b.kind in ["orc_farmhouse", "orc_market"]):   # those become ours
+		if b.team != u.team and not (u.team == 0 and Defs.BUILDINGS[b.kind].has("becomes")):   # those become ours
 			var q := b.near_point(u.pos).distance_to(u.pos)
 			if b.kind != "gate" and _blocked(u.pos, b.pos) and (u.reach <= 0.0 or q > u.reach):
 				continue
@@ -1268,7 +1294,7 @@ func _settle(u: Unit, to: Vector2) -> void:
 
 
 func _leash(s: Squad) -> float:
-	if s.kind == "zazi":
+	if s.kind == Defs.BOSS:
 		return 950.0 if s.foe_t > 0.0 else 520.0
 	if s.foe_t > 0.0:
 		return 640.0 if s.team == 1 else 520.0
@@ -1302,7 +1328,7 @@ func _strike(u: Unit) -> void:
 		shots.append({"a": u.pos + Vector2(0, -24), "b": at, "t": 0.0, "dur": maxf(0.25, dist / (420.0 if u.kind != "catapult" else 300.0)), "atk": a, "team": u.team, "tgt": u.tgt, "bld": u.tgt_b if u.tgt == null else null, "kind": "bolt" if u.kind == "catapult" else ("spear" if u.kind == "v_spear" else "arrow"), "splash": d.get("splash", 0), "kb": d.get("kb", 0), "siege": d.get("siege", 0.35), "src": u, "tower": null})
 		Bus.sfx.emit("catapult" if u.kind == "catapult" else "arrow", u.pos)
 		return
-	Bus.sfx.emit("club" if u.kind in ["brutes", "troll", "zazi"] else "sword", u.pos)
+	Bus.sfx.emit("club" if u.kind in ["brutes", "troll", "zazi", "john"] else "sword", u.pos)
 	if u.tgt != null:
 		if u.pos.distance_to(u.tgt.pos) > u.r + u.tgt.r + 34.0:
 			return
@@ -1839,6 +1865,9 @@ func finish_town() -> void:
 	h.district = "townhall"
 	state = "won"
 	items["yablaka"] = Defs.YABLAKA.charges
+	if town == "amsterdam":
+		items["ring"] = 1
+		_refresh_fx()
 	hold_left = 0.0
 	for d: String in Defs.DISTRICT_ORDER:
 		if not captured.has(d):
@@ -1869,7 +1898,7 @@ func _step_townhall() -> void:
 		return
 	boss_hp = 0.0
 	for u in units:
-		if u.kind == "zazi":
+		if u.kind == Defs.BOSS:
 			boss_hp = u.hp / u.max_hp
 			if boss_hp < 0.5 and not frenzy:
 				frenzy = true
@@ -1886,7 +1915,7 @@ func _step_district() -> void:
 	var d := _zone_now()
 	# The Market may be taken before the Farms: go by where the soldiers stand.
 	if capture_t <= 0.0 and hold_left <= 0.0:
-		for o: String in ["farms", "market"]:
+		for o: String in Defs.DISTRICT_ORDER.slice(0, -1):
 			if not captured.has(o) and o != d and _count_near(0, Defs.DISTRICTS[o].pos, Defs.DISTRICTS[o].capture_r + 60.0) > 0 and _count_near(1, Defs.DISTRICTS[o].pos, 360.0) == 0:
 				d = o
 				break
@@ -1935,11 +1964,10 @@ func _reward(d: String) -> void:
 	captured.append(d)
 	stage[d] = 2 if d != "townhall" else 3
 	res.gold += def.gold
-	res.gems += def.gems
 	for b: Bld in buildings.values():
 		if b.district != d or b.team == 0:
 			continue
-		var into: String = {"orc_farmhouse": "farm", "orc_market": "market"}.get(b.kind, "")
+		var into: String = Defs.BUILDINGS[b.kind].get("becomes", "")
 		_remove_building(b)
 		if into != "":
 			_add_building(into, b.pos, 0).district = d
@@ -1961,7 +1989,7 @@ func _wake_boss() -> void:
 	if boss_hp >= 0.0:
 		return
 	boss_hp = 1.0
-	var s := _spawn_squad("zazi", 1, Defs.HALL_POS + Vector2(0, 130))
+	var s := _spawn_squad(Defs.BOSS, 1, Defs.HALL_POS + Vector2(0, 130))
 	s.home = "townhall"
 	s.goal = Defs.HALL_POS + Vector2(0, 260)
 	s.post = s.goal
@@ -1978,11 +2006,11 @@ func _wake_boss() -> void:
 func _step_ai() -> void:
 	var dif: Dictionary = Defs.DIFFICULTY[difficulty]
 	var inc: float = Defs.ORC_AI.income.townhall
-	for d: String in ["farms", "market"]:
+	for d: String in Defs.DISTRICT_ORDER.slice(0, -1):
 		if not captured.has(d):
 			inc += Defs.ORC_AI.income[d]
-	ai.gold += inc * dif.income
-	ai.earned += inc * dif.income
+	ai.gold += inc * dif.income * Defs.TOWNS[town].might
+	ai.earned += inc * dif.income * Defs.TOWNS[town].might
 	if stage.townhall >= 1:
 		_ai_last_stand(dif)
 		return
@@ -2058,7 +2086,7 @@ func _ai_guard(kind: String, d: String, at: Vector2) -> void:
 
 func _ai_raid(d: String, dif: Dictionary) -> bool:
 	var from := Vector2.INF
-	for p: Vector2 in Defs.ORC_AI.raid_from[d]:
+	for p: Vector2 in Defs.RAID_FROM[d]:
 		if _count_near(0, p, 520.0) == 0:
 			from = p
 			break
@@ -2082,7 +2110,7 @@ func _ai_raid(d: String, dif: Dictionary) -> bool:
 	if sent == 0:
 		return false
 	ai.raids += 1
-	ai.raid = Defs.ORC_AI.raid_every * dif.raid
+	ai.raid = Defs.ORC_AI.raid_every * dif.raid / Defs.TOWNS[town].might
 	Bus.toast.emit("toast_raid", [], "warn")
 	Bus.sfx.emit("horn", Vector2.INF)
 	return true
@@ -2105,9 +2133,9 @@ func _ai_last_stand(dif: Dictionary) -> void:
 	elif boss_hp != 0.0 and ai.refills < dif.refills:
 		var have := 0
 		for s: Squad in squads.values():
-			have += 1 if s.home == "townhall" and s.kind != "zazi" else 0
-		var g: Array = Defs.DISTRICTS.townhall.garrison[mini(have, 8)]
-		if have < 9 and _ai_buy(g[0]):
+			have += 1 if s.home == "townhall" and s.kind != Defs.BOSS else 0
+		var g: Array = Defs.DISTRICTS.townhall.garrison[mini(have, Defs.DISTRICTS.townhall.garrison.size() - 1)]
+		if have < Defs.DISTRICTS.townhall.garrison.size() and _ai_buy(g[0]):
 			_ai_guard(g[0], "townhall", Vector2(g[1], g[2]))
 			ai.refills += 1
 			ai.call = Defs.ORC_AI.fill
@@ -2126,7 +2154,7 @@ func _ai_buy(kind: String) -> bool:
 
 ## Everything that steers the simulation goes into "raw" with full precision, so a loaded game
 ## continues tick for tick like the one that was saved. The other keys are for the save list.
-const SAVE_VARS := ["tick", "state", "difficulty", "res", "xp", "level", "points", "tree", "gear", "items", "captured", "stage", "capture_t", "hold_left", "lost_t", "counter_i", "reserves", "grace", "roar_cd", "roar_t", "boss_hp", "gate_hp", "hall_hp", "frenzy", "respawn", "ai", "stats", "_next", "_cmds", "_fx", "_alarm", "_zone"]
+const SAVE_VARS := ["tick", "state", "difficulty", "res", "xp", "level", "points", "tree", "gear", "items", "captured", "stage", "capture_t", "hold_left", "lost_t", "counter_i", "reserves", "grace", "roar_cd", "roar_t", "boss_hp", "gate_hp", "hall_hp", "frenzy", "respawn", "ai", "stats", "_next", "_cmds", "_fx", "_alarm", "_zone", "taken"]
 const U_VARS := ["id", "kind", "team", "pos", "prev", "hp", "max_hp", "atk", "armor", "reach", "speed", "r", "cd", "slot", "goal", "path", "pi", "repath", "los", "stuck", "near_d", "rest", "dir", "anim", "anim_t", "wind", "kick", "air", "air0", "job"]
 const S_VARS := ["id", "kind", "team", "size0", "xp", "rank", "order", "goal", "tgt_sq", "tgt_b", "home", "raid", "think", "center", "combat", "foe", "foe_t", "post", "after", "after_b"]
 const B_VARS := ["id", "kind", "team", "pos", "tier", "hp", "max_hp", "progress", "queue", "train_t", "worker_name", "district", "cd", "acc", "paid", "costs"]
@@ -2140,7 +2168,7 @@ func _pack(o: Object, vars: Array) -> Array:
 
 
 func _unpack(o: Object, vars: Array, a: Array) -> void:
-	for i in vars.size():
+	for i in mini(vars.size(), a.size()):      # older saves know fewer fields
 		o.set(vars[i], a[i])
 
 
@@ -2164,7 +2192,7 @@ func snapshot() -> Dictionary:
 	var raw := {"vars": _pack(self, SAVE_VARS), "rng": rng.state, "squads": sl, "shots": hl,
 		"units": units.filter(func(u: Unit) -> bool: return u.alive).map(func(u: Unit) -> int: return u.id),
 		"buildings": buildings.values().map(func(b: Bld) -> Array: return _pack(b, B_VARS))}
-	return {"version": 1, "tick": tick, "state": state, "difficulty": difficulty, "captured": captured.duplicate(), "raw": Marshalls.variant_to_base64(raw)}
+	return {"version": 1, "town": town, "tick": tick, "state": state, "difficulty": difficulty, "captured": captured.duplicate(), "raw": Marshalls.variant_to_base64(raw)}
 
 
 func _restore(d: Dictionary) -> void:

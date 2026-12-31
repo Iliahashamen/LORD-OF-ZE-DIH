@@ -12,6 +12,8 @@ A free game made for friends. Thank you to everyone below. Sources and licences 
 
 Figures in the prologue and the portraits were enlarged from Reiner's sprites with Real-ESRGAN (Xintao Wang and others, BSD-3-Clause, https://github.com/xinntao/Real-ESRGAN).
 
+**Unit portraits:** The Battle for Wesnoth project, GPL-2.0-or-later, https://www.wesnoth.org, taken from the Ubuntu package `wesnoth-1.16-data`; cropped, lightened and partly recoloured in `tools/make_faces.py`. Artists: LordBob (Emilien Rotival): archer, pikeman, swordsman, shield bearer, knight, farmer, orcs, MONACH. Kitty (Kathrin Polikeit): builder, healer. thespaceinvader (Philip Barber): DYSON, axeman, lumberjack, miner. JustinOperable (Justin Nichols): ogre. Troll and wolf: Wesnoth portrait artists. The licence text is in `LICENSES/GPL-2.0.txt`.
+
 Made for this game in `tools/build_assets.py`: snow on every sprite, seamless snow and ice tiles, fire and healing effects, banners, archery target, weapon rack, orc stakes, scaffold, catapult bolt, the footman's spear, synthesized falls and the catapult collapse, portrait medallions. Reiner's sprites were keyed, muted, recoloured, scaled and combined.
 
 ## Audio

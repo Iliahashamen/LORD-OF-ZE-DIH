@@ -46,4 +46,4 @@ Mouse, touch and keyboard world input, selection rings, box select and placement
 ## Text
 All text through `tr("key")`, keys in `data/tr.csv` (`keys,en,ru`). Names of units `u_<kind>`, buildings `b_<kind>`, descriptions `u_<kind>_d`, `b_<kind>_d`, districts `d_<id>`, tree `t_<node>` + `_d`, gear `g_<id>` + `_d`.
 Keys the sim emits: err_gold err_food err_wood err_stone err_gems err_pop err_locked err_place err_territory err_max err_queue err_points err_tier err_owned err_smithy; toast_captured(1 district) toast_counter toast_raid toast_boss toast_gate toast_trained(1 unit) toast_built(1 building) toast_level(1 n) toast_saved toast_loaded toast_dyson_down toast_dyson_up; obj_build obj_army obj_farms obj_hold(1 seconds) obj_market obj_gate obj_boss obj_hall obj_won; hint_weak hint_even hint_strong.
-Args are inserted with `%s`; an arg starting with `@` is a key to translate. Proper names (DYSON BELL, RIZHON, ZAZI BAZAZI, YABLAKA...) stay in Latin CAPS in both languages.
+Args are inserted with `%s`; an arg starting with `@` is a key to translate. Proper names (DYSON BELL, RIZHON, MONACH, YABLAKA...) stay in Latin CAPS in both languages.

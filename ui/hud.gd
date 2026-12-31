@@ -16,7 +16,7 @@ const MINI := Vector2(148, 206)
 const GRID := Vector2(62, 64)
 const INFO_W := 264.0
 const COL_W := 130.0
-const RES_ORDER := ["gold", "gems", "food", "wood", "stone"]
+const RES_ORDER := ["gold", "food", "wood", "stone"]
 const TOAST_SHOW := 3.4
 
 var root: Control
@@ -72,6 +72,7 @@ var _hint_no: FitButton
 var _arrow: NextArrow
 var _ins := Vector4.ZERO        # safe area of phones, interface units: left, top, right, bottom
 var _tip_age := 0.0
+var _in_window := true
 var _tip_mute: Object
 var _builder_glow: Panel
 var _paused_l: FitLabel
@@ -82,6 +83,7 @@ var _tip_owner: Object
 var _tip_delay := 0.0
 var _ghost: Panel
 var _tut: Tutorial
+var _map: IslandMap
 var _force_build := false
 var _acc := 0.0
 var _t := 0.0
@@ -189,7 +191,7 @@ func _dialog_gone() -> void:
 
 func open_menu() -> void:
 	var d := UiDialog.new("gm_title", 380)
-	var bs := [["gm_resume", d.close], ["gm_save", open_save], ["gm_load", open_load], ["menu_settings", open_settings],
+	var bs := [["gm_resume", d.close], ["gm_save", open_save], ["gm_load", open_load], ["menu_settings", open_settings], ["menu_map", open_map],
 		["gm_howto", func() -> void: open(Dialogs.howto(_touch()))],
 		["gm_restart", func() -> void: open(Dialogs.confirm("gm_restart_ask", _restart, "gm_restart"))],
 		["gm_main", func() -> void: open(Dialogs.confirm("gm_main_ask", Game.to_menu, "gm_main"))]]
@@ -213,6 +215,27 @@ func open_save() -> void:
 
 func open_load() -> void: open(Dialogs.slots("load", Callable()))
 func open_settings() -> void: open(Dialogs.settings(open))
+## The island over the battle. The whole tree waits, so nothing happens behind the map.
+func open_map() -> void:
+	if _map != null:
+		return
+	while dialogs.get_child_count() > 0 and is_instance_valid(dialogs.get_child(-1)) and dialogs.get_child(-1) is UiDialog and not dialogs.get_child(-1).is_queued_for_deletion():
+		(dialogs.get_child(-1) as UiDialog).close()
+	_map = IslandMap.new()
+	add_child(_map)
+	var won := str(_sv("state", "")) == "won"
+	_map.setup(Game.map_state(), not won)
+	get_tree().paused = true
+	_map.closed.connect(func() -> void:
+		get_tree().paused = false
+		_map.queue_free()
+		_map = null)
+	_map.march.connect(func(t: String) -> void:
+		if won or str(_sv("state", "")) == "play":
+			Game.save_game("town_" + Defs.TOWN)       # so the way back is open
+		Game.march(t))
+
+
 func open_tree() -> void: open(TreeScreen.new())
 
 
@@ -297,6 +320,7 @@ func _build_top() -> void:
 	_tree_btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_tree_glow = _glow_panel()
 	_tree_btn.add_child(_tree_glow)
+	_icon_btn("map", open_map, "menu_map")
 	_pause_btn = _icon_btn("pause", func() -> void: _act("toggle_pause"), "hud_pause")
 	_speed_btn = _icon_btn("fast", func() -> void: _act("set_speed", [2.0 if float(_b("speed", 1.0)) < 1.5 else 1.0]), "hud_speed")
 	_icon_btn("menu", open_menu, "hud_menu")
@@ -308,7 +332,7 @@ func _icon_btn(ic: String, act: Callable, tip_key: String) -> FitButton:
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.focus_mode = Control.FOCUS_NONE
 	UiDialog._thin(b)
-	b.mouse_entered.connect(func() -> void: _tip_for(b, func() -> Dictionary: return {"title": tip_key, "key": {"hud_menu": "Esc", "hud_pause": "@ctl_pause_k"}.get(tip_key, "")}))
+	b.mouse_entered.connect(func() -> void: _tip_for(b, func() -> Dictionary: return {"title": tip_key, "key": {"hud_menu": "Esc", "menu_map": "M", "hud_pause": "@ctl_pause_k"}.get(tip_key, "")}))
 	b.mouse_exited.connect(func() -> void: _tip_off(b))
 	b.set_meta("top", true)
 	_top.add_child(b)
@@ -516,6 +540,19 @@ func _build_overlays() -> void:
 	_tip_v = VBoxContainer.new()
 	_tip_v.add_theme_constant_override("separation", 3)
 	_tip.add_child(_tip_v)
+	_name_box = PanelContainer.new()
+	_name_box.add_theme_stylebox_override("panel", UiTheme.tip_box(8.0))
+	_name_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_name_box.visible = false
+	root.add_child(_name_box)
+	var nv := VBoxContainer.new()
+	nv.add_theme_constant_override("separation", -2)
+	nv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_name_box.add_child(nv)
+	_name_l = UiTheme.label("", 17, UiTheme.GOLD_HI)
+	_name_s = UiTheme.label("", 14, UiTheme.TEXT)
+	nv.add_child(_name_l)
+	nv.add_child(_name_s)
 	_ghost = Panel.new()
 	_ghost.add_theme_stylebox_override("panel", UiTheme.glow_box())
 	_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -632,6 +669,9 @@ func _input(e: InputEvent) -> void:
 		if k == KEY_ESCAPE:
 			handle_escape()
 			get_viewport().set_input_as_handled()
+		elif k == KEY_M and not has_dialog():
+			open_map()
+			get_viewport().set_input_as_handled()
 		elif k == KEY_B and not has_dialog():
 			toggle_build_menu()
 			get_viewport().set_input_as_handled()
@@ -651,6 +691,8 @@ func _process(dt: float) -> void:
 		_tip_delay -= dt
 		if _tip_delay <= 0.0:
 			_show_tip()
+	_check_tip()
+	_refresh_name_box()
 	if _tip.visible and _touch():
 		_tip_age += dt
 		if _tip_age > 3.0 or str(_b("mode", "")) != "":
@@ -1112,7 +1154,7 @@ func _refresh_track() -> void:
 		_odds.say(key)
 		_tint(_odds, {"hint_weak": UiTheme.BAD, "hint_even": UiTheme.WARN, "hint_strong": UiTheme.GOOD}.get(key, UiTheme.MUTED))
 	var gr := float(_sv("grace", 0.0))
-	_grace.visible = gr > 0.0 and hold <= 0.0
+	_grace.visible = gr > 0.0 and hold <= 0.0 and str(_sv("state", "")) != "won"
 	if gr > 0.0:
 		_grace.say("hud_grace", [UiTheme.clock(gr)])
 	var siege := next == "townhall"
@@ -1175,6 +1217,66 @@ func _run_toasts(dt: float) -> void:
 # ---------------------------------------------------------------- tooltips
 
 var _tip_get: Callable
+var _name_box: PanelContainer
+var _name_l: FitLabel
+var _name_s: FitLabel
+
+
+## Exit events get lost when a button changes under the pointer or the pointer leaves the window, so the rule is simple:
+## a tooltip lives only while the pointer is over the thing it describes.
+func _check_tip() -> void:
+	if _touch() or not _tip_owner is Control:
+		return
+	var o := _tip_owner as Control
+	var on := _in_window and o.is_visible_in_tree() and not has_dialog() and o.get_global_rect().has_point(o.get_global_mouse_position())
+	if on and o == cards:
+		on = cards.at(cards.get_local_mouse_position()) >= 0
+	if on and o is CmdButton:
+		on = not (o as CmdButton).spec.is_empty()
+	if not on:
+		_hide_tip()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_MOUSE_EXIT or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_in_window = false
+	elif what == NOTIFICATION_WM_MOUSE_ENTER:
+		_in_window = true
+
+
+## Small box beside the pointer: what stands under it.
+func _refresh_name_box() -> void:
+	var b := Game.battle
+	var on := false
+	if b != null and _in_window and not _touch() and str(b.mode) == "" and cards.dragging < 0 and not has_dialog():
+		var sq: Object = b.sim.squads.get(b.hover_sq)
+		var bl: Object = b.sim.buildings.get(b.hover_b)
+		if sq != null:
+			on = true
+			_name_l.say("u_" + str(sq.kind))
+			var hp := ceili(b.sim.squad_hp(sq.id) * 100.0)
+			if int(sq.size0) > 1:
+				_name_s.say("hover_squad" if sq.team == 0 else "hover_foes", [(sq.units as Array).size(), hp])
+			else:
+				_name_s.say("hover_one" if sq.team == 0 else "hover_foe", [hp])
+			_tint(_name_l, UiTheme.GOLD_HI if sq.team == 0 else Color(1.0, 0.55, 0.42))
+		elif bl != null:
+			on = true
+			_name_l.say("b_" + str(bl.kind))
+			_name_s.say("hover_one" if bl.team == 0 else "hover_foe", [ceili(100.0 * float(bl.hp) / maxf(1.0, float(bl.max_hp)))])
+			_tint(_name_l, UiTheme.GOLD_HI if bl.team == 0 else Color(1.0, 0.55, 0.42))
+	_name_box.visible = on
+	if not on:
+		return
+	var f := UiTheme.font_bold()
+	var w := maxf(f.get_string_size(_name_l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x, f.get_string_size(_name_s.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x) + 34.0
+	_name_box.size = Vector2(w, 0)
+	var m := root.get_local_mouse_position()
+	var p := m + Vector2(20, 18)
+	if p.x + w > root.size.x - 6.0:
+		p.x = m.x - w - 12.0
+	p.y = minf(p.y, root.size.y - BOT - _ins.w - _name_box.size.y - 4.0)
+	_name_box.position = p.round()
 
 
 func _tip_for(o: Control, get_tip: Callable, now := false) -> void:

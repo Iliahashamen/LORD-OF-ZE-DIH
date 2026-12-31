@@ -1,0 +1,31 @@
+isl_progress,Conquered %s of %s towns,Захвачено городов: %s из %s
+isl_left,Left in %s: %s,Осталось в %s: %s
+isl_next,Next: %s,Дальше: %s
+isl_all_done,The whole island is yours,Весь остров твой
+isl_held,Held by: %s,Хозяева: %s
+isl_yours,This town is yours,Этот город твой
+isl_orcs,orcs,орки
+isl_orcs_cyborgs,orcs and cyborgs,орки и киборги
+isl_cyborgs,cyborgs,киборги
+isl_aliens,aliens,пришельцы
+isl_unknown,nobody will say,никто не признаётся
+isl_districts,Districts taken: %s of %s,Взято районов: %s из %s
+isl_income,+%s gold every 10 seconds,+%s золота каждые 10 секунд
+isl_march,March,В поход
+isl_return,Return,Вернуться
+isl_visit,Visit,Навестить
+isl_first,Conquer %s first,Сначала захвати %s
+isl_busy,Finish %s first,Сначала закончи %s
+isl_after,After this demo,После этой демки
+isl_later,Later,Позже
+isl_camp,DYSON BELL's camp,Лагерь DYSON BELL
+isl_hint,"Drag to look around, wheel to zoom, click a town","Тяни карту, колесо меняет масштаб, клик по городу"
+isl_hint_t,"Drag to look around, pinch to zoom, tap a town","Тяни карту, два пальца меняют масштаб, коснись города"
+isl_rizhon_d,"A cold little orc town under the mountains. DYSON's war starts here.","Холодный городок орков под горами. Война DYSON начинается здесь."
+isl_amsterdam_d,"Canals, windmills and far more orcs. The snow is melting, their patience too.","Каналы, мельницы и гораздо больше орков. Снег тает, их терпение тоже."
+isl_bomboklat_d,"Orcs do the shouting, cyborgs run the furnaces. Nobody opens a window.","Орки кричат, киборги топят печи. Окна никто не открывает."
+isl_telka_d,"Iron domes in straight rows. The cyborgs measured everything twice.","Железные купола ровными рядами. Киборги всё измерили дважды."
+isl_yorkinshtak_d,"The far end of DIH. The houses here were not built, they grew.","Дальний край DIH. Дома здесь не строили, они выросли сами."
+isl_batyah_d,"A quiet port on the south coast. Ships come in, nobody asks why.","Тихий порт на южном берегу. Корабли приходят, никто не спрашивает зачем."
+d_farms2,Second Farms,Вторые фермы
+d_armybase,Army Base,Военная база

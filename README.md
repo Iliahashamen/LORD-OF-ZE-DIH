@@ -9,7 +9,7 @@ Built with Godot 4.8 (GDScript). English and Russian.
 - **Learn:** Single Player, then Tutorial. "How to play" is also in the pause menu.
 - **Test:** `godot --headless --path . --import`, then `godot --headless --path . -s tests/run_tests.gd`
 - **Bots:** `godot --headless --path . -s tests/bot.gd -- good normal 30 1`
-- **Web build:** `bash web/package.sh "now" "what changed"`, result in `build/site`. The cyborg pictures are a second file (`more0.bin`, export preset "Cyborgs") that the page fetches while the game runs, so the first download stays small
+- **Web build:** `bash web/package.sh "now" "what changed"`, result in `build/site`. Battle pictures are a second download (`more*.bin`, export preset "Battle") that the page fetches while the menu runs
 
 | Folder | What is in it |
 |---|---|
@@ -17,6 +17,7 @@ Built with Godot 4.8 (GDScript). English and Russian.
 | `view/`, `fx/` | Battlefield, camera, input, effects |
 | `ui/`, `data/tr.csv` | Menus, HUD, tutorial, all texts |
 | `intro/` | The prologue |
+| `assets/hd/` | Battle pictures: WebP files ending in `.pic`, made by `tools/hd.py` from the 1x art in `tools/src` |
 | `tools/`, `tests/`, `docs/` | Art build scripts, tests, contract and QA log |
 
 Artists and licences: [CREDITS.md](CREDITS.md).

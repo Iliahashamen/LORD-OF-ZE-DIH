@@ -25,7 +25,7 @@ func _ready() -> void:
 		campaign = c
 
 
-const PACK2 := "/cyborgs.pck"
+const PACK2 := "/battle.pck"
 
 
 func set_setting(key: String, value: Variant) -> void:
@@ -47,15 +47,15 @@ func new_game() -> void:
 	goto("res://intro/intro.tscn")
 
 
+## Through a short loading screen, which opens the pictures of the town (ui/pack_wait.gd).
 func start_battle() -> void:
-	goto("res://view/battle.tscn" if pack_ready() else "res://ui/pack_wait.tscn")
+	goto("res://ui/pack_wait.tscn")
 
 
-## On the web the cyborgs come in a second file, which the page fetches while the game already runs (web/index.html).
+## On the web the battle pictures come in a second file, which the page fetches while the menu already runs (web/index.html).
 func pack_ready() -> bool:
-	if town != "bomboklat" or ResourceLoader.exists("res://assets/units/ilam.png"):
-		return true
-	return FileAccess.file_exists(PACK2) and ProjectSettings.load_resource_pack(PACK2, false) and ResourceLoader.exists("res://assets/units/ilam.png")
+	var probe := "res://assets/hd/terrain/snow.pic"
+	return FileAccess.file_exists(probe) or FileAccess.file_exists(PACK2) and ProjectSettings.load_resource_pack(PACK2, false) and FileAccess.file_exists(probe)
 
 
 # ---------------------------------------------------------------- campaign

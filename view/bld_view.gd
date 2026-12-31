@@ -29,17 +29,13 @@ func sync() -> void:
 	if n != _name:
 		_name = n
 		info = Sprites.building(n)
-		texture = info.tex
-		offset = -info.f
+		Sprites.put(self, info)
 		region_rect = Rect2(Vector2.ZERO, info.tex.get_size())
 	rise(b.progress)
 	if b.progress < 1.0 and scaffold == null:
 		scaffold = Sprite2D.new()
 		var s := Sprites.building("scaffold")
-		scaffold.texture = s.tex
-		scaffold.centered = false
-		scaffold.offset = -s.f
-		scaffold.scale = Vector2.ONE * (Defs.BUILDINGS[b.kind].w / 110.0)
+		Sprites.put(scaffold, s, Defs.BUILDINGS[b.kind].w / 110.0 * info.k)        # it hangs on this sprite, which is scaled itself
 		add_child(scaffold)
 	elif b.progress >= 1.0 and scaffold != null:
 		scaffold.queue_free()
@@ -67,8 +63,8 @@ func rise(p: float) -> void:
 	if p >= 1.0:
 		if region_rect.size.y != sz.y:
 			region_rect = Rect2(Vector2.ZERO, sz)
-			offset = -info.f
+			offset = -info.f * info.k
 		return
 	var h: float = sz.y * (0.16 + 0.84 * p)
 	region_rect = Rect2(0, 0, sz.x, h)
-	offset = Vector2(-info.f.x, sz.y - h - info.f.y)
+	offset = Vector2(-info.f.x * info.k, sz.y - h - info.f.y * info.k)

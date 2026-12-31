@@ -497,5 +497,6 @@ win_ring_d_bomboklat,DYSON's roar makes his men 40% faster.,От рёва DYSON 
 toast_boss_bomboklat,ILAM DVESTI is under steam. Do not stand too close.,ILAM DVESTI развёл пары. Близко не стой.
 hover_irons,"%s cyborgs, health %s%%","Киборгов: %s, здоровье %s%%"
 hover_iron,"Cyborg, health %s%%","Киборг, здоровье %s%%"
-pack_wait,The cyborgs are marching in,Киборги уже в пути
+pack_wait,The armies are on their way,Войска уже в пути
+pack_open,Sharpening swords,Точим мечи
 hud_foe,Enemy,Враг

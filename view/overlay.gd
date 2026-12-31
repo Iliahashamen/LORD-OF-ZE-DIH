@@ -58,7 +58,8 @@ func _draw() -> void:
 		var v: Vector2 = (s.b - s.a) - Vector2(0, cos(k * PI) * PI * arc)
 		if s.kind == "bolt":
 			draw_set_transform(p, v.angle())
-			draw_texture_rect_region(_bolt.tex, Rect2(-_bolt.foot, _bolt.cell), Rect2(Vector2.ZERO, _bolt.cell))
+			var at: Array = _bolt.at[0]
+			draw_texture_rect_region(_bolt.tex, Rect2(at[1] / _bolt.res, at[0].size / _bolt.res), at[0])
 			draw_set_transform(Vector2.ZERO)
 		else:
 			_arrow(p, v.angle(), 15.0 if s.kind == "arrow" else 26.0, 1.0)
@@ -71,9 +72,8 @@ func _draw() -> void:
 			var u := s.units[0]
 			var p := u.prev.lerp(u.pos, battle.alpha)
 			if view.has_point(p):
-				var t: Texture2D = _pen[s.team].tex
-				var sz := t.get_size() * 0.62
-				draw_texture_rect(t, Rect2(p + Vector2(4, -30 - sz.y), sz), false, Color(1, 1, 1, 0.95))
+				var sz: Vector2 = _pen[s.team].sz * 0.62
+				draw_texture_rect(_pen[s.team].tex, Rect2(p + Vector2(4, -30 - sz.y), sz), false, Color(1, 1, 1, 0.95))
 		for u in s.units:
 			var f := u.hp / u.max_hp
 			if (on and (f < 0.995 or s.size0 == 1) or f < 0.995 and s.combat > 0.0) and view.has_point(u.pos):
@@ -102,7 +102,7 @@ func _draw() -> void:
 	if battle.mode == "place":
 		var i := Sprites.building(Defs.BUILDINGS[battle.place_kind].sprite)
 		var ok: bool = battle.ghost_err == ""
-		draw_texture(i.tex, battle.ghost_pos - i.f, Color(0.65, 1.0, 0.65, 0.72) if ok else Color(1.0, 0.45, 0.40, 0.72))
+		draw_texture_rect(i.tex, Rect2(battle.ghost_pos - i.f, i.sz), false, Color(0.65, 1.0, 0.65, 0.72) if ok else Color(1.0, 0.45, 0.40, 0.72))
 		var d: Dictionary = Defs.BUILDINGS[battle.place_kind]
 		draw_rect(Rect2(battle.ghost_pos - Vector2(d.w, d.h) * 0.5, Vector2(d.w, d.h)), Color(0.4, 1.0, 0.4, 0.8) if ok else Color(1.0, 0.3, 0.25, 0.8), false, 2.0)
 

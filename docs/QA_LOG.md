@@ -43,6 +43,8 @@ How it was tested: `tests/qa_build.sh <dir>` makes a private test build with a p
 | ILAM DVESTI: a weak player could not win on normal in 45 minutes | 6900 health, weaker steam, two squads fewer at the hall: 31 to 36 minutes |
 | Clicking an enemy squad did nothing, so its portrait was never seen | With nothing selected it shows picture, health and numbers |
 | The range of archers ran under the buttons | Four numbers use a smaller size |
+| On a full HD screen everything in the field was stretched 1.5 times | All sprites and ground redrawn at 2x (`tools/hd.py`), sharp up to full HD |
+| Battle pictures doubled the download | The menu starts with 22 MB; 29 MB of battle pictures (`more*.bin`) load behind it, a bar shows the rest |
 
 ## Checked and fine
 Every HUD, menu, tree, save/load and settings button; box, shift and double click; right click move and attack; F, H, X, R, B, Y, Space, F5, F9, Esc chain; queue, cancel, upgrade, demolish; minimap click and drag; 2x; clicks and wheel never leak through the HUD; F5 does not reload. 10 s of mouse movement: zero camera drift. Saves from Farms, Market, broken gate and won town restore gate, flags and buildings. The text checker found no clipped, wrapped or off-screen caption in EN and RU at 844x390, 1280x720 and 1440x900; at 1920x1080 it ran out of time near the end with none found so far; 2560x1440 was checked by eye only.

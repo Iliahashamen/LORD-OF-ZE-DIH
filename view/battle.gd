@@ -129,7 +129,7 @@ func _build_world() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://view/ground.gdshader")
 	for k: String in ["snow", "dirt", "rock", "ice", "field"]:
-		m.set_shader_parameter(k, load("res://assets/terrain/%s.png" % k))
+		m.set_shader_parameter(k, Sprites.pic("terrain/" + k))
 	m.set_shader_parameter("mask", load("res://assets/terrain/mask%s.png" % _suffix()))
 	m.set_shader_parameter("map_size", Defs.MAP)
 	m.set_shader_parameter("ash", float(Defs.TOWNS[sim.town].get("ash", 0.0)))
@@ -160,18 +160,18 @@ func _build_world() -> void:
 		var s := Sprite2D.new()
 		s.texture = dec.tex
 		s.region_enabled = true
-		s.region_rect = Rect2(it.rect[0], it.rect[1], it.rect[2], it.rect[3])
+		s.region_rect = Rect2(Vector2(it.rect[0], it.rect[1]) * Sprites.small, Vector2(it.rect[2], it.rect[3]) * Sprites.small)
 		s.centered = false
-		s.offset = Vector2(-it.foot[0], -it.foot[1])
+		s.offset = Vector2(-it.foot[0], -it.foot[1]) * dec.k
+		s.scale = Vector2.ONE / dec.k
 		s.position = d[1]
 		if d[2] and it.kind != "prop":
-			s.scale.x = -1.0
+			s.scale.x = -s.scale.x
 		_world.add_child(s)
 	_build_wall()
 	for d: String in Defs.DISTRICT_ORDER:
 		var f := Sprite2D.new()
 		f.centered = false
-		f.scale = Vector2.ONE * 1.5
 		f.position = Defs.DISTRICTS[d].pos if d != "townhall" else Defs.HALL_POS + Vector2(170, 90)
 		_flags[d] = f
 		_world.add_child(f)
@@ -183,9 +183,7 @@ func _suffix() -> String:
 
 func _static(parent: Node2D, info: Dictionary, p: Vector2) -> Sprite2D:
 	var s := Sprite2D.new()
-	s.texture = info.tex
-	s.centered = false
-	s.offset = -info.f
+	Sprites.put(s, info)
 	s.position = p
 	parent.add_child(s)
 	return s
@@ -194,7 +192,6 @@ func _static(parent: Node2D, info: Dictionary, p: Vector2) -> Sprite2D:
 func _build_wall() -> void:
 	var info := Sprites.building("wall")
 	var tw: float = info.tile_w
-	var h: float = info.tex.get_height()
 	for side in 2:
 		var x := Defs.WALL_X0 if side == 0 else Defs.GATE_POS.x + 90.0
 		var end := Defs.GATE_POS.x - 90.0 if side == 0 else Defs.WALL_X1
@@ -202,7 +199,7 @@ func _build_wall() -> void:
 			var w := minf(tw, end - x)
 			var s := _static(_world, info, Vector2(x, Defs.WALL_Y))
 			s.region_enabled = true
-			s.region_rect = Rect2(0, 0, w, h)
+			s.region_rect = Rect2(0, 0, w * info.k, info.tex.get_height())
 			x += w
 	var t := Sprites.building("walltower")
 	for side in 2:
@@ -260,7 +257,7 @@ func _process(dt: float) -> void:
 			var info := Sprites.building("humanhall")
 			var sz: Vector2 = info.tex.get_size()
 			_hall_rise.region_rect = Rect2(0, 0, sz.x, sz.y * k)
-			_hall_rise.offset = Vector2(-info.f.x, sz.y * (1.0 - k) - info.f.y)
+			_hall_rise.offset = Vector2(-info.f.x * info.k, sz.y * (1.0 - k) - info.f.y * info.k)
 
 
 func _sync_units() -> void:
@@ -360,8 +357,7 @@ func _sync_buildings() -> void:
 		var i := Sprites.building("flag_human" if sim.captured.has(d) or sim.stage[d] == 1 and d != "townhall" else "flag_orc")
 		var f: Sprite2D = _flags[d]
 		if f.texture != i.tex:
-			f.texture = i.tex
-			f.offset = -i.f
+			Sprites.put(f, i, 1.5)
 
 
 func _update_music(dt: float) -> void:

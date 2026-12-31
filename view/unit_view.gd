@@ -6,6 +6,8 @@ var u: Sim.Unit
 var sheet: Dictionary
 var _key := -1
 var _base := 1.0
+var _corner := Vector2.ZERO
+const NONE := [Rect2(0, 0, 1, 1), Vector2.ZERO]
 
 
 func setup(unit: Sim.Unit) -> void:
@@ -15,7 +17,6 @@ func setup(unit: Sim.Unit) -> void:
 	centered = false
 	region_enabled = true
 	_base = Defs.UNITS[u.kind].get("scale", 1.0) / sheet.res
-	offset = -sheet.foot
 	scale = Vector2.ONE * _base
 	modulate = Color.WHITE
 	rotation = 0.0
@@ -33,7 +34,6 @@ func sync(alpha: float, extra: float) -> void:
 	elif rotation != 0.0:
 		rotation = 0.0
 	position = p
-	offset = -sheet.foot - Vector2(0, z / _base)
 	var a: Dictionary = sheet.anims.get(u.anim, sheet.anims.idle)
 	var n: int = a.n
 	var t := u.anim_t + extra
@@ -42,6 +42,9 @@ func sync(alpha: float, extra: float) -> void:
 	var key := (int(a.row) + u.dir) * 64 + f
 	if key != _key:
 		_key = key
-		region_rect = Rect2(Vector2(f, int(a.row) + u.dir) * sheet.cell, sheet.cell)
+		var at: Array = sheet.at.get(key, NONE)
+		region_rect = at[0]
+		_corner = at[1]
+	offset = _corner - Vector2(0, z / _base)
 	if not u.alive:
 		modulate.a = clampf((12.0 - u.anim_t) * 0.6, 0.0, 1.0)

@@ -13,7 +13,7 @@ func _bake(end: String) -> void:
 	var w := int(Defs.MAP.x / S)
 	var h := int(Defs.MAP.y / S)
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	var mini_img := Image.create(w / 2, h / 2, false, Image.FORMAT_RGB8)
+	var mini_img := Image.create(w, h, false, Image.FORMAT_RGB8)
 	var n := MapRizhon.noise()
 	var yards: Array = [[Defs.CAMP_POS + Vector2(0, -30), 250.0], [Defs.HALL_POS + Vector2(0, 180), 330.0]]
 	for d: String in Defs.DISTRICT_ORDER.slice(0, -1):
@@ -33,18 +33,18 @@ func _bake(end: String) -> void:
 			img.set_pixel(x, y, Color(road, field, ice, rock))
 	img.save_png("res://assets/terrain/mask%s.png" % end)
 	var decor: Array = MapRizhon.build().decor
-	for y in h / 2:
-		for x in w / 2:
-			var m := img.get_pixel(x * 2, y * 2)
+	for y in h:
+		for x in w:
+			var m := img.get_pixel(x, y)
 			var c := (Color(0.80, 0.83, 0.87).lerp(Color(0.52, 0.58, 0.47), 0.7 * float(Defs.TOWNS[Defs.TOWN].thaw)) if float(Defs.TOWNS[Defs.TOWN].get("ash", 0.0)) == 0.0 else Color(0.44, 0.38, 0.36)).lerp(Color(0.47, 0.45, 0.44), m.a * 0.8).lerp(Color(0.55, 0.49, 0.42), m.r * 0.75).lerp(Color(0.66, 0.58, 0.36), m.g).lerp(Color(0.24, 0.38, 0.45), m.b)
 			mini_img.set_pixel(x, y, c)
 	for d: Array in decor:
 		if str(d[0]).begins_with("pine") or str(d[0]).begins_with("rock_"):
-			var q := Vector2i(d[1] / S / 2.0)
-			for o: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				if Rect2i(0, 0, w / 2, h / 2).has_point(q + o):
+			var q := Vector2i(d[1] / S)
+			for o: Vector2i in [Vector2i(0, -3), Vector2i(0, -2), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0)]:
+				if Rect2i(0, 0, w, h).has_point(q + o):
 					mini_img.set_pixelv(q + o, Color(0.20, 0.28, 0.25) if str(d[0]).begins_with("pine") else Color(0.36, 0.37, 0.39))
-	for x in range(int(Defs.WALL_X0 / 16), int(Defs.WALL_X1 / 16)):
-		for k in 3:
-			mini_img.set_pixel(x, int(Defs.WALL_Y / 16) + k - 2, Color(0.25, 0.25, 0.29))
+	for x in range(int(Defs.WALL_X0 / S), int(Defs.WALL_X1 / S)):
+		for k in 5:
+			mini_img.set_pixel(x, int(Defs.WALL_Y / S) + k - 3, Color(0.25, 0.25, 0.29))
 	mini_img.save_png("res://assets/terrain/minimap%s.png" % end)

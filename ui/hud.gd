@@ -909,9 +909,8 @@ func _refresh_info() -> void:
 func _photo(kind: String, tier := 0) -> Texture2D:
 	var sp := str(Defs.BUILDINGS.get(kind, {}).get("sprite", kind))
 	for n: String in ([sp + "_%d" % (tier + 1), sp] if tier > 0 else [sp]):
-		var p := "res://assets/buildings/%s.png" % n
-		if ResourceLoader.exists(p):
-			return load(p) as Texture2D
+		if Sprites.has_building(n):
+			return Sprites.building(n).tex
 	return UiTheme.building_tex(kind)
 
 

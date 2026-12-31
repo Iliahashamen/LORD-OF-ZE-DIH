@@ -113,6 +113,19 @@ func _ready() -> void:
 				b.focus(b.sim._dyson.pos + Vector2(0, -60))
 				await _wait(0.4)
 				await shot("fight%d" % i)
+		"poster":                              # a battle in the middle of the market, everything uncovered
+			for i in b.sim.seen.size():
+				b.sim.seen[i] = 255
+			var c: Vector2 = Defs.DISTRICTS.market.pos + Vector2(0, 190)
+			for q: Array in [["knights", -170, 150], ["footmen", 0, 170], ["pikemen", 170, 160], ["archers", -80, 270], ["catapult", 110, 290]]:
+				b.sim._spawn_squad(q[0], 0, c + Vector2(q[1], q[2]))
+			b.cam.zoom_goal = 0.95
+			b.focus(c + Vector2(0, -20))
+			await _wait(1.0)
+			for j in 5:
+				run([1.0, 1.5, 1.5, 1.5, 2.0][j])
+				await _wait(0.4)
+				await shot("poster%d" % j)
 		"foes":                                # everybody who fights in this town, side by side with our own men, up close
 			b.sim.res.gold = 0
 			for s: Object in b.sim.squads.values().duplicate():

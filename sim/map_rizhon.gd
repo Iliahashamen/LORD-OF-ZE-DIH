@@ -10,8 +10,8 @@ static var H: int:
 static var FIELDS: Array:
 	get: return _FIELDS[Defs.TOWN]
 const _FIELDS := {"rizhon": [Rect2(1793, 5191, 350, 190), Rect2(2463, 5191, 350, 190), Rect2(1713, 4881, 200, 150), Rect2(2733, 4881, 200, 150), Rect2(843, 4469, 320, 160)],
-	"amsterdam": [Rect2(560, 3930, 320, 190), Rect2(1290, 3960, 320, 180), Rect2(640, 3600, 230, 150), Rect2(1330, 3600, 230, 150),
-		Rect2(2250, 3960, 320, 180), Rect2(2960, 3930, 320, 190), Rect2(2290, 3600, 230, 150), Rect2(2960, 3600, 230, 150)],
+	"amsterdam": [Rect2(1760, 6120, 340, 190), Rect2(2500, 6120, 340, 190), Rect2(1740, 5760, 230, 150), Rect2(2660, 5760, 230, 150),
+		Rect2(6440, 6150, 340, 190), Rect2(7230, 6150, 340, 190), Rect2(6440, 5790, 230, 150), Rect2(7350, 5790, 230, 150), Rect2(740, 6360, 320, 160)],
 	"bomboklat": [Rect2(2190, 4810, 330, 190), Rect2(2870, 4830, 330, 190), Rect2(2230, 4470, 230, 150), Rect2(2990, 4440, 230, 150)]}
 
 
@@ -30,7 +30,7 @@ static func build() -> Dictionary:
 	solid.resize(W * H)
 	var decor: Array = []
 	var n := noise()
-	# Rivers with three fords each, and the wall line closed by cliffs on both sides.
+	# Rivers with their fords, and the wall line closed by cliffs on both sides.
 	for y in H:
 		for x in W:
 			var p := Vector2(x + 0.5, y + 0.5) * CELL
@@ -83,6 +83,10 @@ static func build() -> Dictionary:
 		if near_place(p, 150.0) or road_dist(p) < 70.0 or river_dist(p) < 80.0 or absf(p.y - Defs.WALL_Y) < 90.0 or absf(p.y - Defs.HALL_POS.y) < 120.0 and absf(p.x - Defs.HALL_POS.x) < 220.0:
 			continue
 		decor.append([["bush_a", "bush_b", "bush_c", "bush_d", "stones", "stones_b", "stump", "rock_f", "stones"][rng.randi() % 9], p, rng.randf() < 0.5])
+		if Defs.TOWNS[Defs.TOWN].get("folk", "") == "goblin":            # mushrooms everywhere, more of them near the goblins
+			var q := p + Vector2(rng.randf_range(-190, 190), rng.randf_range(-120, 120))
+			if road_dist(q) > 60.0 and river_dist(q) > 80.0 and absf(q.y - Defs.WALL_Y) > 90.0 and not near_place(q, 110.0) and not FIELDS.any(func(f: Rect2) -> bool: return f.has_point(q)):
+				decor.append([["shroom_a", "shroom_b", "shroom_c", "shroom_d", "shroom_b"][rng.randi() % 5], q, false])
 	for id: String in Defs.PLACES:
 		var o: Dictionary = Defs.PLACES[id]
 		for q: Array in PLACE_PROPS.get(o.kind + ("_" + str(o.res) if o.has("res") else ""), []):
@@ -189,11 +193,11 @@ static func clear_spot(p: Vector2) -> bool:
 static func orc_buildings() -> Array:
 	if Defs.TOWN == "amsterdam":
 		return [
-			["orc_mill", 1120, 3700, "farms"], ["orc_farmhouse", 830, 3830, "farms"], ["orc_hut", 1430, 3830, "farms"],
-			["orc_mill", 2720, 3700, "farms2"], ["orc_farmhouse", 3010, 3830, "farms2"], ["orc_hut", 2400, 3830, "farms2"], ["orc_tower", 2560, 4060, "farms2"],
-			["orc_market", 1920, 2560, "market"], ["orc_hut", 1570, 2540, "market"], ["orc_hut", 2280, 2530, "market"], ["orc_hut", 1480, 2760, "market"], ["orc_hut", 2370, 2770, "market"], ["orc_tower", 1700, 2920, "market"], ["orc_tower", 2140, 2920, "market"],
-			["orc_barracks", 2740, 1840, "armybase"], ["orc_hut", 2420, 1870, "armybase"], ["orc_hut", 3060, 1860, "armybase"], ["orc_tower", 2500, 2190, "armybase"], ["orc_tower", 2980, 2190, "armybase"],
-			["gate", 1920, 1400, "townhall"], ["orchall", 1920, 680, "townhall"], ["orc_hut", 1440, 920, "townhall"], ["orc_hut", 2400, 920, "townhall"], ["orc_hut", 1320, 700, "townhall"], ["orc_hut", 2520, 700, "townhall"], ["orc_hut", 1180, 1000, "townhall"], ["orc_hut", 2660, 1000, "townhall"], ["orc_tower", 1700, 1300, "townhall"], ["orc_tower", 2140, 1300, "townhall"],
+			["orc_farmhouse", 2300, 5850, "farms"], ["orc_mill", 2020, 5830, "farms"], ["orc_hut", 2600, 5810, "farms"], ["orc_hut", 2060, 6390, "farms"],
+			["orc_mill", 7000, 5880, "farms2"], ["orc_farmhouse", 7290, 5860, "farms2"], ["orc_hut", 6720, 5840, "farms2"], ["orc_tower", 6820, 6330, "farms2"], ["orc_hut", 7280, 6420, "farms2"],
+			["orc_market", 4700, 3850, "market"], ["orc_hut", 4320, 3830, "market"], ["orc_hut", 5090, 3810, "market"], ["orc_hut", 4220, 4100, "market"], ["orc_hut", 5190, 4110, "market"], ["orc_lumber", 5130, 4380, "market"], ["orc_tower", 4470, 4240, "market"], ["orc_tower", 4930, 4240, "market"],
+			["orc_barracks", 7400, 2150, "armybase"], ["orc_hut", 7060, 2180, "armybase"], ["orc_hut", 7750, 2170, "armybase"], ["orc_quarry", 7000, 2500, "armybase"], ["orc_tower", 7180, 2620, "armybase"], ["orc_tower", 7640, 2590, "armybase"],
+			["gate", 5600, 1560, "townhall"], ["orchall", 5600, 700, "townhall"], ["orc_hut", 5060, 940, "townhall"], ["orc_hut", 6140, 940, "townhall"], ["orc_hut", 4900, 700, "townhall"], ["orc_hut", 6310, 700, "townhall"], ["orc_barracks", 4560, 960, "townhall"], ["orc_mill", 6640, 950, "townhall"], ["orc_hut", 4200, 1140, "townhall"], ["orc_hut", 7000, 1150, "townhall"], ["orc_mine", 4080, 800, "townhall"], ["orc_tower", 5370, 1450, "townhall"], ["orc_tower", 5830, 1450, "townhall"],
 		]
 	if Defs.TOWN == "bomboklat":
 		return [
@@ -213,12 +217,18 @@ static func orc_buildings() -> Array:
 ## Both farms, the market square, the army base in the east and the long street to the gate.
 static func _roads_amsterdam() -> Array:
 	return [
-		PackedVector2Array([Vector2(1920, 4960), Vector2(1920, 4440), Vector2(1910, 3900), Vector2(1920, 3240), Vector2(1920, 2720), Vector2(1900, 2200), Vector2(1920, 1400), Vector2(1920, 800)]),
-		PackedVector2Array([Vector2(1820, 4900), Vector2(1250, 4780), Vector2(910, 4540), Vector2(895, 4340), Vector2(1000, 4060), Vector2(1120, 3860), Vector2(1500, 3780), Vector2(1910, 3760), Vector2(2340, 3780), Vector2(2720, 3860), Vector2(2840, 4060), Vector2(2945, 4340), Vector2(2930, 4540), Vector2(2590, 4780), Vector2(2020, 4900)]),
-		PackedVector2Array([Vector2(1120, 3860), Vector2(1110, 3500), Vector2(1120, 3240), Vector2(1250, 2960), Vector2(1560, 2780), Vector2(1920, 2720)]),
-		PackedVector2Array([Vector2(2720, 3860), Vector2(2730, 3500), Vector2(2720, 3240), Vector2(2590, 2960), Vector2(2280, 2780), Vector2(1920, 2720)]),
-		PackedVector2Array([Vector2(2280, 2780), Vector2(2640, 2500), Vector2(2740, 2000), Vector2(2300, 1800), Vector2(1910, 1740)]),
-		PackedVector2Array([Vector2(1560, 2780), Vector2(1080, 2500), Vector2(1060, 2050), Vector2(1400, 1800), Vector2(1910, 1740)]),
+		PackedVector2Array([Vector2(2600, 8620), Vector2(3100, 8420), Vector2(3800, 8250), Vector2(4350, 7800), Vector2(4500, 7400), Vector2(4500, 7050), Vector2(4520, 6600), Vector2(4640, 6100), Vector2(4560, 5500), Vector2(4600, 5000), Vector2(4650, 4500), Vector2(4700, 4020), Vector2(4950, 3560), Vector2(5380, 3280), Vector2(5400, 3080), Vector2(5420, 2700), Vector2(5620, 2200), Vector2(5600, 1560), Vector2(5600, 820)]),
+		PackedVector2Array([Vector2(2500, 8500), Vector2(2100, 8050), Vector2(1750, 7500), Vector2(1700, 7050), Vector2(1760, 6650), Vector2(2300, 6020), Vector2(2900, 6020), Vector2(3500, 6230), Vector2(4050, 6130), Vector2(4640, 6100)]),
+		PackedVector2Array([Vector2(1800, 7650), Vector2(1450, 7780), Vector2(1150, 7790)]),
+		PackedVector2Array([Vector2(3300, 8380), Vector2(3850, 8620), Vector2(4350, 8720), Vector2(5150, 8520), Vector2(6050, 8330), Vector2(6900, 8200), Vector2(7600, 8180), Vector2(7950, 8110), Vector2(7560, 7500), Vector2(7500, 7050), Vector2(7420, 6600), Vector2(7000, 6050)]),
+		PackedVector2Array([Vector2(4450, 7600), Vector2(4950, 7680), Vector2(5450, 7640)]),
+		PackedVector2Array([Vector2(4560, 5700), Vector2(5300, 5820), Vector2(6200, 5950), Vector2(7000, 6050), Vector2(7650, 6450), Vector2(8100, 6590), Vector2(8450, 6560)]),
+		PackedVector2Array([Vector2(1760, 6650), Vector2(1300, 6420), Vector2(900, 6340)]),
+		PackedVector2Array([Vector2(2300, 6020), Vector2(1700, 5450), Vector2(1500, 5000), Vector2(1420, 4600), Vector2(1150, 4320), Vector2(1250, 3900), Vector2(1330, 3520), Vector2(1800, 3400), Vector2(2180, 3250), Vector2(2200, 3080), Vector2(2260, 2800), Vector2(2550, 2370), Vector2(1800, 2250), Vector2(1050, 2220)]),
+		PackedVector2Array([Vector2(1420, 4600), Vector2(2200, 4420), Vector2(2950, 4350), Vector2(3800, 4180), Vector2(4700, 4020)]),
+		PackedVector2Array([Vector2(7000, 6050), Vector2(7600, 5450), Vector2(7700, 5000), Vector2(7800, 4650), Vector2(8200, 4420), Vector2(8450, 3900), Vector2(8480, 3420), Vector2(7900, 3400), Vector2(7520, 3280), Vector2(7500, 3080), Vector2(7440, 2750), Vector2(7400, 2330)]),
+		PackedVector2Array([Vector2(4700, 4020), Vector2(5500, 3980), Vector2(6200, 3900), Vector2(6750, 3780), Vector2(7400, 4100), Vector2(7800, 4650)]),
+		PackedVector2Array([Vector2(7400, 2330), Vector2(6700, 2080), Vector2(6100, 1950), Vector2(5610, 1950), Vector2(5000, 2150), Vector2(4450, 2420), Vector2(3500, 2480), Vector2(2550, 2370)]),
 	]
 
 
@@ -238,10 +248,10 @@ static func _roads_bomboklat() -> Array:
 const PROPS := {
 	"rizhon": [["logs", 3730, 7558], ["cart", 4200, 7528], ["crates", 4155, 7388], ["hay", 3800, 7498], ["wagon", 1943, 5011], ["hay", 2098, 5221], ["hay", 2133, 5246], ["sack", 2483, 5161], ["crates", 5294, 3315], ["sack", 5324, 3340], ["cart", 5644, 3355], ["blocks", 5224, 3165], ["crate", 5694, 3185],
 		["spikes", 3820, 1680], ["spikes", 4180, 1680], ["spikes", 3730, 1660], ["spikes", 4270, 1660], ["spikes", 3400, 1660], ["spikes", 4600, 1660], ["logs_b", 4330, 1020], ["blocks", 3660, 980], ["crates", 3200, 1000], ["wagon", 5080, 1010], ["cart", 4085, 5873], ["wagon", 3867, 4429]],
-	"amsterdam": [["logs", 1650, 5020], ["cart", 2120, 4990], ["crates", 2075, 4850], ["hay", 1720, 4960], ["wagon", 760, 3870], ["hay", 960, 3990], ["hay", 1000, 4015], ["sack", 1270, 3900], ["wagon", 3080, 3890], ["hay", 2600, 3990], ["hay", 2900, 4020], ["sack", 2860, 3920],
-		["crates", 1760, 2770], ["sack", 1790, 2795], ["cart", 2110, 2810], ["blocks", 1690, 2620], ["crate", 2160, 2640], ["crates", 1650, 2850], ["wagon", 2200, 2880],
-		["target", 2600, 2010], ["target", 2660, 1985], ["target", 2880, 1990], ["spikes", 2560, 2230], ["spikes", 2650, 2250], ["spikes", 2830, 2250], ["spikes", 2920, 2230], ["logs_b", 3080, 2020], ["blocks", 2410, 2010],
-		["spikes", 1740, 1590], ["spikes", 2100, 1590], ["spikes", 1650, 1570], ["spikes", 2190, 1570], ["logs_b", 2250, 1060], ["blocks", 1580, 1020], ["crates", 1650, 880], ["cart", 2200, 900]],
+	"amsterdam": [["logs", 2320, 8680], ["cart", 2810, 8650], ["crates", 2760, 8510], ["hay", 2400, 8620], ["wagon", 1930, 6010], ["hay", 2110, 6120], ["hay", 2140, 6145], ["sack", 2470, 6070], ["wagon", 7380, 6080], ["hay", 6870, 6190], ["hay", 7180, 6200], ["sack", 7150, 6110],
+		["crates", 4540, 4070], ["sack", 4570, 4095], ["cart", 4890, 4110], ["blocks", 4450, 3930], ["crate", 4950, 3950], ["crates", 4430, 4130], ["wagon", 5000, 4180],
+		["target", 7260, 2340], ["target", 7320, 2315], ["target", 7540, 2320], ["spikes", 7220, 2680], ["spikes", 7310, 2700], ["spikes", 7490, 2700], ["spikes", 7580, 2670], ["logs_b", 7760, 2360], ["blocks", 7070, 2330],
+		["spikes", 5420, 1750], ["spikes", 5780, 1750], ["spikes", 5330, 1730], ["spikes", 5870, 1730], ["logs_b", 5930, 1080], ["blocks", 5260, 1040], ["crates", 5330, 900], ["cart", 5880, 920], ["cart", 4560, 5230], ["wagon", 4400, 7260]],
 	"bomboklat": [["logs", 880, 5330], ["cart", 1350, 5300], ["crates", 1310, 5160], ["hay", 940, 5270], ["wagon", 2370, 4860], ["hay", 2560, 4870], ["hay", 2850, 4860], ["sack", 2860, 4760],
 		["crates", 990, 3450], ["sack", 1020, 3475], ["cart", 1340, 3490], ["blocks", 920, 3300], ["crate", 1390, 3320], ["wagon", 1440, 3560],
 		["target", 2560, 3410], ["target", 2620, 3385], ["target", 2840, 3390], ["spikes", 2520, 3640], ["spikes", 2610, 3660], ["spikes", 2790, 3660], ["spikes", 2880, 3640], ["logs_b", 3040, 3420],

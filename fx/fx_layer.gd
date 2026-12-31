@@ -180,6 +180,22 @@ func spawn(kind: String, pos: Vector2, data: Dictionary = {}) -> void:
 				q.s0 = randf_range(5, 9)
 				q.s1 = 3.0
 				q.col = data.get("col", Color(0.8, 0.7, 0.5))
+		"bomb":
+			_puff(pos, 4, 24.0, Color(0.46, 0.46, 0.42), 0.7)
+			for i in 2:
+				var f := _new(SPRITE, R_GLOW, pos + Vector2(0, -8), 0.22 + 0.1 * i)
+				f.s0 = 80.0 - 20.0 * i
+				f.s1 = 30.0
+				f.col = Color(1.0, 0.72, 0.30)
+				f.add = ADD
+			for i in 8:
+				var q := _new(STREAK, R_STREAK, pos + Vector2(0, -6), randf_range(0.3, 0.55))
+				q.vel = Vector2.from_angle(randf_range(-2.9, -0.2)) * randf_range(90, 190)
+				q.grav = 420.0
+				q.s0 = randf_range(6, 11)
+				q.s1 = 3.0
+				q.col = Color(1.0, 0.74, 0.35)
+				q.add = ADD
 		"pop":
 			_puff(pos, 3, 13.0, Color(0.60, 0.72, 0.45), 0.6)
 			var f := _new(SPRITE, R_GLOW, pos, 0.16)

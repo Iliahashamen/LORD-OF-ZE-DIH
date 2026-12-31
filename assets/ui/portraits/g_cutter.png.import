@@ -2,29 +2,29 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://rsu0rkjqwnub"
-path="res://.godot/imported/axeman.png-894168022ea08a368c2ad7ce25b038ef.ctex"
+uid="uid://dcdfyna45b874"
+path="res://.godot/imported/g_cutter.png-49343445be6aa675e321e6e27b849697.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/portraits/axeman.png"
-dest_files=["res://.godot/imported/axeman.png-894168022ea08a368c2ad7ce25b038ef.ctex"]
+source_file="res://assets/ui/portraits/g_cutter.png"
+dest_files=["res://.godot/imported/g_cutter.png-49343445be6aa675e321e6e27b849697.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.92
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

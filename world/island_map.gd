@@ -10,7 +10,7 @@ signal closed                  # back button, Esc, or "Return" to the battle tha
 const ORDER: Array[String] = ["rizhon", "amsterdam", "bomboklat", "telka", "yorkinshtak"]
 const SIDE := "batyah"
 const NAMES := {"rizhon": "RIZHON", "amsterdam": "NEW AMSTERDAM", "bomboklat": "BOMBOKLAT", "telka": "TELKA BIB", "yorkinshtak": "YORKINSHTAK", "batyah": "BAT YAH"}
-const HOLDER := {"rizhon": "isl_orcs", "amsterdam": "isl_orcs", "bomboklat": "isl_orcs_cyborgs", "telka": "isl_cyborgs", "yorkinshtak": "isl_aliens", "batyah": "isl_unknown"}
+const HOLDER := {"rizhon": "isl_orcs", "amsterdam": "isl_goblins", "bomboklat": "isl_orcs_cyborgs", "telka": "isl_cyborgs", "yorkinshtak": "isl_aliens", "batyah": "isl_unknown"}
 const PIC := Vector2(2800, 1800)
 const ZOOM_MAX := 1.6
 const PAN_SPEED := 900.0

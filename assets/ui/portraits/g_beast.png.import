@@ -2,29 +2,29 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ul0cnjy1fokp"
-path="res://.godot/imported/footman.png-e026b617c805b32a4675139d8082b596.ctex"
+uid="uid://cjhlp5lw7jkvl"
+path="res://.godot/imported/g_beast.png-556a2a36170cb143a9bc8e011e242894.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/portraits/footman.png"
-dest_files=["res://.godot/imported/footman.png-e026b617c805b32a4675139d8082b596.ctex"]
+source_file="res://assets/ui/portraits/g_beast.png"
+dest_files=["res://.godot/imported/g_beast.png-556a2a36170cb143a9bc8e011e242894.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.92
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

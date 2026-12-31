@@ -23,7 +23,7 @@ const NODE_ICON := {
 	"cmd1": "horn", "cmd2": "camp", "cmd3": "roar", "war1": "heart", "war2": "sword", "war3": "crown",
 	"rul1": "taxes", "rul2": "cheap", "rul3": "hourglass",
 }
-const GEAR_ICON := {"blades": "sword", "mail": "mail", "orc_cleaver": "axe", "orc_hide": "hide"}
+const GEAR_ICON := {"blades": "sword", "mail": "mail", "orc_cleaver": "axe", "orc_hide": "hide", "goblin_stew": "deploy", "goblin_powder": "catapult"}
 
 static var _cache: Dictionary = {}
 static var _theme: Theme

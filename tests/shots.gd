@@ -41,15 +41,17 @@ func _ready() -> void:
 			run(14.0)
 			b.focus(b.sim._dyson.pos)
 			await shot("dark")
-			for id: String in ["goldhill", "wolfden", "quarryhill"]:
+			var gob: bool = Defs.TOWN == "amsterdam"
+			var show: Array = ["goldbog", "powderhouse", "scrapyard", "deepquarry", "darkgrove", "boarpen"] if gob else ["goldhill", "wolfden", "quarryhill"]
+			for id: String in show:
 				b.sim._light(b.sim.seen, Defs.PLACES[id].pos, 700.0)
-			b.focus(Defs.PLACES.goldhill.pos)
-			await _wait(0.9)
-			await shot("goldhill")
-			b.focus(Defs.PLACES.wolfden.pos)
+				b.sim._light(b.sim.vis, Defs.PLACES[id].pos, 700.0)
+				b.focus(Defs.PLACES[id].pos)
+				await _wait(0.9)
+				await shot("p_" + id)
 			b.hud.open_city()
 			b.hud._city.pin = Vector2(3000, 5000)
-			for id: String in ["still", "wreck", "raiders"]:
+			for id: String in show:
 				b.sim.found[id] = true
 			b.hud._city._fill()
 			await _wait(0.5)
@@ -68,6 +70,8 @@ func _ready() -> void:
 			await _wait(1.0)
 			await shot("camp_near")
 		"town":                                # every district of the chosen town, then the whole of it
+			for i in b.sim.seen.size():
+				b.sim.seen[i] = 255
 			await shot("camp")
 			b.cam.zoom_goal = 0.75
 			for d: String in Defs.DISTRICT_ORDER:
@@ -117,7 +121,7 @@ func _ready() -> void:
 			run(9.0)
 			var at: Vector2 = Defs.DISTRICTS.market.pos + Vector2(0, 330)
 			var i := 0
-			for k: String in ["c_levy", "c_coil", "c_charger", "c_walker", "grunts", "troll"] if Defs.TOWN == "bomboklat" else ["grunts", "bone_archers", "brutes", "wargs", "troll"]:
+			for k: String in ["g_cutter", "g_spear", "g_bomber", "g_boar", "g_beast", "g_junk"] if Defs.TOWN == "amsterdam" else ["c_levy", "c_coil", "c_charger", "c_walker", "grunts", "troll"] if Defs.TOWN == "bomboklat" else ["grunts", "bone_archers", "brutes", "wargs", "troll"]:
 				b.sim._spawn_squad(k, 1, at + Vector2(-420 + 165 * i, -70))
 				i += 1
 			b.sim._spawn_squad(Defs.BOSS, 1, at + Vector2(-20, -330))

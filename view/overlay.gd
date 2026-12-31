@@ -61,6 +61,16 @@ func _draw() -> void:
 			var at: Array = _bolt.at[0]
 			draw_texture_rect_region(_bolt.tex, Rect2(at[1] / _bolt.res, at[0].size / _bolt.res), at[0])
 			draw_set_transform(Vector2.ZERO)
+		elif s.kind == "bomb":
+			draw_circle(p, 5.5, Color(0.05, 0.05, 0.06), true, -1.0, true)
+			draw_circle(p + Vector2(-1.6, -1.8), 1.7, Color(0.42, 0.44, 0.50), true, -1.0, true)
+			var w := p + Vector2(3, -6).rotated(k * 9.0)
+			draw_line(p, w, Color(0.55, 0.42, 0.28), 1.6, true)
+			draw_circle(w, 2.4, Color(1.0, 0.78, 0.30), true, -1.0, true)
+		elif s.kind == "scrap":
+			for q: Array in [[Vector2(-7, 2), 4.0, Color(0.42, 0.44, 0.47)], [Vector2(3, -4), 5.0, Color(0.34, 0.27, 0.21)], [Vector2(7, 4), 3.4, Color(0.56, 0.57, 0.60)], [Vector2(-1, 7), 3.0, Color(0.30, 0.31, 0.34)]]:
+				draw_circle(p + (q[0] as Vector2).rotated(k * 7.0), q[1] + 1.0, Color(0.05, 0.05, 0.05, 0.8), true, -1.0, true)
+				draw_circle(p + (q[0] as Vector2).rotated(k * 7.0), q[1], q[2], true, -1.0, true)
 		else:
 			_arrow(p, v.angle(), 15.0 if s.kind == "arrow" else 26.0, 1.0)
 	for id: int in sim.squads:

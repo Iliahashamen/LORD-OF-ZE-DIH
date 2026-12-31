@@ -714,7 +714,7 @@ func test_second_town() -> void:
 		kill(s, func(u: Object) -> bool: return u.team == 1)
 		s.ai.gold = 0.0
 		s.cmd({"t": "move", "ids": ids, "pos": Defs.DISTRICTS[d].pos + Vector2(0, 60)})
-		ok(run(s, 150.0, func() -> bool: return s.stage[d] == 2), d + " falls")
+		ok(run(s, 280.0, func() -> bool: return s.stage[d] == 2), d + " falls")
 	eq(s.objective()[0], "obj_gate", "gate next")
 	round_trip(s, "second town")
 	kill(s, func(u: Object) -> bool: return u.team == 1)
@@ -733,6 +733,55 @@ func test_second_town() -> void:
 	ok(s.items.has("ring"), "RING OF JU")
 	round_trip(s, "second town won")
 	load("res://sim/sim.gd").new()                       # back to RIZHON for the other tests
+
+
+func test_goblins() -> void:
+	var s: Object = load("res://sim/sim.gd").new("normal", {}, "amsterdam", {"taken": ["rizhon"]})
+	ok(Defs.build_list().has("siegeyard"), "the war yard opens here")
+	eq(Defs.trains("siegeyard"), ["knights", "catapult"], "it trains knights and catapults")
+	for k: String in Defs.foes("amsterdam"):
+		ok(k == "john" or Defs.UNITS[k].get("folk", "") == "goblin", k + " is a goblin")
+	for u: Object in s.units:
+		ok(u.team == 0 or Defs.UNITS[u.kind].get("folk", "") == "goblin", u.kind + " on the map is a goblin")
+	for b: Object in s.buildings.values():
+		if b.team == 1 and b.kind != "gate":
+			ok(Defs.sprite_of(b.kind).begins_with("g_"), b.kind + " looks like a goblin building")
+		if Defs.BUILDINGS[b.kind].get("enemy", false):
+			ok(s.free_near(b.pos + Vector2(0, 90)).distance_to(b.pos) < 260.0, b.kind + " can be reached")
+	for id: String in Defs.PLACES:
+		var o: Dictionary = Defs.PLACES[id]
+		ok(s.free_near(o.pos).distance_to(o.pos) < 60.0, id + " can be stood on")
+		ok(not s.grid.get_id_path(s.cell(Defs.CAMP_POS + Vector2(0, -220)), s.cell(s.free_near(o.pos))).is_empty(), id + " can be reached")
+	for d: String in Defs.RAID_FROM:
+		for p: Vector2 in Defs.RAID_FROM[d]:
+			ok(not s.grid.get_id_path(s.cell(p), s.cell(Defs.CAMP_POS + Vector2(0, -220))).is_empty(), "raids from %s find the camp" % d)
+	# Inventions: one after another, and they change the goblins.
+	ok(not s.tech("stew"), "no inventions at first")
+	var g: Object = s.units.filter(func(u: Object) -> bool: return u.kind == "g_cutter")[0]
+	var v: float = g.speed
+	s.ai.up = 1
+	s._stats(g)
+	ok(s.tech("stew") and not s.tech("powder") and g.speed > v * 1.05, "stew makes them faster")
+	s.ai.up = 3
+	s._stats(g)
+	ok(g.armor > Defs.UNITS.g_cutter.armor, "scrap armour protects")
+	eq(s.gear_block("goblin_powder"), "err_locked", "goblin powder waits for the army base")
+	ok(s.gear_block("orc_hide") != "err_locked", "orc gear is known since RIZHON")
+	# A bomb hits a crowd.
+	kill(s, func(u: Object) -> bool: return u.team == 1)
+	var ids := army(s, ["footmen", "footmen"], Defs.CAMP_POS + Vector2(0, -500))
+	s._spawn_squad("g_bomber", 1, Defs.CAMP_POS + Vector2(0, -690))
+	s._spawn_squad("g_junk", 1, Defs.CAMP_POS + Vector2(60, -800))
+	run(s, 5.0)
+	var hurt := 0
+	for id: int in ids:
+		if s.squads.has(id):
+			for u: Object in s.squads[id].units:
+				hurt += 1 if u.hp < u.max_hp else 0
+			hurt += 12 - s.squads[id].units.size()
+	ok(hurt >= 4, "bombs and scrap hit several men (%d)" % hurt)
+	round_trip(s, "goblins")
+	load("res://sim/sim.gd").new()
 
 
 # ---------------------------------------------------------------- the third town

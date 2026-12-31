@@ -80,6 +80,10 @@ func _ready() -> void:
 	add_child(hud)
 	_margins()
 	_open_view()
+	if sim.tick == 0:                       # what this town adds to the lower bar
+		for k: String in Defs.build_list():
+			if int(Defs.BUILDINGS[k].get("from", 0)) == Defs.stage_no() and Defs.stage_no() > 0:
+				Bus.toast.emit("toast_war_yard", [], "good")
 	Bus.finale_started.connect(_finale)
 	Bus.district_captured.connect(func(_d: String) -> void:
 		_save_t = 1.0

@@ -38,8 +38,8 @@ func put(s: Dictionary) -> void:
 	spec = s
 	mouse_filter = Control.MOUSE_FILTER_PASS if s.is_empty() else Control.MOUSE_FILTER_STOP
 	disabled = s.is_empty()
-	var g := "%s|%s|%s|%d|%d|%s|%s" % [s.get("id", ""), s.get("block", ""), s.get("count", ""), int(float(s.get("cd", 0.0)) * 60.0),
-		int(float(s.get("progress", 0.0)) * 60.0), s.get("active", false), s.get("glow", false)]
+	var g := "%s|%s|%s|%d|%d|%s|%s|%s" % [s.get("id", ""), s.get("block", ""), s.get("count", ""), int(float(s.get("cd", 0.0)) * 60.0),
+		int(float(s.get("progress", 0.0)) * 60.0), s.get("active", false), s.get("glow", false), s.get("fresh", false)]
 	if g != _sig:
 		_sig = g
 		queue_redraw()
@@ -102,6 +102,13 @@ func _draw() -> void:
 	if cnt != "":
 		var w := UiTheme.font_bold().get_string_size(cnt, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 		_txt(cnt, Vector2(size.x - w - 8, size.y - (16 if pr > 0.0 else 9)), 17, UiTheme.GOLD_HI)
+	if spec.get("fresh", false):
+		var s := tr("tag_new")
+		var fw := UiTheme.font_bold().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		var b := Rect2(size.x - fw - 9.0, 2.0, fw + 8.0, 15.0)
+		draw_rect(b.grow(1.0), Color(0.05, 0.03, 0.02))
+		draw_rect(b, Color(0.72, 0.16, 0.10))
+		draw_string(UiTheme.font_bold(), Vector2(b.position.x + 4.0, 14.0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UiTheme.GOLD_HI)
 	if spec.get("glow", false):
 		StoneBox.nine(ci, UiTheme.tex("glow"), r.grow(5.0), 36.0, 0.5, Color.WHITE)
 

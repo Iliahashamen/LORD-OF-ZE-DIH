@@ -412,13 +412,13 @@ isl_later,Later,Позже
 isl_camp,DYSON BELL's camp,Лагерь DYSON BELL
 isl_hint,"Drag to look around, wheel to zoom, click a town","Тяни карту, колесо меняет масштаб, клик по городу"
 isl_hint_t,"Drag to look around, pinch to zoom, tap a town","Тяни карту, два пальца меняют масштаб, коснись города"
-isl_rizhon_d,"A cold little orc town under the mountains. DYSON's war starts here.","Холодный городок орков под горами. Война DYSON начинается здесь."
-isl_amsterdam_d,"Canals, windmills and far more orcs. The snow is melting, their patience too.","Каналы, мельницы и гораздо больше орков. Снег тает, их терпение тоже."
+isl_rizhon_d,A cold little orc town under the mountains. DYSON's war starts here.,Холодный городок орков под горами. Война DYSON начинается здесь.
+isl_amsterdam_d,"Canals, giant mushrooms and thousands of goblins. JOHN BLACK pays them in promises.","Каналы, огромные грибы и тысячи гоблинов. JOHN BLACK платит им обещаниями."
 isl_bomboklat_d,"Orcs do the shouting, cyborgs run the furnaces. Nobody opens a window.","Орки кричат, киборги топят печи. Окна никто не открывает."
-isl_telka_d,"Iron domes in straight rows. The cyborgs measured everything twice.","Железные купола ровными рядами. Киборги всё измерили дважды."
+isl_telka_d,Iron domes in straight rows. The cyborgs measured everything twice.,Железные купола ровными рядами. Киборги всё измерили дважды.
 isl_yorkinshtak_d,"The far end of DIH. The houses here were not built, they grew.","Дальний край DIH. Дома здесь не строили, они выросли сами."
 isl_batyah_d,"A quiet port on the south coast. Ships come in, nobody asks why.","Тихий порт на южном берегу. Корабли приходят, никто не спрашивает зачем."
-d_farms2,East Farms,Фермы 2
+d_farms2,East Farms,Вост. фермы
 d_armybase,Army Base,База
 menu_map,Island map,Карта острова
 win_ring_d,"+25% gold income, DYSON hits harder and lives longer.","+25% дохода золота, DYSON бьёт сильнее и живёт дольше."
@@ -427,10 +427,10 @@ b_orc_mill_d,"They grind flour, bones and each other's nerves.","Мелют му
 b_orc_barracks,Orc Barracks,Казарма орков
 b_orc_barracks_d,Take the base and it will train your men.,"Захвати базу, и тут будут учиться твои."
 u_john,JOHN BLACK,JOHN BLACK
-u_john_d,Orc warlord of NEW AMSTERDAM. Never seen smiling.,Орочий полководец NEW AMSTERDAM. Улыбку никто не видел.
-obj_farms2,"Take the East Farms",Захвати вторые фермы на востоке
+u_john_d,Orc warlord who hired every goblin on DIH. Never seen smiling.,"Орочий полководец, нанял всех гоблинов DIH. Улыбку никто не видел."
+obj_farms2,Take the East Farms,Захвати вторые фермы на востоке
 obj_armybase,Take the Army Base,Захвати военную базу
-obj_farms_amsterdam,"Take the Farms, north-west over the canal",Захвати фермы за каналом на северо-западе
+obj_farms_amsterdam,"Take the West Farms, north over the canal",Захвати западные фермы за каналом на севере
 obj_title_amsterdam,Conquest of NEW AMSTERDAM,Захват NEW AMSTERDAM
 stage_th_1_amsterdam,Beat JOHN BLACK,Победи JOHN BLACK
 bar_boss_amsterdam,JOHN BLACK,JOHN BLACK
@@ -438,7 +438,7 @@ obj_boss_amsterdam,Beat JOHN BLACK,Победи JOHN BLACK
 obj_won_amsterdam,NEW AMSTERDAM is yours,NEW AMSTERDAM твой
 gm_restart_ask_amsterdam,Start NEW AMSTERDAM again? Unsaved progress is lost.,Начать NEW AMSTERDAM заново? Всё несохранённое пропадёт.
 win_title_amsterdam,NEW AMSTERDAM IS YOURS,NEW AMSTERDAM ТВОЙ
-win_text_amsterdam,"The canals are quiet, the big hall is yours. Two towns down, three to go.","На каналах тишина, большая ратуша твоя. Два города есть, осталось три."
+win_text_amsterdam,"The canals are quiet, the mushroom hall is yours. Two towns down, three to go.","На каналах тишина, грибная ратуша твоя. Два города есть, осталось три."
 win_reward_amsterdam,Special item: RING OF JU,Особый предмет: RING OF JU
 toast_boss_amsterdam,JOHN BLACK is here. He brought no friends. He has none.,JOHN BLACK здесь. Друзей не привёл. У него их нет.
 b_orchall_d_amsterdam,JOHN BLACK rules from here.,Отсюда правит JOHN BLACK.
@@ -543,3 +543,70 @@ it_coin_d,10% more income,доход на 10% больше
 tut_6_t,"Tap your footmen, press Send one man, then tap the dark. He opens the map.","Коснись мечников, жми «Отправить одного», потом коснись темноты. Он откроет карту."
 tut_11_t,"Press Army, then the crossed swords, then tap the Farms to the north-west. Hold the circle.","Жми «Армия», потом мечи, потом коснись Ферм на северо-западе. Держи круг."
 toast_newer,"This city was rebuilt, so the battle starts fresh","Город построен заново, поэтому битва начнётся сначала"
+u_g_cutter,Goblin Cutters,Гоблины-резаки
+u_g_cutter_d,"Fourteen at once. Weak alone, rude together.","Четырнадцать сразу. По одному слабые, вместе наглые."
+u_g_spear,Goblin Spear Throwers,Гоблины-копейщики
+u_g_spear_d,They throw spears and run out of manners first.,Кидают копья. Манеры у них кончаются раньше копий.
+u_g_bomber,Powder Bombers,Подрывники
+u_g_bomber_d,They throw bombs into crowds. Spread out or charge them.,Кидают бомбы в толпу. Рассредоточься или бей первым.
+u_g_boar,Boar Riders,Всадники на кабанах
+u_g_boar_d,Fast and stubborn. Pikemen stop them.,Быстрые и упрямые. Щитоносцы их остановят.
+u_g_beast,Horned Giant,Рогатый великан
+u_g_beast_d,The goblins feed him. He pays the rent with a club.,Гоблины его кормят. За жильё он платит дубиной.
+u_g_junk,Scrap Thrower,Мусоромёт
+u_g_junk_d,Shoots old iron from far away. Send knights.,Стреляет старым железом издалека. Отправь рыцарей.
+hover_goblins,"Goblins: %s, health %s%%","Гоблинов: %s, здоровье %s%%"
+hover_goblin,"Goblin, health %s%%","Гоблины, здоровье %s%%"
+b_orc_farmhouse_amsterdam,Mushroom Farm,Грибная ферма
+b_orc_farmhouse_d_amsterdam,Some of these mushrooms look back at you.,Некоторые грибы смотрят на тебя в ответ.
+b_orc_market_amsterdam,Goblin Market,Рынок гоблинов
+b_orc_market_d_amsterdam,"Stolen in RIZHON, sold here, stolen again.","Украдено в RIZHON, продано здесь, украдено снова."
+b_orc_hut_amsterdam,Mushroom Hut,Грибной домик
+b_orc_hut_d_amsterdam,Twelve goblins live inside. Do not lick the walls.,Внутри двенадцать гоблинов. Стены не лизать.
+b_orc_tower_amsterdam,Goblin Lookout,Вышка гоблинов
+b_orc_tower_d_amsterdam,Shoots at your soldiers.,Стреляет по твоим солдатам.
+b_orc_mill_amsterdam,Goblin Windmill,Мельница гоблинов
+b_orc_mill_d_amsterdam,Grinds mushrooms and rust into bread.,Мелет грибы и ржавчину на хлеб.
+b_orc_barracks_amsterdam,Goblin Barracks,Казарма гоблинов
+b_orc_mine_amsterdam,Goblin Mine,Шахта гоблинов
+b_orc_mine_d_amsterdam,"They dig with gunpowder. Loud, but it works.","Копают порохом. Громко, зато работает."
+b_orc_lumber_amsterdam,Rattling Saw,Тарахтящая пила
+b_orc_lumber_d_amsterdam,"A saw, a boiler and three missing fingers.","Пила, котёл и трёх пальцев не хватает."
+b_orc_quarry_amsterdam,Powder Quarry,Пороховая каменоломня
+b_orc_quarry_d_amsterdam,"Light it, run, collect the stones.","Поджёг, убежал, собрал камни."
+b_orchall_amsterdam,Great Mushroom Hall,Большая грибная ратуша
+bar_hall_amsterdam,Great Mushroom Hall,Большая грибная ратуша
+obj_hall_amsterdam,Destroy the Great Mushroom Hall,Разрушь грибную ратушу
+hud_enemy_amsterdam,Goblin-held,У гоблинов
+hud_grace_amsterdam,The goblins are still asleep: %s,Гоблины пока спят: %s
+toast_raid_amsterdam,Goblin raid on your camp!,Гоблины идут на твой лагерь!
+isl_goblins,goblins,гоблины
+toast_war_yard,New building: War Yard. It trains knights and catapults.,Новое здание: военный двор. Там учат рыцарей и катапульты.
+tag_new,NEW,НОВОЕ
+toast_tech_stew,The goblins invented mushroom stew. They run faster.,Гоблины сварили грибную похлёбку. Теперь бегают быстрее.
+toast_tech_powder,The goblins invented better powder. Bombs hit wider.,Гоблины улучшили порох. Бомбы бьют шире.
+toast_tech_scrap,The goblins invented scrap armour. They are harder to hurt.,Гоблины надели броню из хлама. Ранить их труднее.
+toast_tech_springs,The goblins invented springs. They hit harder.,Гоблины придумали пружины. Бьют сильнее.
+g_goblin_stew,Mushroom Stew,Грибная похлёбка
+g_goblin_stew_d,Army speed +12%. Nobody asks for seconds.,Скорость армии +12%. Добавки никто не просит.
+g_goblin_powder,Goblin Powder,Гоблинский порох
+g_goblin_powder_d,Catapult stones hit a third wider.,Камни катапульт бьют на треть шире.
+pl_boatyard,Old Boatyard,Старая верфь
+pl_birchwood,Birch Wood,Берёзовый лес
+pl_lostpike,Lost Pikemen,Потерянные щитоносцы
+pl_goldbog,Gold Bog,Золотое болото
+pl_boarpen,Boar Pen,Кабаний загон
+pl_mushdell,Mushroom Dell,Грибная лощина
+pl_powderhouse,Powder House,Пороховой двор
+pl_smuggler,Smuggler Cache,Тайник контрабандистов
+pl_millhill,Lookout Hill,Дозорный холм
+pl_deepquarry,Deep Quarry,Глубокая каменоломня
+pl_oldflag,Fallen Banner,Упавшее знамя
+pl_lostknights,Lost Knights,Потерянные рыцари
+pl_dragongold,Giant's Gold,Золото великана
+pl_scrapyard,Scrap Yard,Свалка
+pl_darkgrove,Dark Grove,Тёмная роща
+pl_spire,Crooked Spire,Кривой шпиль
+pl_lostarrows,Lost Archers,Потерянные лучники
+d_farms_amsterdam,West Farms,Зап. фермы
+win_gear_amsterdam,Goblin stew and powder are known in every smithy now.,Похлёбку и порох гоблинов теперь знает каждая кузница.

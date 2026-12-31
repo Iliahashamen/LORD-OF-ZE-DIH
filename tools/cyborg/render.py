@@ -14,6 +14,10 @@ void main(){
   vec3 n=normalize(N); if(!gl_FrontFacing && T!=1) n = dot(n,eye)<0. ? -n : n; if(dot(n,eye)<-.2) n=-n;
   vec3 c=tx.rgb; float gl=0., sp=.08, pw=12.;
   float g=ns(W*9.)*.6+ns(W*23.)*.4;
+  if(T==3){ float r=ns(vec3(W.x*7.,W.y*2.2,W.z*7.)); c*=.55+.62*r+.22*g; sp=.05; }      // wood, hide, straw
+  if(T==4) c*=.80+.30*ns(W*4.)+.16*ns(W*17.);                  // skin of a mushroom, clay
+  if(T==7) c*=.62+.30*ns(W*vec3(5.,3.,5.))+.22*h(W*42.);                  // cloth and hide
+  if(T==5){ float r=ns(W*3.)*.5+ns(W*8.)*.3+ns(W*20.)*.2; c*=.45+1.05*r; sp=.04; }   // rock, earth
   if(T==1||T==6){ if(T==1) c*=.72+.5*g; sp=.75; pw=26.; }        // metal
   if(T==2){ o=vec4(c*(.9+.25*g),1); return; }                     // fire and lamps
   vec3 q=L.xyz/L.w*.5+.5; float sh=0.; for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++) sh+= texture(z,q.xy+vec2(i,j)/1024.).r < q.z-.012 ? 0.:1.; sh/=9.;

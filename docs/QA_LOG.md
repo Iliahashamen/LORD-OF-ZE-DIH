@@ -51,3 +51,16 @@ Every HUD, menu, tree, save/load and settings button; box, shift and double clic
 
 ## Performance (software renderer, 1280x720)
 Empty field 80 ms, 331 units 129 ms per frame. Pixel filling dominates (ground shader about 45 ms); scripts take about 1 ms per frame plus 2.2 ms per simulation tick. No real GPU was measured.
+
+## New direction (2026-12-31): RIZHON for orcs, NEW AMSTERDAM for goblins
+Design with every hole that was found and how it was filled: https://claude.ai/artifact/4HxXZcYCD7GpqHp8mPsKgb
+| Found | Done |
+|---|---|
+| Gear learned in RIZHON was locked again in NEW AMSTERDAM until its hall fell | Gear has `of`: the town it comes from, known in every later town |
+| Winning NEW AMSTERDAM announced orc gear | Announces goblin stew and powder |
+| Goblin houses said "Orc, health 100%" | Named after their owners |
+| Nobody could tell that the war yard is new | Message at the start and a NEW mark on its button until it is built |
+| Battle pictures were loaded for every enemy in the game | `Defs.foes(town)`: only those who live in the town |
+| Five drawings of old villagers were still in the download | Removed (sources stay in `tools/src`) |
+
+Computer players in NEW AMSTERDAM: weak on casual won in 20.4 min, good on casual 23.7, normal 28.6, hard 35.6.

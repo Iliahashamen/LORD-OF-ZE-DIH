@@ -137,7 +137,7 @@ var _cmds: Array = []
 var _hash := {}
 var _paths := 0
 var _shared := {}               # path searches of this tick
-var _fx := {"aura": 0.05, "pop": 0.0, "roar_cd": 0.0, "army_hp": 0.0, "army_atk": 0.0, "army_armor": 0.0, "hero": 0.0, "income": 0.0, "train_cost": 0.0, "train_time": 0.0, "speed": 0.0, "build": 0.0}
+var _fx := {"aura": 0.05, "pop": 0.0, "roar_cd": 0.0, "army_hp": 0.0, "army_atk": 0.0, "army_armor": 0.0, "hero": 0.0, "income": 0.0, "train_cost": 0.0, "train_time": 0.0, "speed": 0.0, "build": 0.0, "blast": 0.0}
 var _alarm := 0.0
 var _dyson: Unit = null
 var _base: PackedByteArray      # natural obstacles only
@@ -293,7 +293,7 @@ func gear_block(id: String) -> String:
 	if gear.has(id):
 		return "err_owned"
 	var d: Dictionary = Defs.GEAR[id]
-	if d.has("unlock") and not captured.has(d.unlock):
+	if not Defs.open(d) or d.has("unlock") and not captured.has(d.unlock) and not (d.has("of") and Defs.stage_no() > int(d.of)):
 		return "err_locked"
 	var smith := false
 	for b: Bld in buildings.values():
@@ -1087,6 +1087,12 @@ func _stats(u: Unit) -> void:
 	else:
 		h = Defs.DIFFICULTY[difficulty].hp * (1.0 + 0.06 * ai.up)
 		a = Defs.DIFFICULTY[difficulty].atk * (1.0 + 0.06 * ai.up)
+		if tech("stew"):
+			u.speed *= 1.10
+		if tech("scrap"):
+			u.armor += 2.0
+		if tech("springs"):
+			a *= 1.08
 		if u.kind == Defs.BOSS and frenzy:
 			a *= 1.3
 			u.speed *= 1.25
@@ -1122,7 +1128,7 @@ func _deploy(id: int, p: Vector2) -> void:
 
 
 func _refresh_fx() -> void:
-	_fx = {"aura": 0.05, "pop": 0.0, "roar_cd": 0.0, "army_hp": 0.0, "army_atk": 0.0, "army_armor": 0.0, "hero": 0.0, "income": 0.0, "train_cost": 0.0, "train_time": 0.0, "speed": 0.0, "build": 0.0}
+	_fx = {"aura": 0.05, "pop": 0.0, "roar_cd": 0.0, "army_hp": 0.0, "army_atk": 0.0, "army_armor": 0.0, "hero": 0.0, "income": 0.0, "train_cost": 0.0, "train_time": 0.0, "speed": 0.0, "build": 0.0, "blast": 0.0}
 	for n: String in tree:
 		for k: String in Defs.TREE[n].fx:
 			_fx[k] += Defs.TREE[n].fx[k]
@@ -1451,7 +1457,7 @@ func _pick(u: Unit, s: Squad, aggro: float) -> Unit:
 		return best
 	if s.order == "attack" and s.tgt_b >= 0:
 		# stay on the building unless pressed
-		aggro = maxf(90.0, u.reach * 0.6) if s.foe_t <= 0.0 or u.kind == "catapult" else 230.0
+		aggro = maxf(90.0, u.reach * 0.6) if s.foe_t <= 0.0 or d_engine(u.kind) else 230.0
 	if s.order == "hold":
 		aggro = maxf(46.0, u.reach + 10.0)
 	bd = aggro * aggro
@@ -1593,11 +1599,21 @@ func _leash(s: Squad) -> float:
 	return 430.0 if s.team == 1 else 330.0
 
 
+static func d_engine(kind: String) -> bool:
+	return Defs.UNITS[kind].get("engine", false)
+
+
+## What the enemy of this town has invented so far (see TOWNS "tech").
+func tech(id: String) -> bool:
+	var i: int = (Defs.TOWNS[town].get("tech", []) as Array).find(id)
+	return i >= 0 and int(ai.up) > i
+
+
 func _begin_attack(u: Unit, d: Dictionary) -> void:
 	u.cd = d.cd * rng.randf_range(0.92, 1.12)
 	if u.team == 0 and roar_t > 0.0 and items.has("koka"):
 		u.cd /= 1.0 + Defs.KOKA.haste
-	u.wind = 0.3 if u.kind != "catapult" else 0.5
+	u.wind = 0.5 if d_engine(u.kind) else 0.3
 	u.anim = "attack"
 	u.anim_t = 0.0
 	u.sq.combat = 5.0
@@ -1619,10 +1635,10 @@ func _strike(u: Unit) -> void:
 		var dist := u.pos.distance_to(at)
 		var spread := 0.0 if u.tgt_b != null and u.tgt == null else dist * 0.03
 		at += Vector2(rng.randf_range(-spread, spread), rng.randf_range(-spread, spread))
-		shots.append({"a": u.pos + Vector2(0, -24), "b": at, "t": 0.0, "dur": maxf(0.25, dist / (420.0 if u.kind != "catapult" else 300.0)), "atk": a, "team": u.team, "tgt": u.tgt, "bld": u.tgt_b if u.tgt == null else null, "kind": "bolt" if u.kind == "catapult" else ("spear" if u.kind == "v_spear" else "arrow"), "splash": d.get("splash", 0), "kb": d.get("kb", 0), "siege": d.get("siege", 0.35), "src": u, "tower": null})
-		Bus.sfx.emit("catapult" if u.kind == "catapult" else "arrow", u.pos)
+		shots.append({"a": u.pos + Vector2(0, -24), "b": at, "t": 0.0, "dur": maxf(0.25, dist / (300.0 if d.get("engine", false) else 340.0 if d.has("splash") else 420.0)), "atk": a, "team": u.team, "tgt": u.tgt, "bld": u.tgt_b if u.tgt == null else null, "kind": d.get("shot", "arrow"), "splash": d.get("splash", 0) * (1.0 + (_fx.get("blast", 0.0) if u.team == 0 else 0.3 if tech("powder") else 0.0)), "kb": d.get("kb", 0), "siege": d.get("siege", 0.35), "src": u, "tower": null})
+		Bus.sfx.emit("catapult" if d.get("engine", false) else "arrow", u.pos)
 		return
-	Bus.sfx.emit("club" if u.kind in ["brutes", "troll", "zazi", "john", "c_walker", "ilam"] else "sword", u.pos)
+	Bus.sfx.emit("club" if u.kind in ["brutes", "troll", "zazi", "john", "c_walker", "ilam", "g_beast"] else "sword", u.pos)
 	if u.tgt != null:
 		if u.pos.distance_to(u.tgt.pos) > u.r + u.tgt.r + 34.0:
 			return
@@ -2011,6 +2027,8 @@ func _step_shots() -> void:
 		if s.splash > 0:
 			_splash(s.b, s.splash, s.atk, s.team, s.kb, s.src)
 			Bus.sfx.emit("impact", s.b)
+			if s.kind == "bomb":
+				Bus.fx.emit("bomb", s.b, {})
 			hit = true
 		if s.bld != null:
 			if s.bld.hp > 0.0:
@@ -2355,8 +2373,11 @@ func _step_ai() -> void:
 	# Spare gold makes the town hall harder: better arms, more guards.
 	if ai.invest <= 0.0 and ai.gold >= Defs.ORC_AI.arms_cost:
 		ai.invest = Defs.ORC_AI.invest
-		if ai.up < dif.arms and ai.up <= ai.extra:
+		var ideas: Array = Defs.TOWNS[town].get("tech", [])
+		if ai.up < maxi(dif.arms, mini(1, ideas.size())) and ai.up <= ai.extra:
 			ai.up += 1
+			if int(ai.up) <= ideas.size():
+				Bus.toast.emit("toast_tech_" + str(ideas[int(ai.up) - 1]), [], "warn")
 			ai.gold -= Defs.ORC_AI.arms_cost
 			ai.spent += Defs.ORC_AI.arms_cost
 			for u in units:

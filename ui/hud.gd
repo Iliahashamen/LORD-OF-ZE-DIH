@@ -979,9 +979,16 @@ func _cmds_build() -> Array:
 		var d: Dictionary = Defs.BUILDINGS[k]
 		var block := str(_ask("build_block", [k], ""))
 		a.append({"id": "b:" + k, "tex": UiTheme.building_tex(k), "block": _lock(block, d), "active": str(_b("mode", "")) == "place" and str(_b("place_kind", "")) == k,
-			"act": func() -> void: _act("start_placement", [k]), "glow": _tut.wants("build:" + k),
+			"act": func() -> void: _act("start_placement", [k]), "glow": _tut.wants("build:" + k), "fresh": int(d.get("from", 0)) > 0 and int(d.from) == Defs.stage_no() and not _has_building(k),
 			"tip": {"title": "b_" + k, "desc": "b_%s_d" % k, "cost": d.get("cost", {}), "time": d.get("time", 0.0), "prod": d.get("prod", {}), "warn": _lock(block, d)}})
 	return a
+
+
+func _has_building(k: String) -> bool:
+	for x: Object in (_sv("buildings", {}) as Dictionary).values():
+		if x.kind == k and x.team == 0:
+			return true
+	return false
 
 
 func _lock(block: String, d: Dictionary) -> String:
@@ -1043,6 +1050,8 @@ func _cmds_building(bl: Object) -> Array:
 				"unit": k, "warn": block}})
 	if d.get("smith", false):
 		for g: String in Defs.GEAR:
+			if not Defs.open(Defs.GEAR[g]):
+				continue
 			var block := str(_ask("gear_block", [g], ""))
 			var own := (_sv("gear", {}) as Dictionary).has(g)
 			a.append({"id": "g:" + g, "tex": UiTheme.icon(UiTheme.GEAR_ICON.get(g, "gear")), "block": _lock(block, Defs.GEAR[g]), "active": own, "act": func() -> void: _act("buy_gear", [g]),
@@ -1315,15 +1324,16 @@ func _refresh_name_box() -> void:
 			_name_l.say("u_" + str(sq.kind))
 			var hp := ceili(b.sim.squad_hp(sq.id) * 100.0)
 			var iron: bool = Defs.UNITS[sq.kind].get("iron", false)
+			var gob: bool = Defs.UNITS[sq.kind].get("folk", "") == "goblin"
 			if int(sq.size0) > 1:
-				_name_s.say("hover_squad" if sq.team == 0 else "hover_irons" if iron else "hover_foes", [(sq.units as Array).size(), hp])
+				_name_s.say("hover_squad" if sq.team == 0 else "hover_irons" if iron else "hover_goblins" if gob else "hover_foes", [(sq.units as Array).size(), hp])
 			else:
-				_name_s.say("hover_one" if sq.team == 0 else "hover_iron" if iron else "hover_foe", [hp])
+				_name_s.say("hover_one" if sq.team == 0 else "hover_iron" if iron else "hover_goblin" if gob else "hover_foe", [hp])
 			_tint(_name_l, UiTheme.GOLD_HI if sq.team == 0 else Color(1.0, 0.55, 0.42))
 		elif bl != null:
 			on = true
 			_name_l.say("b_" + str(bl.kind))
-			_name_s.say("hover_one" if bl.team == 0 or Defs.sprite_of(bl.kind).begins_with("cy_") else "hover_foe", [ceili(100.0 * float(bl.hp) / maxf(1.0, float(bl.max_hp)))])
+			_name_s.say("hover_one" if bl.team == 0 or Defs.sprite_of(bl.kind).begins_with("cy_") else "hover_goblin" if Defs.sprite_of(bl.kind).begins_with("g_") else "hover_foe", [ceili(100.0 * float(bl.hp) / maxf(1.0, float(bl.max_hp)))])
 			_tint(_name_l, UiTheme.GOLD_HI if bl.team == 0 else Color(1.0, 0.55, 0.42))
 	_name_box.visible = on
 	if not on:

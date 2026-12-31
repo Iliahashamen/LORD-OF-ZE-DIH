@@ -11,7 +11,9 @@ F = {"dyson": ("dwarves/lord", 128, 30, 210, 1), "archer": ("humans/longbowman",
      "illyos": ("humans/thug", 200, 0, 200, 0), "lumberjack": ("dwarves/scout", 120, 75, 220, 0), "miner": ("dwarves/explorer", 175, 50, 235, 0),
      "orc": ("orcs/grunt", 230, 0, 245, 0), "orc_archer": ("orcs/crossbowman", 190, 0, 240, 0), "ogre": ("monsters/ogre", 205, 0, 270, 0),
      "warg": ("wolves/wolf-dark", 178, 20, 260, 0), "troll": ("trolls/troll-rocklobber", 285, 0, 280, 0), "monach": ("undead/ghoul", 250, 5, 330, 0), "john": ("orcs/warlord", 205, 40, 250, 0),
-     "c_levy": ("humans/halberdier", 150, 60, 250, 0), "c_coil": ("humans/heavy-infantry", 170, 20, 250, 0), "c_charger": ("humans/cavalier", 140, 10, 290, 0), "c_walker": ("drakes/warden", 190, 0, 270, 0), "ilam": ("humans/iron-mauler", 165, 20, 270, 0)}
+     "c_levy": ("humans/halberdier", 150, 60, 250, 0), "c_coil": ("humans/heavy-infantry", 170, 20, 250, 0), "c_charger": ("humans/cavalier", 140, 10, 290, 0), "c_walker": ("drakes/warden", 190, 0, 270, 0), "ilam": ("humans/iron-mauler", 165, 20, 270, 0),
+     "g_cutter": ("goblins/spearman", 232, 62, 225, 0), "g_spear": ("goblins/impaler", 178, 132, 215, 0), "g_bomber": ("goblins/pillager", 285, 8, 200, 0),
+     "g_boar": ("monsters/woodland_boar", 255, 28, 235, 0), "g_beast": ("trolls/troll", 235, 25, 290, 0), "g_junk": ("goblins/rouser", 178, 84, 215, 0)}
 # Cyborgs: soot and rust on the armour, fire behind the visor. Points in the finished 320x372 picture: [line], width
 FIRE = {"c_levy": [([(161, 187), (193, 190), (227, 192)], 6)], "c_coil": [([(158, 141), (172, 139)], 9), ([(188, 143), (201, 142)], 9)], "c_charger": [([(172, 107), (198, 112)], 5), ([(207, 112), (218, 112)], 5)],
         "c_walker": [([(212, 199), (228, 204)], 9), ([(206, 233), (222, 262), (252, 268)], 7)], "ilam": [([(126, 107), (148, 111), (172, 108)], 7), ([(148, 111), (148, 158)], 5)]}
@@ -38,7 +40,17 @@ def blond(o):
     m = beard * np.clip((.62 - l) / .15, 0, 1) * warm; return o * (1 - m) + np.clip(l * 1.7 + .05, 0, 1) * np.array([236, 190, 116]) * m
 
 
-FOE = {"orc", "orc_archer", "ogre", "warg", "troll", "monach", "john", "c_levy", "c_coil", "c_charger", "c_walker", "ilam"}
+FOE = {"orc", "orc_archer", "ogre", "warg", "troll", "monach", "john", "c_levy", "c_coil", "c_charger", "c_walker", "ilam", "g_cutter", "g_spear", "g_bomber", "g_boar", "g_beast", "g_junk"}
+
+
+def green(o, n):
+    """Goblins are green here. Only skin: warm, not too strong, not dark."""
+    q = o / 255; l = q.mean(2, keepdims=True); mx, mn = q.max(2, keepdims=True), q.min(2, keepdims=True); s = (mx - mn) / np.maximum(mx, .05)
+    if n == "g_beast": m = np.clip((.30 - s) / .1, 0, 1) * np.clip((l - .1) / .1, 0, 1) * .75; t = l * np.array([.92, 1.06, .62])
+    else: m = np.clip((s - .20) / .1, 0, 1) * np.clip((.66 - s) / .1, 0, 1) * np.clip((q[..., :1] - q[..., 2:] - .06) / .06, 0, 1) * np.clip((mx - .30) / .12, 0, 1); t = mx * np.array([.62, .84, .34])
+    from PIL import ImageFilter
+    if n == "g_bomber": yy, xx = np.mgrid[0:H, 0:W]; e = lambda x, y, a, b: np.clip((1.25 - np.hypot((xx - x) / a, (yy - y) / b)) / .25, 0, 1)[..., None]; m = m * np.maximum.reduce([e(172, 148, 46, 40), e(115, 112, 24, 34), e(135, 320, 70, 45)])
+    m = np.asarray(Image.fromarray((m[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2)), np.float32)[..., None] / 255; return (q * (1 - m) + t * m) * 255
 
 
 def blue(a):
@@ -63,6 +75,7 @@ if __name__ == "__main__":
         q = np.dstack([np.asarray(Image.fromarray(pm[..., i]).resize((W, H), Image.LANCZOS, box)) for i in range(4)]).clip(0, 255); al = q[..., 3:] / 255
         c = q[..., :3]; c = np.where(c > 0, 255 * (c / 255) ** .86, 0)                                    # a little lighter: they are shown small
         o = back(n in FOE) * (1 - al) + c
+        if n.startswith("g_") and n != "g_boar": o = green(o, n)
         if n in FIRE: o = burn(o, n)
         if n == "illyos" and not os.environ.get("RAW"): o = blond(o)
         Image.fromarray(o.clip(0, 255).astype(np.uint8)).save(f"{OUT}/{n}.png", optimize=True)

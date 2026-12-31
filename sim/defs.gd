@@ -16,7 +16,7 @@ const UNITS := {
 	"archers": {"team": 0, "sprite": "archer", "size": 10, "hp": 62, "atk": 14, "armor": 1, "range": 330, "speed": 82, "cd": 1.7, "r": 9, "cost": {"gold": 100, "food": 40, "wood": 25}, "time": 15.0, "pop": 10},
 	"pikemen": {"from": 1, "team": 0, "sprite": "shieldman", "size": 10, "hp": 125, "atk": 15, "armor": 6, "range": 0, "speed": 74, "cd": 1.3, "r": 10, "cost": {"gold": 120, "food": 55, "stone": 20}, "time": 17.0, "pop": 10},
 	"knights": {"from": 1, "team": 0, "sprite": "knight", "size": 6, "hp": 250, "atk": 32, "armor": 9, "range": 0, "speed": 98, "cd": 1.3, "r": 12, "kb": 34, "cost": {"gold": 240, "food": 90}, "time": 24.0, "pop": 12},
-	"catapult": {"from": 1, "team": 0, "sprite": "catapult", "size": 1, "hp": 420, "atk": 58, "armor": 4, "range": 430, "speed": 46, "cd": 4.0, "r": 20, "kb": 46, "siege": 5.4, "splash": 58, "min": 110, "cost": {"gold": 180, "wood": 120, "stone": 40}, "time": 26.0, "pop": 6},
+	"catapult": {"from": 1, "team": 0, "sprite": "catapult", "engine": true, "shot": "bolt", "size": 1, "hp": 420, "atk": 58, "armor": 4, "range": 430, "speed": 46, "cd": 4.0, "r": 20, "kb": 46, "siege": 5.4, "splash": 58, "min": 110, "cost": {"gold": 180, "wood": 120, "stone": 40}, "time": 26.0, "pop": 6},
 	# Orcs
 	"grunts": {"team": 1, "sprite": "orc", "size": 10, "hp": 80, "atk": 11, "armor": 2, "range": 0, "speed": 88, "cd": 1.2, "r": 10, "cost": {"gold": 75}, "time": 10.0},
 	"bone_archers": {"team": 1, "sprite": "orc_archer", "size": 8, "hp": 52, "atk": 11, "armor": 1, "range": 300, "speed": 84, "cd": 1.9, "r": 9, "cost": {"gold": 95}, "time": 12.0},
@@ -24,6 +24,13 @@ const UNITS := {
 	"wargs": {"team": 1, "sprite": "warg", "size": 6, "hp": 110, "atk": 18, "armor": 2, "range": 0, "speed": 135, "cd": 1.1, "r": 11, "kb": 12, "cost": {"gold": 130}, "time": 13.0},
 	"troll": {"team": 1, "sprite": "troll", "size": 1, "hp": 950, "atk": 62, "armor": 6, "range": 0, "speed": 60, "cd": 2.0, "r": 18, "kb": 70, "siege": 2.0, "splash": 40, "cost": {"gold": 260}, "time": 22.0, "scale": 1.5},
 	"zazi": {"team": 1, "sprite": "monach", "size": 1, "hp": 6000, "atk": 54, "armor": 8, "range": 0, "speed": 92, "cd": 1.3, "r": 28, "kb": 70, "siege": 1.5, "splash": 54, "hero": true, "scale": 2.2},
+	# Goblins: small, many and full of ideas. shot: what flies. engine: a machine, slow to wind up.
+	"g_cutter": {"team": 1, "folk": "goblin", "sprite": "g_cutter", "size": 14, "hp": 54, "atk": 9, "armor": 1, "range": 0, "speed": 98, "cd": 1.0, "r": 8, "cost": {"gold": 75}, "time": 10.0},
+	"g_spear": {"team": 1, "folk": "goblin", "sprite": "g_spear", "size": 9, "hp": 46, "atk": 12, "armor": 1, "range": 265, "speed": 92, "cd": 1.9, "r": 8, "shot": "spear", "cost": {"gold": 95}, "time": 12.0},
+	"g_bomber": {"team": 1, "folk": "goblin", "sprite": "g_bomber", "size": 5, "hp": 70, "atk": 24, "armor": 1, "range": 225, "speed": 80, "cd": 3.4, "r": 9, "kb": 18, "siege": 1.6, "splash": 40, "shot": "bomb", "cost": {"gold": 145}, "time": 15.0},
+	"g_boar": {"team": 1, "folk": "goblin", "sprite": "g_boar", "size": 5, "hp": 150, "atk": 21, "armor": 3, "range": 0, "speed": 138, "cd": 1.2, "r": 13, "kb": 18, "cost": {"gold": 140}, "time": 13.0},
+	"g_beast": {"team": 1, "folk": "goblin", "sprite": "g_beast", "size": 1, "hp": 1100, "atk": 64, "armor": 6, "range": 0, "speed": 58, "cd": 2.0, "r": 20, "kb": 70, "siege": 2.0, "splash": 44, "cost": {"gold": 280}, "time": 22.0, "scale": 1.5},
+	"g_junk": {"team": 1, "folk": "goblin", "sprite": "g_junk", "size": 1, "hp": 420, "atk": 40, "armor": 3, "range": 385, "speed": 48, "cd": 4.4, "r": 18, "kb": 40, "siege": 3.0, "splash": 50, "min": 110, "shot": "scrap", "engine": true, "cost": {"gold": 200}, "time": 20.0, "scale": 1.15},
 	# Cyborgs: iron and steam
 	"c_levy": {"team": 1, "sprite": "c_levy", "size": 8, "hp": 130, "atk": 14, "armor": 5, "range": 0, "speed": 76, "cd": 1.3, "r": 11, "iron": true, "cost": {"gold": 120}, "time": 12.0},
 	"c_coil": {"team": 1, "sprite": "c_coil", "size": 7, "hp": 70, "atk": 14, "armor": 3, "range": 315, "speed": 78, "cd": 1.9, "r": 10, "iron": true, "cost": {"gold": 125}, "time": 13.0},
@@ -85,12 +92,14 @@ const TREE := {
 }
 const TREE_BRANCHES := ["commander", "warrior", "ruler"]
 
-## Smithy upgrades and captured orc gear (gear needs RIZHON captured).
+## Smithy upgrades and what is learned from the enemy. unlock: district to hold first. of: the town it came from, known in every later town.
 const GEAR := {
 	"blades": {"cost": {"gold": 150, "stone": 60}, "fx": {"army_atk": 0.10}},
 	"mail": {"cost": {"gold": 150, "stone": 80}, "fx": {"army_armor": 2}},
-	"orc_cleaver": {"cost": {"gold": 300, "stone": 100}, "fx": {"army_atk": 0.20, "army_armor": -1}, "unlock": "townhall"},
-	"orc_hide": {"cost": {"gold": 300, "stone": 100}, "fx": {"army_armor": 3}, "unlock": "townhall"},
+	"orc_cleaver": {"cost": {"gold": 300, "stone": 100}, "fx": {"army_atk": 0.20, "army_armor": -1}, "unlock": "townhall", "of": 0},
+	"orc_hide": {"cost": {"gold": 300, "stone": 100}, "fx": {"army_armor": 3}, "unlock": "townhall", "of": 0},
+	"goblin_stew": {"from": 1, "cost": {"gold": 220, "food": 120}, "fx": {"speed": 0.12}, "unlock": "market", "of": 1},
+	"goblin_powder": {"from": 1, "cost": {"gold": 280, "stone": 120}, "fx": {"blast": 0.35}, "unlock": "armybase", "of": 1},
 }
 
 ## Difficulty scales orc hp/attack, orc income and raid delay, and caps what the orcs may buy.
@@ -176,37 +185,63 @@ const TOWNS := {
 			"market": [Vector2(5404, 2815), Vector2(4000, 3747), Vector2(6666, 3586)],
 			"townhall": [Vector2(4000, 1750), Vector2(2182, 1741), Vector2(5939, 1701)]}},
 	"amsterdam": {
-		"start": ["footmen", "archers"], "march": ["footmen", "archers"],
-		"map": Vector2(3840, 5440), "camp": Vector2(1920, 4900), "hall": Vector2(1920, 680), "gate": Vector2(1920, 1400), "wall_x": [560.0, 3280.0],
-		"rivers": [{"y": 4440.0, "bend": 14.0, "fords": [900.0, 1920.0, 2940.0]}, {"y": 3240.0, "bend": 14.0, "fords": [1120.0, 1920.0, 2720.0]}], "thaw": 1.0, "tribute": 16, "might": 1.4,
+		"start": ["footmen", "archers"], "march": ["footmen", "archers"], "folk": "goblin",
+		"rev": 2, "far": 1.4, "map": Vector2(9200, 9200), "camp": Vector2(2600, 8560), "hall": Vector2(5600, 700), "gate": Vector2(5600, 1560), "wall_x": [1150.0, 8050.0],
+		"rivers": [{"y": 7050.0, "bend": 55.0, "fords": [1700.0, 4500.0, 7500.0]}, {"y": 5000.0, "bend": 65.0, "fords": [1500.0, 4600.0, 7700.0]}, {"y": 3080.0, "bend": 50.0, "fords": [2200.0, 5400.0, 7500.0]}], "thaw": 1.0, "tribute": 16, "might": 1.4,
+		"skins": {"orchall": "g_hall", "orc_tower": "g_tower", "orc_hut": "g_hut", "orc_farmhouse": "g_farm", "orc_mill": "g_mill", "orc_market": "g_market", "orc_barracks": "g_barracks", "orc_mine": "g_mine", "orc_lumber": "g_lumber", "orc_quarry": "g_quarry"},
 		"boss": "john", "order": ["farms", "farms2", "market", "armybase", "townhall"],
 		"districts": {
-			"farms": {"order": 0, "pos": Vector2(1120, 3860), "radius": 520, "capture_r": 150, "hold": 45.0,
+			"farms": {"order": 0, "pos": Vector2(2300, 6020), "radius": 620, "capture_r": 150, "hold": 45.0,
 				"xp": 120, "gold": 160, "income": {"food": 10, "gold": 5},
-				"garrison": [["grunts", -230, -40], ["grunts", 240, 20], ["bone_archers", 0, -170], ["wargs", 0, 120]],
-				"counter": [["grunts", 5.0], ["wargs", 18.0]]},
-			"farms2": {"order": 1, "pos": Vector2(2720, 3860), "radius": 520, "capture_r": 150, "hold": 45.0,
+				"garrison": [["g_cutter", -230, -40], ["g_cutter", 240, 20], ["g_spear", 0, -170], ["g_boar", 0, 120]],
+				"counter": [["g_cutter", 5.0], ["g_boar", 18.0]]},
+			"farms2": {"order": 1, "pos": Vector2(7000, 6050), "radius": 620, "capture_r": 150, "hold": 45.0,
 				"xp": 140, "gold": 180, "income": {"food": 10, "gold": 5},
-				"garrison": [["grunts", -240, 20], ["grunts", 230, -40], ["bone_archers", 0, -170], ["bone_archers", 120, -170], ["brutes", 0, 110]],
-				"counter": [["grunts", 5.0], ["brutes", 18.0]]},
-			"market": {"order": 2, "pos": Vector2(1920, 2720), "radius": 540, "capture_r": 160, "hold": 75.0,
+				"garrison": [["g_cutter", -240, 20], ["g_cutter", 230, -40], ["g_spear", 0, -170], ["g_spear", 120, -170], ["g_bomber", 0, 110]],
+				"counter": [["g_cutter", 5.0], ["g_bomber", 18.0]]},
+			"market": {"order": 2, "pos": Vector2(4700, 4020), "radius": 640, "capture_r": 160, "hold": 75.0,
 				"xp": 240, "gold": 300, "income": {"gold": 20},
-				"garrison": [["grunts", -280, 90], ["grunts", 280, 90], ["bone_archers", -120, -120], ["bone_archers", 160, -130], ["brutes", 0, 40], ["wargs", -300, -60]],
-				"counter": [["grunts", 5.0], ["brutes", 22.0], ["troll", 45.0]]},
-			"armybase": {"order": 3, "pos": Vector2(2740, 2000), "radius": 520, "capture_r": 160, "hold": 75.0,
+				"garrison": [["g_cutter", -280, 90], ["g_cutter", 280, 90], ["g_spear", -120, -120], ["g_spear", 160, -130], ["g_bomber", 0, 40], ["g_boar", -300, -60]],
+				"counter": [["g_cutter", 5.0], ["g_bomber", 22.0], ["g_beast", 45.0]]},
+			"armybase": {"order": 3, "pos": Vector2(7400, 2330), "radius": 600, "capture_r": 160, "hold": 75.0,
 				"xp": 320, "gold": 350, "income": {"gold": 12, "stone": 8},
-				"garrison": [["grunts", -260, 80], ["grunts", 0, 170], ["grunts", 240, 80], ["bone_archers", -130, -100], ["bone_archers", 150, -110], ["brutes", -60, 60], ["brutes", 120, 60], ["troll", 0, 20]],
-				"counter": [["brutes", 5.0], ["wargs", 20.0], ["troll", 40.0]]},
-			"townhall": {"order": 4, "pos": Vector2(1920, 780), "radius": 720, "capture_r": 0, "hold": 0.0,
+				"garrison": [["g_cutter", -260, 80], ["g_cutter", 0, 170], ["g_cutter", 240, 80], ["g_spear", -130, -100], ["g_spear", 150, -110], ["g_bomber", -60, 60], ["g_boar", 160, 60], ["g_beast", 0, 20], ["g_junk", 40, -60]],
+				"counter": [["g_boar", 5.0], ["g_cutter", 18.0], ["g_beast", 40.0]]},
+			"townhall": {"order": 4, "pos": Vector2(5600, 800), "radius": 780, "capture_r": 0, "hold": 0.0,
 				"xp": 900, "gold": 1000, "income": {"gold": 16},
-				"garrison": [["grunts", -330, 330], ["grunts", 330, 330], ["bone_archers", -200, 420], ["bone_archers", 200, 420], ["brutes", -120, 240], ["brutes", 120, 240], ["troll", 0, 330], ["grunts", 0, 440], ["bone_archers", 0, 200], ["wargs", -440, 260], ["wargs", 440, 260], ["troll", -240, 330], ["bone_archers", -80, 540]],
+				"garrison": [["g_cutter", -330, 330], ["g_cutter", 330, 330], ["g_spear", -200, 420], ["g_spear", 200, 420], ["g_bomber", -120, 240], ["g_bomber", 120, 240], ["g_beast", 0, 330], ["g_cutter", 0, 440], ["g_spear", 0, 200], ["g_boar", -440, 260], ["g_boar", 440, 260], ["g_beast", -240, 330], ["g_junk", 260, 230]],
 				"counter": []}},
+		"places": {
+			"boatyard": {"kind": "chest", "pos": Vector2(4350, 8650), "give": {"gold": 110, "wood": 90}},
+			"birchwood": {"kind": "rich", "res": "wood", "pos": Vector2(1150, 7750), "guard": [["g_cutter", 60, -90]], "bld": [["orc_lumber", 0, -60]]},
+			"lostpike": {"kind": "lost", "men": "pikemen", "pos": Vector2(6050, 8250), "guard": [["g_cutter", 60, -110], ["g_spear", -60, -120]]},
+			"goldbog": {"kind": "rich", "res": "gold", "pos": Vector2(7950, 8050), "guard": [["g_cutter", -80, 120], ["g_spear", 80, 110]], "bld": [["orc_mine", 0, -60]]},
+			"boarpen": {"kind": "camp", "pos": Vector2(5450, 7550), "guard": [["g_boar", -90, 60], ["g_boar", 110, -20]], "bld": [["orc_hut", -90, -110], ["orc_farmhouse", 150, -120]], "give": {"gold": 180, "food": 160}},
+			"mushdell": {"kind": "rich", "res": "food", "pos": Vector2(900, 6300), "guard": [["g_cutter", 90, 60]], "bld": [["orc_farmhouse", 0, -70]]},
+			"powderhouse": {"kind": "camp", "pos": Vector2(4050, 6050), "guard": [["g_bomber", -110, 60], ["g_cutter", 120, 80], ["g_spear", 0, -60]], "bld": [["orc_mill", -130, -120], ["orc_quarry", 130, -120], ["orc_tower", -230, 50]], "give": {"gold": 280, "stone": 160}, "item": "coin"},
+			"smuggler": {"kind": "chest", "pos": Vector2(8450, 6500), "guard": [["g_spear", 0, -90]], "give": {"gold": 180, "stone": 90}},
+			"millhill": {"kind": "tower", "pos": Vector2(2950, 4300), "guard": [["g_spear", 0, -80]], "sight": 1600.0},
+			"deepquarry": {"kind": "rich", "res": "stone", "pos": Vector2(1100, 4250), "guard": [["g_bomber", 60, 80], ["g_cutter", -70, 90]], "bld": [["orc_quarry", 0, -60]]},
+			"oldflag": {"kind": "relic", "item": "banner", "pos": Vector2(1300, 3450), "guard": [["g_boar", 60, 60], ["g_spear", -80, 30]]},
+			"lostknights": {"kind": "lost", "men": "knights", "pos": Vector2(8200, 4350), "guard": [["g_cutter", -80, 90], ["g_boar", 80, 60]]},
+			"dragongold": {"kind": "rich", "res": "gold", "pos": Vector2(6750, 3700), "guard": [["g_beast", -60, 90], ["g_cutter", 80, 110]], "bld": [["orc_mine", 0, -60]]},
+			"scrapyard": {"kind": "camp", "pos": Vector2(2550, 2250), "guard": [["g_cutter", -130, 70], ["g_cutter", 130, 90], ["g_junk", 0, 0], ["g_bomber", -60, -60], ["g_beast", 40, 130]], "bld": [["orc_barracks", 0, -180], ["orc_hut", -240, -90], ["orc_lumber", 270, -110], ["orc_tower", -190, 130], ["orc_tower", 200, 150]], "give": {"gold": 420, "wood": 200}},
+			"darkgrove": {"kind": "rich", "res": "wood", "pos": Vector2(1050, 2150), "guard": [["g_boar", 60, 80]], "bld": [["orc_lumber", 0, -60]]},
+			"spire": {"kind": "tower", "pos": Vector2(4450, 2350), "guard": [["g_spear", 0, -80], ["g_cutter", 70, 60]], "sight": 1700.0},
+			"lostarrows": {"kind": "lost", "men": "archers", "pos": Vector2(8500, 3350), "guard": [["g_cutter", -70, -90]]},
+		},
+		# What the goblins invent with spare gold, in this order
+		"tech": ["stew", "powder", "scrap", "springs"],
+		"ai": {"guards": [["g_cutter", 0, 250], ["g_spear", 0, 400], ["g_bomber", -260, 200], ["g_cutter", 260, 200], ["g_beast", 0, 170]],
+			"patrol": [["g_cutter", -60, 200], ["g_boar", 120, 180]],
+			"last_stand": ["g_cutter", "g_boar", "g_bomber", "g_cutter", "g_spear", "g_bomber", "g_beast"],
+			"raid_roster": [["g_cutter"], ["g_cutter", "g_boar"], ["g_boar", "g_cutter", "g_bomber"]]},
 		"raid_from": {
-			"farms": [Vector2(1120, 3420), Vector2(1920, 3560), Vector2(560, 3700)],
-			"farms2": [Vector2(2720, 3420), Vector2(1920, 3560), Vector2(3280, 3700)],
-			"market": [Vector2(1920, 2280), Vector2(1080, 2500), Vector2(2720, 2620)],
-			"armybase": [Vector2(1920, 1800), Vector2(1100, 1900), Vector2(3280, 1700)],
-			"townhall": [Vector2(1920, 1600), Vector2(900, 1700), Vector2(3000, 1650)]}},
+			"farms": [Vector2(2300, 5350), Vector2(4500, 5900), Vector2(1000, 5700)],
+			"farms2": [Vector2(7000, 5380), Vector2(4600, 5500), Vector2(8300, 5600)],
+			"market": [Vector2(4750, 3400), Vector2(2300, 3700), Vector2(7400, 3800)],
+			"armybase": [Vector2(6300, 2000), Vector2(3600, 2700), Vector2(8300, 1950)],
+			"townhall": [Vector2(5600, 1850), Vector2(3400, 1950), Vector2(7300, 1900)]}},
 	"bomboklat": {
 		"start": ["footmen", "archers", "pikemen", "knights"], "march": ["footmen", "archers"],
 		"map": Vector2(3840, 5760), "camp": Vector2(1150, 5220), "hall": Vector2(2350, 700), "gate": Vector2(2350, 1440), "wall_x": [560.0, 3280.0],
@@ -298,6 +333,30 @@ static func sprite_of(kind: String) -> String:
 ## What the enemy buys: cyborg towns have lists of their own.
 static func ai(key: String) -> Array:
 	return TOWNS[TOWN].get("ai", {}).get(key, ORC_AI[key])
+
+
+## Every enemy that can show up in this town.
+static func foes(t: String) -> Array:
+	var d: Dictionary = TOWNS[t]
+	var out: Array = [d.boss]
+	var add := func(k: String) -> void:
+		if not out.has(k):
+			out.append(k)
+	for h: String in d.districts:
+		for g: Array in d.districts[h].garrison + d.districts[h].counter:
+			add.call(g[0])
+	for id: String in d.get("places", {}):
+		for g: Array in d.places[id].get("guard", []):
+			add.call(g[0])
+	for key: String in ["guards", "patrol"]:
+		for g: Array in d.get("ai", {}).get(key, ORC_AI[key]):
+			add.call(g[0])
+	for k: String in d.get("ai", {}).get("last_stand", ORC_AI.last_stand):
+		add.call(k)
+	for r: Array in d.get("ai", {}).get("raid_roster", ORC_AI.raid_roster):
+		for k: String in r:
+			add.call(k)
+	return out
 
 
 static func use_town(t: String) -> void:

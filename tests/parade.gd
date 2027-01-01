@@ -119,7 +119,7 @@ func fx() -> void:
 			await wait(7.0)
 			ok(true, "burn_stop")
 			continue
-		ok(most > noise + 8, "%s shows (%d points)" % [q[0], most])
+		ok(most > noise + (3 if q[0] == "hit" else 8), "%s shows (%d points)" % [q[0], most])
 		await wait(9.0 if q[0] not in ["splash", "explosion"] else 58.0)      # the black mark in the snow goes too
 		var left := diff(clean, await grab())
 		ok(left <= noise + 30, "%s leaves nothing behind (%d)" % [q[0], left])

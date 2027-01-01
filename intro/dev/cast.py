@@ -53,9 +53,9 @@ HANDS.update({'prop_p_' + k: [[(x * 4, y * 4) for x, y in q] for q in v] for k, 
 def skin(c, name):
     """DYSON's hands as light as his face: only warm brown pixels inside the outlines, by their brightness."""
     if name not in HANDS: return c
-    m = Image.new('L', (c.shape[1], c.shape[0])); [ImageDraw.Draw(m).polygon(p, fill=255) for p in HANDS[name]]; m = i2f(m.filter(ImageFilter.GaussianBlur(2))); l = c[..., :3].max(-1); w = gb(ss(0, .05, c[..., 0] - c[..., 2]), 1.2) * (1 - ss(.62, .72, c[..., 1] / np.maximum(l, .02)) * ss(.62, .78, (c[..., 0] - c[..., 2]) / np.maximum(l, .02))) * m; x = np.clip(l * SKIN.get(name, 1.), 0, 1)
+    m = Image.new('L', (c.shape[1], c.shape[0])); [ImageDraw.Draw(m).polygon(p, fill=255) for p in HANDS[name]]; m = i2f(m.filter(ImageFilter.GaussianBlur(2))); l = c[..., :3].max(-1); w = gb(ss(0, .05, c[..., 0] - c[..., 2]), 1.2) * (1 - ('prop' in name) * ss(.62, .72, c[..., 1] / np.maximum(l, .02)) * ss(.62, .78, (c[..., 0] - c[..., 2]) / np.maximum(l, .02))) * m; x = np.clip(l * SKIN.get(name, 1.), 0, 1)
     f = np.dstack([np.interp(x, [0, .10, .22, .42, .62, 1], v) for v in ([0, .16, .58, .90, .98, 1], [0, .09, .36, .68, .82, .92], [0, .07, .27, .56, .72, .86])]); return np.dstack([c[..., :3] * (1 - w[..., None]) + f * w[..., None], c[..., 3:]]) if c.shape[2] == 4 else c * (1 - w[..., None]) + f * w[..., None]
-SKIN = {'prop_p_fall': 1.7, 'prop_p_beer': 1.7, 'prop_p_point': 1.4, 'prop_p_wand': 1.3, 'prop_p_torch': 1.5, 'prop_p_drink': 1.4, 'prop_p_look': 1.2}
+SKIN = {'dwarves/lord': 1.5, 'prop_p_fall': 1.7, 'prop_p_beer': 1.7, 'prop_p_point': 1.4, 'prop_p_wand': 1.3, 'prop_p_torch': 1.5, 'prop_p_drink': 1.4, 'prop_p_look': 1.2}
 HOLES = {'prop_p_yeev': [(.483, .5)], 'prop_p_horse3': [(.33, .8), (.35, .84)]}      # background seen through an arm
 def figure(name, tint=None):
     """4x portrait as premultiplied RGBA. name@face: the same figure with a face painted by paint_flux.py (fx_*.png). prop_x: a thing, painted on GREY too if ai_x.png is there."""

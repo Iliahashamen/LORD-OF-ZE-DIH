@@ -349,7 +349,7 @@ hover_foes,"%s orcs, health %s%%","Орков: %s, здоровье %s%%"
 hover_one,Health %s%%,Здоровье %s%%
 hover_foe,"Orc, health %s%%","Орки, здоровье %s%%"
 isl_progress,Conquered %s of %s towns,Захвачено городов: %s из %s
-isl_left,Left in %s: %s,Осталось в %s: %s
+isl_left,Districts left in %s: %s,Осталось районов в %s: %s
 isl_next,Next: %s,Дальше: %s
 isl_all_done,The whole island is yours,Весь остров твой
 isl_held,Held by: %s,Хозяева: %s

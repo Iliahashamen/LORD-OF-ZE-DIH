@@ -253,6 +253,7 @@ const TOWNS := {
 			"armybase": [Vector2(6300, 2000), Vector2(3600, 2700), Vector2(8300, 1950)],
 			"townhall": [Vector2(5600, 1850), Vector2(3400, 1950), Vector2(7300, 1900)]}},
 	"bomboklat": {
+		"rev": 2,
 		"start": ["footmen", "archers", "pikemen", "knights", "footmen", "archers"],
 		"map": Vector2(3840, 5760), "camp": Vector2(1150, 5220), "hall": Vector2(2350, 700), "gate": Vector2(2350, 1440), "wall_x": [560.0, 3280.0],
 		"rivers": [{"y": 4060.0, "bend": 40.0, "fords": [860.0, 1920.0, 2900.0]}, {"y": 2720.0, "bend": 30.0, "fords": [1000.0, 1920.0, 2840.0]}], "thaw": 1.0, "ash": 1.0, "tribute": 22, "might": 1.5,

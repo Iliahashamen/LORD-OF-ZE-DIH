@@ -152,6 +152,7 @@ func _home() -> Vector2:
 
 
 func _show(anim: String, dir: int, t: float, up := 1.0) -> int:
+	_man.visible = true
 	var a: Dictionary = _sheet.anims.get(anim, _sheet.anims.get("attack"))
 	var f := int(t * float(a.fps))
 	f = f % int(a.n)

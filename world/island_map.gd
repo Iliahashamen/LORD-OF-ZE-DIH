@@ -561,7 +561,7 @@ func _relabel() -> void:
 		else:
 			_left.raw(UiTheme.t("isl_next", [NAMES[free[0]]]) + " (" + UiTheme.t("isl_after").to_lower() + ")")
 	elif some and rest.size() > 0:
-		_left.say("isl_left", [NAMES[n], ", ".join(rest)])
+		_left.say("isl_left", [NAMES[n], rest.size()])
 	else:
 		_left.say("isl_next", [NAMES[n]])
 	for c in _pips.get_children():

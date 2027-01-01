@@ -86,3 +86,15 @@ Computer players in NEW AMSTERDAM: weak on casual won in 20.4 min, good on casua
 Three downloads: `game*.bin` (menu), `more*.bin` (cities 1 and 2, preset "Battle"), `last*.bin` (city 3, preset "Later", fetched last).
 Computer players: RIZHON good on normal 21.3 and 23.0 min, weak on casual 14.0; NEW AMSTERDAM good on normal 30.5 and 31.6, weak on casual 19.7.
 The stuck pixels in the snow were never reproduced; dark specks painted into the old snow picture are the likely cause, and the new picture has none.
+
+## Every small function and animation, 1 January 2027
+Scripts: `tests/anim_check.py` (pictures of all characters), `tests/parade.gd` (every effect and building in the running game, parts `fx`, `build`, `units`), `tests/all_buttons.mjs` (every button and key by mouse, parts `menus`, `army`, `city`).
+
+| Found | Fixed |
+|---|---|
+| Farmer, lumberjack and digger were hidden while their house rose and never came back | They show as soon as they work |
+| Scorch marks stayed in the snow forever | They fade after 35 to 50 s |
+| Footmen, pikemen and wargs have one standing picture: statues | They breathe |
+| The island map named places nobody had found | Only how many are left |
+| A rising building was drawn too dark (the picture was multiplied with itself in the shader) | Right colours |
+| The tip of the Build button covered the second row of the menu | No tip while the menu is open |

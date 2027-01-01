@@ -9,6 +9,7 @@ const ATLAS := preload("res://fx/atlas.png")
 const MAX_LIVE := 620            # hard cap, small effects are refused well before it
 const SMALL_CAP := 300
 const MAX_DECALS := 40
+const SCORCH := [35.0, 15.0]        # a mark stays so long, then the snow covers it slowly (s)
 const MAX_FIRES := 90
 const ADD := 2.0                 # added to the alpha of a colour: the shader draws it as light
 const SHADER := "shader_type canvas_item;
@@ -84,6 +85,7 @@ var _dusk_goal := 0.0
 var _dusk_pos := Vector2.ZERO
 var _view := Rect2()
 var _ground_dirty := false
+var _fade_t := 0.0
 var _was_live := false
 var _calm := false                       # reduced motion
 
@@ -455,7 +457,7 @@ func _ring(pos: Vector2, radius: float, life: float, col: Color) -> void:
 func _decal(pos: Vector2, size: float, alpha: float) -> void:
 	if _decals.size() >= MAX_DECALS:
 		_decals.pop_front()
-	_decals.append({"pos": pos, "size": size, "a": alpha, "flip": randf() < 0.5})
+	_decals.append({"pos": pos, "size": size, "a": alpha, "flip": randf() < 0.5, "t": _time})
 	_ground_dirty = true
 
 
@@ -620,6 +622,12 @@ func _process(delta: float) -> void:
 		due.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.t < b.t)
 		for d in due:
 			d.f.call()
+	_fade_t -= delta
+	if _fade_t <= 0.0 and not _decals.is_empty():
+		_fade_t = 0.5
+		if _time - _decals[0].t > SCORCH[0]:
+			_decals = _decals.filter(func(d: Dictionary) -> bool: return _time - d.t < SCORCH[0] + SCORCH[1])
+			_ground_dirty = true
 	_dusk = move_toward(_dusk, _dusk_goal, delta * 0.9)
 	if _live.is_empty() and _fires.is_empty() and _rings.is_empty() and _dusk == 0.0:
 		if _ground_dirty:
@@ -752,7 +760,7 @@ func _draw_ground() -> void:
 		var r := Rect2(d.pos - s * 0.5, s)
 		if d.flip:
 			r = Rect2(r.position + Vector2(s.x, 0), Vector2(-s.x, s.y))
-		ground.draw_texture_rect_region(ATLAS, r, R_SCORCH, Color(1, 1, 1, d.a))
+		ground.draw_texture_rect_region(ATLAS, r, R_SCORCH, Color(1, 1, 1, d.a * clampf((SCORCH[0] + SCORCH[1] - _time + d.t) / SCORCH[1], 0.0, 1.0)))
 	for r in _rings:
 		var k: float = r.t / r.life
 		var rad: float = r.r * (1.0 - pow(1.0 - k, 2.6)) / 0.88

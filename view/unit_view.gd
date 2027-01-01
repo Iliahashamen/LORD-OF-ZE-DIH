@@ -5,6 +5,7 @@ extends Sprite2D
 var u: Sim.Unit
 var sheet: Dictionary
 var _key := -1
+var _engine := false
 var _base := 1.0
 var _corner := Vector2.ZERO
 const NONE := [Rect2(0, 0, 1, 1), Vector2.ZERO]
@@ -21,6 +22,7 @@ func setup(unit: Sim.Unit) -> void:
 	modulate = Color.WHITE
 	rotation = 0.0
 	_key = -1
+	_engine = Sim.d_engine(u.kind)
 	show()
 
 
@@ -45,6 +47,10 @@ func sync(alpha: float, extra: float) -> void:
 		var at: Array = sheet.at.get(key, NONE)
 		region_rect = at[0]
 		_corner = at[1]
+	if n == 1 and u.alive and not _engine and not Game.settings.reduced_motion:      # only one picture of him standing: he breathes, each at his own pace
+		scale.y = _base * (1.0 + 0.016 * sin(t * (2.0 + 0.5 * fposmod(u.id * 0.37, 1.0)) + u.id))
+	elif scale.y != _base:
+		scale.y = _base
 	offset = _corner - Vector2(0, z / _base)
 	if not u.alive:
 		modulate.a = clampf((12.0 - u.anim_t) * 0.6, 0.0, 1.0)

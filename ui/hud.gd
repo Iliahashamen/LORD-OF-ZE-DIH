@@ -35,6 +35,7 @@ var _speed_big: FitLabel
 var _speed_tw: Tween
 var _mini_box: Control
 var _city_btn: FitButton
+var _tale: CanvasLayer          # story pictures over the battle
 var _city_glow: Panel
 var _city: CityMap
 var mini: MiniMap
@@ -1560,8 +1561,30 @@ func _on_won() -> void:
 	if not _ended:
 		_ended = true
 		await get_tree().create_timer(2.4).timeout      # let the new hall stand in full view first
+		if is_inside_tree() and ["rizhon", "amsterdam"].has(Defs.TOWN):
+			await _tell(Defs.TOWN)
 		if is_inside_tree():
 			open(EndScreen.victory(self))
+
+
+## Story pictures over the won battle, which waits behind them.
+func _tell(tale: String) -> void:
+	while _map != null or _city != null:
+		await get_tree().process_frame
+	var s: Control = load("res://intro/intro.tscn").instantiate()
+	s.over = true
+	s.tale = tale
+	s.process_mode = Node.PROCESS_MODE_ALWAYS
+	var l := CanvasLayer.new()
+	l.layer = 13
+	add_child(l)
+	l.add_child(s)
+	_tale = l
+	get_tree().paused = true
+	await s.ended
+	get_tree().paused = false
+	_tale = null
+	l.queue_free()
 
 
 func _on_lost() -> void:

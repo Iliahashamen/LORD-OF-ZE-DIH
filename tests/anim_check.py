@@ -23,7 +23,7 @@ for f in sorted(glob.glob(R + "/assets/units/*.json")):
             keys = [(a["row"] + di) * 64 + i for i in range(a["n"])]; keys = [q for q in keys if str(q) in d["frames"]]
             if not keys: continue
             fr = [flat(q) for q in keys]; empty += [q for q, p in zip(keys, fr) if (p[..., 3] > 60).sum() < 60]; first.append(fr[0])
-            ok(len(keys) == a["n"] or name in ("digger", "farmer", "lumberjack", "g_worker", "illyos"), f"{name} {an} direction {di}: {len(keys)} of {a['n']} pictures")
+            ok(len(keys) == a["n"] or name in ("digger", "farmer", "lumberjack", "g_worker"), f"{name} {an} direction {di}: {len(keys)} of {a['n']} pictures")
             for i in range(1, len(fr)):
                 if np.abs(fr[i] - fr[i - 1]).max() < 20: still.append((di, i))
             if an == "walk": low = [np.where(p[..., 3] > 120)[0].max() for p in fr]; ok(max(low) - min(low) < 42 * k, f"{name} walk direction {di}: feet jump {max(low) - min(low)}")

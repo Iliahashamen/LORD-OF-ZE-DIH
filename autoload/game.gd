@@ -8,6 +8,7 @@ const SAVE_DIR := "user://saves/"
 var settings := {"locale": "en", "master": 0.8, "music": 0.6, "sfx": 0.8, "difficulty": "normal", "fullscreen": false, "reduced_motion": false}
 var pending_load: Dictionary = {}   # snapshot for the next battle scene, empty means new game
 var town := "rizhon"            # town of the current or next battle
+var tale := ""                  # story pictures to show next (intro/intro.gd)
 var campaign := {"taken": {}, "progress": {}}   # taken: town -> what DYSON carries on; progress: town -> districts
 var battle: Node = null             # the running battle scene (view/battle.gd) or null
 
@@ -45,6 +46,7 @@ func new_game() -> void:
 	town = "rizhon"
 	campaign = {"taken": {}, "progress": {}, "since": Time.get_datetime_string_from_system(false, true)}
 	_write(CAMPAIGN_PATH, campaign)
+	tale = "intro"
 	goto("res://intro/intro.tscn")
 
 
@@ -125,12 +127,15 @@ func march(t: String) -> void:
 	town = t
 	pending_load = {}
 	if t == "rizhon":
+		tale = "intro"
 		goto("res://intro/intro.tscn")
 	else:
+		tale = "road" if t == "amsterdam" else ""
 		start_battle()
 
 
 func to_menu() -> void:
+	tale = ""
 	goto("res://ui/main_menu.tscn")
 
 
@@ -153,6 +158,7 @@ func load_game(slot: String) -> bool:
 	if not d is Dictionary or int(d.get("version", 0)) != 1 or not d.has("raw") or _stale(d):
 		return false
 	pending_load = d
+	tale = ""
 	town = d.get("town", "rizhon")
 	start_battle()
 	return true

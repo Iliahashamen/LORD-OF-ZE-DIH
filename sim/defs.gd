@@ -120,7 +120,7 @@ const ORC_AI := {
 
 const ROAR := {"cd": 25.0, "dur": 10.0, "radius": 300.0, "atk": 0.30}
 const YABLAKA := {"charges": 2, "heal": 0.45, "radius": 240.0}
-## Special things lying about on the map. DYSON keeps them for good. build: ILLYOS works that much faster.
+## Special things lying about on the map. DYSON keeps them for good. build: the builder potion works that much faster.
 const RELICS := {
 	"vodka": {"icon": "heart", "fx": {"build": 1.0}},
 	"boots": {"icon": "deploy", "fx": {"speed": 0.10}},

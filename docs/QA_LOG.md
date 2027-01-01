@@ -110,3 +110,7 @@ New: prologue at 2560 x 1440 with painted figures; ground textures with height; 
 | The fire around BOMBOKLAT broke into single dots with the new textures | Soft veins again |
 
 Rules 3303 passed; every button in the menus, with the army and on every building passed; tutorial in English and Russian passed; computer players won RIZHON (good, normal) in 20.0 and NEW AMSTERDAM (weak, casual) in 18.0 min.
+
+## The story of ilia, 1 January 2027, night
+Four story parts in `intro/intro.gd` (`TALES`): before RIZHON, after MONACH, on the road to NEW AMSTERDAM, after YEEV REYS. Pictures: `intro/dev/scenes.py`, `props.py`, `cast.py`; the last four lie in `assets/hd/story`. ILLYOS is a skeleton now, his potion explains the building magic. JOHN BLACK is YEEV REYS (unit id still `john`). BOMBOKLAT keeps its orcs and cyborgs until the elves are built.
+`tests/campaign_flow.mjs` plays the whole way through all three towns with the story parts: passed.

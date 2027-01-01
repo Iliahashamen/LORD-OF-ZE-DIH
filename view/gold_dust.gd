@@ -1,6 +1,6 @@
 class_name GoldDust
 extends Node2D
-## The blessing of ILLYOS at work: gold sparks that circle a building and rise, as long as it grows, is upgraded or repaired.
+## The builder potion at work: gold sparks that circle a building and rise, as long as it grows, is upgraded or repaired.
 
 const N := 34
 static var _glow: Texture2D

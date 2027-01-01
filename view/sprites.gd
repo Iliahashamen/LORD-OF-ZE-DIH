@@ -23,6 +23,13 @@ static func pic(name: String) -> Texture2D:
 	return _t[name]
 
 
+## Forgets pictures whose name begins like this. They live on while somebody shows them.
+static func drop(start: String) -> void:
+	for k: String in _t.keys():
+		if k.begins_with(start):
+			_t.erase(k)
+
+
 ## All pictures that a battle in this town can need, big ones first.
 static func wanted(town: String) -> Array:
 	var out: Array = []

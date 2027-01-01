@@ -226,7 +226,6 @@ func _build_world() -> void:
 		_later(s)
 	_born = sim.tick
 	_build_wall()
-	_world.add_child(IllyosView.new())
 	for d: String in Defs.DISTRICT_ORDER:
 		var f := Sprite2D.new()
 		f.centered = false

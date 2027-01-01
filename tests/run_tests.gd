@@ -222,7 +222,7 @@ func test_no_money() -> void:
 	ok(s.res.gold >= 90 and s.res.wood >= 60, "a broke player recovers enough for a mine, has %d gold %d wood" % [s.res.gold, s.res.wood])
 
 
-## The blessing of ILLYOS: everything starts when it is ordered, all at the same time, and nobody has to be there.
+## The builder potion: everything starts when it is ordered, all at the same time, and nobody has to be there.
 func test_magic() -> void:
 	var s := rich()
 	peace(s)
@@ -938,7 +938,7 @@ func test_second_town() -> void:
 	s.cmd({"t": "attack", "ids": ids, "b": bld(s, "orchall").id})
 	ok(run(s, 120.0, func() -> bool: return s.stage.townhall == 1), "gate falls")
 	s._wake_boss()
-	ok(squad(s, "john") != null, "JOHN BLACK fights here")
+	ok(squad(s, "john") != null, "YEEV REYS fights here")
 	kill(s, func(u: Object) -> bool: return u.kind == "john")
 	ok(run(s, 3.0, func() -> bool: return s.stage.townhall == 2), "boss falls")
 	s._hurt_building(bld(s, "orchall"), 99999.0, Defs.HALL_POS)

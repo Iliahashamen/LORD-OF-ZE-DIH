@@ -1,7 +1,7 @@
 # LORD OF ZE DIH
 
 A free real-time strategy game made for friends, in the spirit of Tzar and The Battle for Middle-earth II.
-This demo has the island map and the first three towns: **RIZHON** (boss MONACH), **NEW AMSTERDAM** (boss JOHN BLACK) and **BOMBOKLAT** (orcs and cyborgs, boss ILAM DVESTI).
+This demo has the island map and the first three towns: **RIZHON** (boss MONACH), **NEW AMSTERDAM** (boss YEEV REYS) and **BOMBOKLAT** (orcs and cyborgs, boss ILAM DVESTI).
 
 Built with Godot 4.8 (GDScript). English and Russian.
 

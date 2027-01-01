@@ -1981,12 +1981,12 @@ func _relocate(b: Bld, p: Vector2) -> void:
 	Bus.sfx.emit("build", p)
 
 
-## Is the blessing of ILLYOS at work here?
+## Is the builder potion at work here?
 func busy(b: Bld) -> bool:
 	return b.team == 0 and (b.progress < 1.0 or b.mend or not b.paid_up.is_empty())
 
 
-## Since ILLYOS gave his blessing everything builds, upgrades and repairs itself, all at the same time.
+## Since DYSON drank the builder potion everything builds, upgrades and repairs itself, all at the same time.
 func _step_magic() -> void:
 	for b: Bld in buildings.values():
 		if not busy(b):

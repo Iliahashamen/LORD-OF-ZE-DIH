@@ -1,31 +1,51 @@
 extends Control
-## Prologue: seven painted panels with slow parallax, weather and a caption. No voices.
+## The story: painted pictures with slow parallax, weather and a caption. No voices.
+## Game.tale says which one: "intro" before RIZHON, "rizhon" when MONACH falls, "road" on the way to NEW AMSTERDAM, "amsterdam" when YEEV REYS falls.
 ## Click, tap, Space or Enter goes on, Esc or the Skip button ends it.
+signal ended                     # only when it runs over a battle (over = true)
 
-const ART := "res://intro/art/p%d_%s.webp"
+const ART := "res://intro/art/%s_%s.webp"       # in the first download
+const ART2 := "story/%s_%s"                     # in the second one, see Sprites.pic
 const PANEL := Vector2(1600, 900)
-const COUNT := 7
 const FADE := 1.1
 const DRIFT := 16.0              # seconds of camera movement in one panel
 const ATLAS := preload("res://fx/atlas.png")
 ## focus: the point that stays visible on narrow or wide screens. pan: camera move, zoom: from, to.
 ## weather: [kind, count]. glow: [x, y, radius, strength] of a flickering fire, in panel pixels.
-const SHOTS := [
-	{"focus": Vector2(960, 380), "pan": Vector2(1, 0.2), "zoom": [1.06, 1.0], "weather": ["dust", 26]},
-	{"focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.0, 1.06], "weather": ["ember", 34], "sfx": "horn"},
-	{"focus": Vector2(880, 420), "pan": Vector2(1, 0.3), "zoom": [1.0, 1.06], "weather": ["ember", 70], "glow": [520, 400, 560, 0.16], "sfx": "collapse"},
-	{"focus": Vector2(620, 440), "pan": Vector2(-1, -0.2), "zoom": [1.08, 1.0], "weather": ["snow", 190]},
-	{"focus": Vector2(810, 440), "pan": Vector2(0.4, 0), "zoom": [1.06, 1.0], "weather": ["spark", 34], "glow": [800, 740, 520, 0.24]},
-	{"focus": Vector2(860, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["snow", 60]},
-	{"focus": Vector2(800, 430), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["snow", 70], "sfx": "capture"},
-]
+const TITLE := {"intro": "RIZHON", "road": "NEW AMSTERDAM"}     # shown over the last picture
+const TALES := {
+	"intro": [
+		{"art": "intro_1", "text": "intro_1", "focus": Vector2(860, 380), "pan": Vector2(1, 0.2), "zoom": [1.06, 1.0], "weather": ["dust", 26]},
+		{"art": "intro_2", "text": "intro_2", "focus": Vector2(840, 400), "pan": Vector2(-1, 0), "zoom": [1.0, 1.05], "weather": ["dust", 10]},
+		{"art": "intro_3", "text": "intro_3", "focus": Vector2(800, 430), "pan": Vector2(-1, 0), "zoom": [1.0, 1.06], "weather": ["ember", 34], "sfx": "horn"},
+		{"art": "intro_4", "text": "intro_4", "focus": Vector2(880, 420), "pan": Vector2(1, 0.3), "zoom": [1.0, 1.06], "weather": ["ember", 70], "glow": [520, 400, 560, 0.16], "sfx": "collapse"},
+		{"art": "intro_5", "text": "intro_5", "focus": Vector2(620, 440), "pan": Vector2(-1, -0.2), "zoom": [1.08, 1.0], "weather": ["snow", 190]},
+		{"art": "intro_6", "text": "intro_6", "focus": Vector2(810, 440), "pan": Vector2(0.4, 0), "zoom": [1.06, 1.0], "weather": ["spark", 34], "glow": [800, 740, 520, 0.24]},
+		{"art": "intro_7", "text": "intro_7", "focus": Vector2(840, 440), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["snow", 60], "glow": [900, 650, 260, 0.14]},
+		{"art": "intro_8", "text": "intro_8", "focus": Vector2(700, 430), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["snow", 70], "glow": [530, 650, 240, 0.14], "sfx": "capture"},
+	],
+	"rizhon": [
+		{"art": "rizhon_1", "text": "st_rizhon_1", "focus": Vector2(860, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["ember", 60], "glow": [800, 360, 620, 0.12]},
+		{"art": "rizhon_1", "text": "st_rizhon_2", "focus": Vector2(620, 420), "pan": Vector2(-1, 0), "zoom": [1.12, 1.18], "weather": ["ember", 60], "glow": [800, 360, 620, 0.12]},
+	],
+	"road": [
+		{"art": "rizhon_2", "text": "st_road_1", "focus": Vector2(820, 430), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["snow", 120]},
+	],
+	"amsterdam": [
+		{"art": "amsterdam_1", "text": "st_amsterdam_1", "focus": Vector2(840, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["dust", 26]},
+		{"art": "amsterdam_2", "text": "st_amsterdam_2", "focus": Vector2(810, 420), "pan": Vector2(0.3, 0), "zoom": [1.08, 1.0], "weather": ["dust", 40]},
+	],
+}
 
+var over := false                        # it lies over a running battle, which waits
+var tale := "intro"
+var shots: Array = []
 var index := -1
 var _t := 0.0
 var _since := 0.0                        # time since the panel changed
 var _done := false
-var _now: Panel6
-var _old: Panel6
+var _now: Shot
+var _old: Shot
 var _caption: PanelContainer
 var _text: TextBlock
 var _next: FitButton
@@ -38,7 +58,7 @@ var _stage: Control
 var _ui_scale := 1.0
 
 
-class Panel6 extends Control:
+class Shot extends Control:
 	## One picture: back and front layer, fire glow and weather.
 	var shot := {}
 	var back: Texture2D
@@ -47,10 +67,13 @@ class Panel6 extends Control:
 	var still := false
 	var bits: Array[PackedFloat32Array] = []      # x, y, depth, phase
 
-	func setup(i: int) -> void:
-		shot = SHOTS[i]
-		back = load(ART % [i + 1, "back"])
-		front = load(ART % [i + 1, "front"])
+	func setup(s: Dictionary) -> void:
+		shot = s
+		var far: bool = not str(s.art).begins_with("intro")
+		back = Sprites.pic(ART2 % [s.art, "back"]) if far else load(ART % [s.art, "back"])
+		front = Sprites.pic(ART2 % [s.art, "front"]) if far else load(ART % [s.art, "front"])
+		if far:
+			Sprites.drop("story/")                 # big pictures: gone again when this one is
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		still = Game.settings.reduced_motion
@@ -117,6 +140,9 @@ class Panel6 extends Control:
 
 
 func _ready() -> void:
+	if not over and Game.tale != "":
+		tale = Game.tale
+	shots = TALES[tale]
 	theme = UiTheme.get_theme()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var bg := ColorRect.new()
@@ -131,7 +157,7 @@ func _ready() -> void:
 	_full(_shade, self)
 
 	_title = Label.new()
-	_title.text = "RIZHON"
+	_title.text = TITLE.get(tale, "")
 	_title.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_theme_font_override("font", UiTheme.font_display())
@@ -154,7 +180,7 @@ func _ready() -> void:
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_caption.add_child(pad)
 	pad.add_child(row)
-	_text = UiTheme.para("intro_1", 21, UiTheme.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
+	_text = UiTheme.para(shots[0].text, 21, UiTheme.TEXT, HORIZONTAL_ALIGNMENT_LEFT)
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -180,7 +206,8 @@ func _ready() -> void:
 	_full(_veil, self)
 	resized.connect(_layout)
 	Bus.locale_changed.connect(func() -> void: _layout.call_deferred())
-	Audio.music("intro")
+	if not over:
+		Audio.music("intro")
 	_show_panel(0)
 	_layout()
 	_next.grab_focus.call_deferred()
@@ -212,7 +239,7 @@ func _layout() -> void:
 	_skip.scale = Vector2(s, s)
 	_skip.reset_size()
 	_skip.position = Vector2(size.x - (_skip.size.x + m) * s, m * s)
-	var fs := int(minf(size.y * 0.17, size.x * 0.12))
+	var fs := int(minf(size.y * 0.17, size.x * (0.12 if _title.text.length() < 9 else 0.085)))
 	_title.add_theme_font_size_override("font_size", fs)
 	_title.add_theme_constant_override("outline_size", fs / 7)
 	_title.add_theme_constant_override("shadow_offset_y", fs / 16)
@@ -226,16 +253,16 @@ func _show_panel(i: int) -> void:
 	if _old != null:
 		_old.queue_free()
 	_old = _now
-	_now = Panel6.new()
-	_now.setup(i)
+	_now = Shot.new()
+	_now.setup(shots[i])
 	_now.modulate.a = 0.0 if i > 0 else 1.0
 	_stage.add_child(_now)
-	_text.key = "intro_%d" % (i + 1)
+	_text.key = shots[i].text
 	_text.visible_ratio = 0.0
 	_layout()
 	_dots.queue_redraw()
-	if SHOTS[i].has("sfx"):
-		Bus.sfx.emit(SHOTS[i].sfx, Vector2.INF)
+	if shots[i].has("sfx"):
+		Bus.sfx.emit(shots[i].sfx, Vector2.INF)
 
 
 func _process(delta: float) -> void:
@@ -245,7 +272,14 @@ func _process(delta: float) -> void:
 	_veil.visible = _veil.color.a > 0.0
 	if _done and _veil.color.a >= 1.0:
 		set_process(false)
-		Game.start_battle()
+		if over:
+			ended.emit()
+			return
+		Game.tale = ""
+		if tale == "intro":
+			Game.start_battle()
+		else:
+			Game.goto("res://view/battle.tscn")          # its pictures are open already
 		return
 	if _now.modulate.a < 1.0:
 		_now.modulate.a = minf(1.0, _now.modulate.a + delta / FADE)
@@ -254,7 +288,7 @@ func _process(delta: float) -> void:
 		_old = null
 	var chars := maxi(1, _text.get_total_character_count())
 	_text.visible_ratio = clampf((_since - 0.35) * 62.0 / chars, 0.0, 1.0)
-	_title.modulate.a = smoothstep(0.8, 2.4, _since) if index == COUNT - 1 else 0.0
+	_title.modulate.a = smoothstep(0.8, 2.4, _since) if index == shots.size() - 1 else 0.0
 
 
 ## First press completes the caption, the next one turns the page.
@@ -263,7 +297,7 @@ func _advance() -> void:
 		return
 	if _text.visible_ratio < 1.0:
 		_since = 1000.0
-	elif index < COUNT - 1:
+	elif index < shots.size() - 1:
 		_show_panel(index + 1)
 	else:
 		_finish()
@@ -294,7 +328,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 
 func _draw_dots() -> void:
 	var gap := 18.0
-	var x := (_dots.size.x - gap * (COUNT - 1)) * 0.5
-	for i in COUNT:
+	var x := (_dots.size.x - gap * (shots.size() - 1)) * 0.5
+	if shots.size() < 2:
+		return
+	for i in shots.size():
 		var c := UiTheme.GOLD if i == index else (UiTheme.GOLD_DIM if i < index else Color(0.35, 0.35, 0.36))
 		_dots.draw_circle(Vector2(x + i * gap, 6.0), 4.5 if i == index else 3.5, c, true, -1.0, true)

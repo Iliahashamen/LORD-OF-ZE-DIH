@@ -65,4 +65,4 @@ func _process(_dt: float) -> void:
 	_bar.size.x = 340.0 * (0.5 + 0.5 * (1.0 - float(_todo.size()) / _all))
 	if _todo.is_empty():
 		set_process(false)
-		Game.goto("res://view/battle.tscn")
+		Game.goto("res://intro/intro.tscn" if Game.tale == "road" else "res://view/battle.tscn")

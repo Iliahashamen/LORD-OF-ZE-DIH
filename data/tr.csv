@@ -80,12 +80,12 @@ slot_empty,Empty,Пусто
 slot_info,"%s, %s, districts %s/%s","%s, %s, районы %s/%s"
 save_failed,Could not save the game,Не удалось сохранить
 load_failed,This save cannot be loaded,Это сохранение не загрузить
-intro_1,"DIH was a good island. DYSON BELL sat on the throne, the beer was cold, and nobody asked where the taxes went.","DIH был хорошим островом. DYSON BELL сидел на троне, пиво было холодным, а куда уходят налоги, никто не спрашивал."
-intro_2,"Then the ships came. First orcs, then cyborgs, then aliens. None of them had been invited, and none of them wiped their feet.","Потом пришли корабли. Сначала орки, потом киборги, потом пришельцы. Никого из них не звали, и ни один не вытер ноги."
-intro_3,"The humans were wiped out. DYSON was thrown off his own throne, arse first, down his own stairs.","Людей перебили. DYSON'а скинули с его же трона, задницей вперёд, по его же лестнице."
-intro_4,He climbed into the snowy mountains above RIZHON and found a cave. He waited there for 36 years. With one pair of socks.,Он забрался в снежные горы над RIZHON и нашёл пещеру. Ждал там 36 лет. С одной парой носков.
-intro_5,"Twelve footmen stayed with him in the cave. They were brave, they were loyal, and they were very tired of mushroom soup.","Двенадцать мечников остались с ним в пещере. Храбрые, верные и очень уставшие от грибного супа."
-intro_6,"On the road to the city they met ILLYOS. No home, no money, no sober day since spring. But he once drank with a wizard.","По дороге к городу они встретили ILLYOS. Ни дома, ни денег, ни одного трезвого дня с весны. Зато однажды он пил с волшебником."
+intro_1,"Many years ago DYSON BELL ruled the island of ZE DIH. Parties, cold beer, hot women and no taxes. Paradise!","Много лет назад островом ZE DIH правил DYSON BELL. Вечеринки, холодное пиво, горячие женщины и никаких налогов. Рай!"
+intro_2,"The night before his 40th birthday he saw a weird flying saucer. It shot over his head, really fast, and was gone.",В ночь перед своим сорокалетием он увидел странную летающую тарелку. Она очень быстро пронеслась над ним и исчезла.
+intro_3,"The next day, in the middle of the big birthday party, an army of ugly orcs stormed his palace. Nobody had invited them.","На следующий день, в разгар большого праздника, во дворец ворвалась армия уродливых орков. Их никто не приглашал."
+intro_4,They killed everyone and threw DYSON off his own throne.,"Они перебили всех, а DYSON'а скинули с его же трона."
+intro_5,"DYSON gathered 12 strong men and ran away to the snowy mountains, with 1 pair of socks and a few packs of beer.",DYSON собрал 12 крепких мужиков и сбежал в снежные горы. С собой: одна пара носков и несколько упаковок пива.
+intro_6,They hid for years. Now DYSON is angry and wants it all back. But not as the king this time. He will be the LORD OF ZE DIH!,Они прятались много лет. Теперь DYSON зол и хочет вернуть своё. Но уже не королём. Он станет LORD OF ZE DIH!
 intro_skip,Skip,Пропустить
 intro_next,Next,Дальше
 res_gold,Gold,Золото
@@ -214,8 +214,6 @@ g_orc_hide,Orc Hide,Шкуры орков
 g_orc_hide_d,Army armor +3. Do not ask whose hide.,"Броня армии +3. Чья шкура, лучше не спрашивать."
 u_dyson,DYSON BELL,DYSON BELL
 u_dyson_d,"The old ruler of DIH. Protect him: if he falls for good, it is over.","Бывший правитель DIH. Береги его: погибнет совсем, и всё кончено."
-u_illyos,ILLYOS,ILLYOS
-u_illyos_d,"Drunk, homeless and blessed. What DYSON orders, his magic builds.","Пьяный, бездомный и благословенный. Что прикажет DYSON, то построит его магия."
 u_footmen,Footmen,Мечники
 u_footmen_d,Twelve swords. Cheap core of any army.,Двенадцать мечей. Недорогая основа армии.
 u_archers,Archers,Лучники
@@ -371,7 +369,7 @@ isl_camp,DYSON BELL's camp,Лагерь DYSON BELL
 isl_hint,"Drag to look around, wheel to zoom, click a town","Тяни карту мышью, колесо меняет масштаб, кликни по городу"
 isl_hint_t,"Drag to look around, pinch to zoom, tap a town","Тяни карту, два пальца меняют масштаб, коснись города"
 isl_rizhon_d,A cold little orc town under the mountains. DYSON's war starts here.,Холодный городок орков под горами. Война DYSON начинается здесь.
-isl_amsterdam_d,"Canals, giant mushrooms and thousands of goblins. JOHN BLACK pays them in promises.","Каналы, огромные грибы и тысячи гоблинов. JOHN BLACK платит им обещаниями."
+isl_amsterdam_d,"Canals, giant mushrooms and thousands of goblins. YEEV REYS pays them in promises.","Каналы, огромные грибы и тысячи гоблинов. YEEV REYS платит им обещаниями."
 isl_bomboklat_d,"Orcs do the shouting, cyborgs run the furnaces. Nobody opens a window.","Орки кричат, киборги топят печи. Окна никто не открывает."
 isl_telka_d,Iron domes in straight rows. The cyborgs measured everything twice.,Железные купола ровными рядами. Киборги всё измерили дважды.
 isl_yorkinshtak_d,"The far end of DIH. The houses here were not built, they grew.","Дальний край DIH. Дома здесь не строили, они выросли сами."
@@ -384,21 +382,21 @@ b_orc_mill,Orc Windmill,Мельница орков
 b_orc_mill_d,"They grind flour, bones and each other's nerves.","Мелют муку, кости и нервы друг другу."
 b_orc_barracks,Orc Barracks,Казарма орков
 b_orc_barracks_d,Take the base and it will train your men.,"Захвати базу, и тут будут учиться твои."
-u_john,JOHN BLACK,JOHN BLACK
-u_john_d,Orc warlord who hired every goblin on DIH. Never seen smiling.,"Орочий полководец, нанял всех гоблинов DIH. Улыбку никто не видел."
+u_john,YEEV REYS,YEEV REYS
+u_john_d,Boss of the goblins. He paid 1 million coins to get rid of DYSON.,"Вожак гоблинов. Заплатил миллион монет, чтобы убрать DYSON'а."
 obj_farms2,Take the East Farms,Захвати Восточные фермы
 obj_armybase,Take the Army Base,Захвати военную базу
 obj_title_amsterdam,Conquest of NEW AMSTERDAM,Захват NEW AMSTERDAM
-stage_th_1_amsterdam,Beat JOHN BLACK,Победи JOHN BLACK
-bar_boss_amsterdam,JOHN BLACK,JOHN BLACK
-obj_boss_amsterdam,Beat JOHN BLACK,Победи JOHN BLACK
+stage_th_1_amsterdam,Beat YEEV REYS,Победи YEEV REYS
+bar_boss_amsterdam,YEEV REYS,YEEV REYS
+obj_boss_amsterdam,Beat YEEV REYS,Победи YEEV REYS
 obj_won_amsterdam,NEW AMSTERDAM is yours,NEW AMSTERDAM твой
 gm_restart_ask_amsterdam,Start NEW AMSTERDAM again? Unsaved progress is lost.,Начать NEW AMSTERDAM заново? Всё несохранённое пропадёт.
 win_title_amsterdam,NEW AMSTERDAM IS YOURS,NEW AMSTERDAM ТВОЙ
 win_text_amsterdam,"The canals are quiet, the mushroom hall is yours. Two towns down, three to go.","На каналах тишина, грибная ратуша твоя. Два города есть, осталось три."
 win_reward_amsterdam,Special item: RING OF JU,Особый предмет: RING OF JU
-toast_boss_amsterdam,JOHN BLACK is here. He brought no friends. He has none.,JOHN BLACK здесь. Друзей не привёл. У него их нет.
-b_orchall_d_amsterdam,JOHN BLACK rules from here.,Отсюда правит JOHN BLACK.
+toast_boss_amsterdam,YEEV REYS is here. He brought no friends. He has none.,YEEV REYS здесь. Друзей не привёл. У него их нет.
+b_orchall_d_amsterdam,YEEV REYS rules from here.,Отсюда правит YEEV REYS.
 b_humanhall_d_amsterdam,The heart of your NEW AMSTERDAM. Trains every squad.,Сердце твоего NEW AMSTERDAM. Обучает любые отряды.
 d_workshop,Workshop,Мастерская
 obj_workshop,Take the Cyborg Workshop,Захвати мастерскую киборгов
@@ -436,7 +434,13 @@ hover_iron,"Cyborg, health %s%%","Киборг, здоровье %s%%"
 pack_wait,The armies are on their way,Войска уже в пути
 pack_open,Sharpening swords,Точим мечи
 hud_foe,Enemy,Враг
-intro_7,ILLYOS raised his bottle and blessed DYSON: whatever you build will rise by itself! RIZHON waits. Take back the island.,"ILLYOS поднял бутылку и благословил DYSON: всё, что ты строишь, вырастет само! RIZHON ждёт. Верни себе остров."
+intro_7,"On the way they found the skeleton of his old friend ILLYOS, who once built all of ZE DIH. On him: a map of the island and a builder potion.",По дороге они нашли скелет его старого друга ILLYOS. Когда-то он построил весь ZE DIH. При нём были карта острова и зелье строителя.
+intro_8,"DYSON drank the potion. Now he can raise any building from the ground! First stop: RIZHON, under the snowy mountains, full of orcs.","DYSON выпил зелье. Теперь он может поднять из земли любое здание! Первая остановка: RIZHON под снежными горами, где полно орков."
+st_rizhon_1,"Before MONACH died, DYSON made him talk. ""The goblins... paid us 1 million coins... to take you down."" ""Where are they?"" ""New... new ams...""",Перед смертью MONACH заговорил. «Гоблины... заплатили нам миллион монет... чтобы тебя убрать». «Где они?» «Нью... нью амс...»
+st_rizhon_2,"And he died. ""Wow, what a pidar"", said DYSON. But he knew the place: NEW AMSTERDAM. Goblins used to attack from there, back in the day.","И умер. «Ого, вот пидар», сказал DYSON. Но место он узнал: NEW AMSTERDAM. Оттуда гоблины нападали ещё в старые времена."
+st_road_1,"On the road lay a dead knight, next to a catapult. He carried old blueprints: barracks for knights, and catapults. DYSON can use those!","У дороги лежал мёртвый рыцарь рядом с катапультой. При нём были старые чертежи: казармы рыцарей и катапульты. DYSON'у пригодятся!"
+st_amsterdam_1,"YEEV REYS is beaten. In his pocket DYSON found a magic wand. On it was written: ""This does not belong to the elves.""",YEEV REYS повержен. В его кармане DYSON нашёл волшебную палочку. На ней написано: «Это не принадлежит эльфам».
+st_amsterdam_2,So the elves betrayed him too! DYSON was mad. He remembered where they live: in the woods of BOMBOKLAT. And off he went...,"Значит, эльфы его тоже предали! DYSON был в ярости. Он вспомнил, где они живут: в лесах BOMBOKLAT. И пошёл туда..."
 hud_rich,"Tier %s, rich spot: double yield","Ур. %s, богатое место: вдвое больше"
 hud_scout,Lone scout,Одинокий разведчик
 cmd_scout,Send one man,Отправить одного
@@ -534,7 +538,7 @@ hud_enemy_amsterdam,Goblin-held,У гоблинов
 hud_grace_amsterdam,The goblins are still asleep: %s,Гоблины пока спят: %s
 toast_raid_amsterdam,Goblin raid on your camp!,Гоблины идут на твой лагерь!
 isl_goblins,goblins,гоблины
-toast_war_yard,New building: War Yard. It trains knights and catapults.,Новое здание: военный двор. Там учат рыцарей и катапульты.
+toast_war_yard,The knight's blueprints work! New building: War Yard. It trains knights and catapults.,Чертежи рыцаря пригодились! Новое здание: военный двор. Там рыцари и катапульты.
 tag_new,NEW,НОВОЕ
 toast_tech_stew,The goblins invented mushroom stew. They run faster.,Гоблины сварили грибную похлёбку. Теперь бегают быстрее.
 toast_tech_powder,The goblins invented better powder. Bombs hit wider.,Гоблины улучшили порох. Бомбы бьют шире.
@@ -581,8 +585,8 @@ bo_magnet,Coin Magnet,Магнит для монет
 bo_magnet_d,"Twice as much gold every second, for 5 minutes.","Вдвое больше золота в секунду, 5 минут."
 bo_drum,War Drum,Боевой барабан
 bo_drum_d,"Your soldiers run and hit faster, for 4 minutes.","Твои солдаты бегают и бьют быстрее, 4 минуты."
-bo_bottle,ILLYOS's lost bottle,Потерянная бутылка ILLYOS
-bo_bottle_d,"ILLYOS is so happy that his magic builds twice as fast, for 5 minutes.","ILLYOS так рад, что его магия строит вдвое быстрее, 5 минут."
+bo_bottle,Bottle of ILLYOS,Бутылка ILLYOS
+bo_bottle_d,"A few drops of builder potion are left in it. You build twice as fast, for 5 minutes.","В ней осталось немного зелья строителя. Стройка идёт вдвое быстрее, 5 минут."
 bo_cursed,Cursed Chest,Проклятый сундук
 bo_cursed_d,"Three times more gold for 3 minutes, but the enemy comes to take it back.","Втрое больше золота 3 минуты, но враг придёт его отнять."
 boost_got,%s! %s,%s! %s
@@ -598,7 +602,7 @@ tut_5,"Top left: what you own, and under it what comes in every second. Gold pay
 tut_12,"Press Army and right click into the dark: find the orcs! When you meet them, fight and stay inside the circle until the place is yours.","Жми «Армия» и кликай правой кнопкой в темноту: найди орков! Когда встретишь, бей их и стой в круге, пока место не станет твоим."
 tut_13,DYSON grew stronger! Press the glowing Level button on top and pick a skill.,DYSON стал сильнее! Жми светящуюся кнопку уровня сверху и выбери умение.
 cmd_repair,Repair,Починить
-cmd_repair_d,The blessing of ILLYOS makes it whole again.,Благословение ILLYOS снова сделает её целой.
+cmd_repair_d,The builder potion makes it whole again.,Зелье строителя снова сделает её целой.
 cmd_cancel_upgrade_d,Stop the upgrade and get the whole price back.,Остановить улучшение и вернуть всю цену.
 hud_upgrading,Upgrading %s,Улучшается %s
 hud_repairs,Repairing %s,Чинится %s
@@ -607,11 +611,6 @@ err_foe,Too close to the enemy,Слишком близко к врагу
 err_busy,It is being upgraded already,Здесь уже идёт улучшение
 why_busy,Working,В работе
 err_hero,Only DYSON can do that. Select him first.,Это может только DYSON. Сначала выбери его.
-ill_0,"Rise, baby!","Расти, малышка!"
-ill_1,Hic... and there it stands!,Ик... и стоит!
-ill_2,"To your health, house!","Твоё здоровье, домик!"
-ill_3,Who needs bricks?,Кому нужны кирпичи?
-ill_4,Magic. Don't ask.,Магия. Не спрашивай.
 hud_level_s_d,Skills that DYSON has earned. A new point with every level.,Умения DYSON. С каждым уровнем новое очко.
 tut_8,Now a home for soldiers. Press Build and pick the glowing Barracks.,Теперь дом для солдат. Жми «Строить» и выбери светящуюся казарму.
 tut_12_t,"Press Army and tap the dark: find the orcs! When you meet them, fight and stay inside the circle until the place is yours.","Жми «Армия» и касайся темноты: найди орков! Когда встретишь, бей их и стой в круге, пока место не станет твоим."

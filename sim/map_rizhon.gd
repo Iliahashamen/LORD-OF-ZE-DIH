@@ -96,6 +96,13 @@ static func build() -> Dictionary:
 	return {"solid": solid, "decor": decor}
 
 
+## Blocked ground that can be made flat: woods and the stony slopes at the sides. Never water, the wall or the very edge of the land.
+static func can_level(p: Vector2, n: FastNoiseLite) -> bool:
+	if river_dist(p) < Defs.RIVER_H * 0.5 + 4.0 and not on_ford(p) or absf(p.y - Defs.WALL_Y + 14.0) < 26.0:
+		return false
+	return Rect2(Vector2.ZERO, Defs.MAP).grow(-90.0).has_point(p) or edge(p, n) >= 0.0
+
+
 ## What makes a place off the road look like one.
 const PLACE_PROPS := {
 	"rich_gold": [["rock_f", -150, 30], ["stones", 120, 60], ["stones_b", 150, 10], ["cart", -120, 90]],

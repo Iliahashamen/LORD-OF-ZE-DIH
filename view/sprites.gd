@@ -36,7 +36,17 @@ static func wanted(town: String) -> Array:
 		for n: String in WorkerView.LOOK[f].values():
 			if not out.has("units/" + n):
 				out.append("units/" + n)
-	return out + ["terrain/snow", "terrain/dirt", "terrain/rock", "terrain/ice", "terrain/field", "terrain/decor"]
+	return out + land(town).map(func(k: String) -> String: return "terrain/" + k) + ["terrain/" + decor_name(town)]
+
+
+## Trees and stones: under snow, or green where it has melted.
+static func decor_name(town: String) -> String:
+	return "decor" if float(Defs.TOWNS[town].thaw) == 0.0 or Defs.TOWNS[town].has("ash") else "decor_thaw"
+
+
+## Ground pictures of a town: no grass where snow lies deep or the ground is burnt, no ice where it has melted.
+static func land(town: String) -> Array:
+	return ["snow", "dirt", "rock", "field"] + (["ice"] if float(Defs.TOWNS[town].thaw) == 0.0 else (["grass"] if float(Defs.TOWNS[town].get("ash", 0.0)) == 0.0 else []))
 
 
 ## Lets go of the soldiers that this town does not need.
@@ -84,9 +94,10 @@ static func has_building(name: String) -> bool:
 
 
 static func decor() -> Dictionary:
-	if _d.is_empty():
-		_d = {"tex": pic("terrain/decor"), "items": _json("res://assets/terrain/decor.json")}
-		_d["k"] = 2.0 * small
+	var n := decor_name(Defs.TOWN)
+	if _d.get("name", "") != n:
+		_d = {"name": n, "tex": pic("terrain/" + n), "items": _json("res://assets/terrain/%s.json" % n)}
+		_d["k"] = 3.0 * small
 	return _d
 
 

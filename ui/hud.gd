@@ -469,7 +469,7 @@ func _build_bottom() -> void:
 func _side_btn(key: String, ic: String, act: Callable, hot := "") -> FitButton:
 	var b := UiTheme.button(key, act, 17, Vector2(COL_W, 44), ic)
 	b.focus_mode = Control.FOCUS_NONE
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.sides = true
 	UiDialog._thin(b)
 	b.mouse_entered.connect(func() -> void:
 		if b != _build_btn or not bool(_b("build_open", false)):
@@ -631,7 +631,7 @@ func _layout() -> void:
 	var mw: float = MINI_W.get(Defs.TOWN, 222.0)
 	_put(_mini_box, Rect2(_ins.x + 4.0, u.y - mw - _ins.w - 4.0, mw, mw))
 	_put(mini, Rect2(0, 0, mw, mw))
-	_put(_city_btn, Rect2(_ins.x + 4.0 + (mw - 108.0) * 0.5, u.y - mw - _ins.w - 44.0, 108, 40))
+	_put(_city_btn, Rect2(_ins.x + 4.0, u.y - mw - _ins.w - 46.0, 108, 40))
 	# top bar
 	var x := 6.0 + _ins.x
 	var chip := 88.0 if u.x >= 1240.0 else 78.0
@@ -791,7 +791,7 @@ func _refresh() -> void:
 	var mode := str(_b("mode", ""))
 	_hint.visible = mode != "" and not _tip.visible
 	if mode != "":
-		_hint_l.say(("hud_place_hint" if mode == "place" else "hud_amove_hint") + ("_t" if _touch() else ""))
+		_hint_l.say((("hud_flat_hint" if str(_b("place_kind", "")) == "flatten" else "hud_place_hint") if mode == "place" else "hud_amove_hint") + ("_t" if _touch() else ""))
 	var btns := _touch()
 	_hint_ok.visible = btns and mode == "place"
 	_hint_no.visible = btns
@@ -1082,6 +1082,9 @@ func _cmds_build() -> Array:
 		a.append(_why({"id": "b:" + k, "tex": _photo(k), "bright": true, "price": _price(d.get("cost", {})), "block": _lock(block, d), "active": str(_b("mode", "")) == "place" and str(_b("place_kind", "")) == k,
 			"act": func() -> void: _act("start_placement", [k]), "glow": _tut.wants("build:" + k), "fresh": int(d.get("from", 0)) > 0 and int(d.from) == Defs.stage_no() and not _has_building(k),
 			"tip": {"title": "b_" + k, "desc": "b_%s_d" % k, "cost": d.get("cost", {}), "time": d.get("time", 0.0), "prod": d.get("prod", {}), "warn": _lock(block, d)}}))
+	var poor := str(_ask("build_block", ["flatten"], ""))
+	a.append(_why({"id": "b:flatten", "tex": UiTheme.icon("flatten"), "bright": true, "price": _price(Defs.FLAT.cost), "block": poor, "active": str(_b("mode", "")) == "place" and str(_b("place_kind", "")) == "flatten",
+		"act": func() -> void: _act("start_placement", ["flatten"]), "tip": {"title": "b_flatten", "desc": "b_flatten_d", "cost": Defs.FLAT.cost, "warn": poor}}))
 	return a
 
 

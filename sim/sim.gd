@@ -139,6 +139,7 @@ var stats := {"killed": 0, "lost": 0, "built": 0, "trained": 0}
 var dead: Array[Unit] = []   # bodies for the view, dropped after 12 s
 var grid := AStarGrid2D.new()
 var decor: Array = []
+var flat: Array = []             # places the player has made flat, in order
 var _next := 1
 var _cmds: Array = []
 var _hash := {}
@@ -162,6 +163,7 @@ var fog_h := 0
 var seen_n := 0                 # squares uncovered, for the percentage
 var _fixed: PackedByteArray     # what the buildings see
 var _fixed_key := 0
+var _noise: FastNoiseLite
 var _seal_key := ""
 var _seal := false
 
@@ -249,6 +251,8 @@ func _missing(cost: Dictionary) -> String:
 
 
 func build_block(kind: String) -> String:
+	if kind == "flatten":
+		return _missing(Defs.FLAT.cost)
 	var d: Dictionary = Defs.BUILDINGS[kind]
 	if d.has("unlock") and not captured.has(d.unlock) or not Defs.open(d):
 		return "err_locked"
@@ -443,6 +447,8 @@ func near_foe(p: Vector2) -> bool:
 
 ## Anywhere our men have been, except next to the enemy. skip: a building that is about to move and does not stand in its own way.
 func place_error(kind: String, p: Vector2, skip := -1) -> String:
+	if kind == "flatten":
+		return flat_error(p)
 	var d: Dictionary = Defs.BUILDINGS[kind]
 	var q := Rect2(p.x - d.w * 0.5, p.y - d.h * 0.5, d.w, d.h)
 	if not is_seen(p):
@@ -461,10 +467,45 @@ func place_error(kind: String, p: Vector2, skip := -1) -> String:
 	for y in range(a.y, z.y + 1):
 		for x in range(a.x, z.x + 1):
 			if solid(Vector2i(x, y)) and not own.has(Vector2i(x, y)):
-				return "err_place"
+				return "err_rough" if _rough(Vector2i(x, y)) else "err_place"
 	if absf(p.x - Defs.CAMP_POS.x) < 50.0 + d.w * 0.5 and p.y < Defs.CAMP_POS.y - 60.0:
 		return "err_place"   # the main road stays open
 	return "err_place" if _seals(q.grow(-4.0)) else ""
+
+
+## Woods or stony ground, which could be made flat.
+func _rough(c: Vector2i) -> bool:
+	if _noise == null:
+		_noise = MapRizhon.noise()
+	return grid.region.has_point(c) and _base[c.y * MapRizhon.W + c.x] == 1 and MapRizhon.can_level((Vector2(c) + Vector2(0.5, 0.5)) * MapRizhon.CELL, _noise)
+
+
+## Squares in a circle that are blocked now and would be free.
+func _rough_in(p: Vector2) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var r: float = Defs.FLAT.r
+	var a := cell(p - Vector2(r, r))
+	var z := cell(p + Vector2(r, r))
+	for y in range(a.y, z.y + 1):
+		for x in range(a.x, z.x + 1):
+			if (Vector2(x + 0.5, y + 0.5) * MapRizhon.CELL).distance_to(p) < r and _rough(Vector2i(x, y)):
+				out.append(Vector2i(x, y))
+	return out
+
+
+func flat_error(p: Vector2) -> String:
+	if not is_seen(p):
+		return "err_dark"
+	if p.y < _wall + 80.0 and not captured.has("townhall") or near_foe(p):
+		return "err_foe"
+	return "err_flat" if _rough_in(p).is_empty() else ""
+
+
+## The ground itself: squares become free, and what stood there is gone.
+func _level(p: Vector2) -> void:
+	for c in _rough_in(p):
+		_base[c.y * MapRizhon.W + c.x] = 0
+	decor = decor.filter(func(d: Array) -> bool: return (d[1] as Vector2).distance_to(p) >= Defs.FLAT.r)
 
 
 ## The rich spot, already cleared, on which this building would bring double. "" when there is none.
@@ -765,6 +806,16 @@ func _apply(c: Dictionary) -> void:
 				e = place_error(c.kind, c.pos)
 			if e != "":
 				Bus.toast.emit(e, [], "warn")
+				return
+			if c.kind == "flatten":
+				_pay(Defs.FLAT.cost)
+				_level(c.pos)
+				flat.append(c.pos)
+				_seal_key = ""
+				_rebuild_grid()
+				Bus.fx.emit("flatten", c.pos, {})
+				Bus.fx.emit("bless", c.pos, {})
+				Bus.sfx.emit("build", c.pos)
 				return
 			_pay(Defs.BUILDINGS[c.kind].cost)
 			var b := _add_building(c.kind, c.pos, 0)
@@ -2562,7 +2613,7 @@ func _ai_buy(kind: String) -> bool:
 
 ## Everything that steers the simulation goes into "raw" with full precision, so a loaded game
 ## continues tick for tick like the one that was saved. The other keys are for the save list.
-const SAVE_VARS := ["tick", "state", "difficulty", "res", "xp", "level", "points", "tree", "gear", "items", "captured", "stage", "capture_t", "hold_left", "lost_t", "counter_i", "grace", "roar_cd", "roar_t", "boss_hp", "gate_hp", "hall_hp", "frenzy", "respawn", "ai", "stats", "_next", "_cmds", "_fx", "_alarm", "_zone", "taken", "found", "seen", "boosts", "loot", "loot_t", "loot_bag"]
+const SAVE_VARS := ["tick", "state", "difficulty", "res", "xp", "level", "points", "tree", "gear", "items", "captured", "stage", "capture_t", "hold_left", "lost_t", "counter_i", "grace", "roar_cd", "roar_t", "boss_hp", "gate_hp", "hall_hp", "frenzy", "respawn", "ai", "stats", "_next", "_cmds", "_fx", "_alarm", "_zone", "taken", "found", "seen", "boosts", "loot", "loot_t", "loot_bag", "flat"]
 const U_VARS := ["id", "kind", "team", "pos", "prev", "hp", "max_hp", "atk", "armor", "reach", "speed", "r", "cd", "slot", "goal", "path", "pi", "repath", "los", "stuck", "near_d", "rest", "dir", "anim", "anim_t", "wind", "kick", "air", "air0", "job"]
 const S_VARS := ["id", "kind", "team", "size0", "xp", "rank", "order", "goal", "tgt_sq", "tgt_b", "home", "raid", "think", "center", "combat", "foe", "foe_t", "post", "after", "after_b", "from", "asleep", "alarm"]
 const B_VARS := ["id", "kind", "team", "pos", "tier", "hp", "max_hp", "progress", "queue", "train_t", "worker_name", "district", "cd", "acc", "paid", "costs", "rich", "work", "paid_up", "mend"]
@@ -2641,6 +2692,8 @@ func _restore(d: Dictionary) -> void:
 	if seen.size() != fog_w * fog_h:
 		seen = PackedByteArray()
 		seen.resize(fog_w * fog_h)
+	for p: Vector2 in flat:
+		_level(p)
 	_ready = true
 	_rebuild_grid()
 	rng.state = raw.rng

@@ -56,6 +56,32 @@ func _ready() -> void:
 			b.hud._city._fill()
 			await _wait(0.5)
 			await shot("city")
+		"flat":                                # Flatten land: the circle, the magic, the cleared ground with a house on it
+			b.sim.res.gold = 5000; b.sim.res.wood = 3000; b.sim.res.stone = 3000
+			b.sim.seen.fill(255)
+			b.sim.vis.fill(255)
+			var wood := Vector2.INF
+			for d: Array in b.sim.decor:
+				if str(d[0]).begins_with("pine") and d[1].distance_to(Defs.CAMP_POS) < wood.distance_to(Defs.CAMP_POS):
+					wood = d[1]
+			for p: Vector2 in [wood, Vector2(260, Defs.CAMP_POS.y - 300)]:
+				var n := "wood" if p == wood else "slope"
+				b.focus(p)
+				b.start_placement("flatten")
+				b.touch_ui = true
+				b.ghost_pos = p
+				await _wait(0.5)
+				await shot(n + "1")
+				b.confirm_place()
+				await _wait(0.5)
+				await shot(n + "2")
+				await _wait(1.6)
+				b.sim.cmd({"t": "place", "kind": "barracks", "pos": p})
+				await _wait(1.5)
+				await shot(n + "3")
+			b.toggle_build()
+			await _wait(0.5)
+			await shot("menu")
 		"ring":                                # the Build button, magic, the circles around men and buildings, hiding workers, treasures
 			await shot("start")
 			b.toggle_build()

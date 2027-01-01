@@ -21,11 +21,11 @@ vec2 look(vec2 uv) {
 void fragment() {
 	vec2 p = UV * (map_size + 2.0 * wide) - wide;
 	vec2 uv = clamp(p, vec2(40.0), land - 40.0) / map_size;      // the frame is as dark as the land next to it
-	vec2 n = texture(cloud, p / 1500.0).rg - 0.45;
+	vec2 n = vec2(texture(cloud, p / 1500.0).a, texture(cloud, p.yx / 1300.0 + 0.4).a) - 0.62;
 	vec2 v = look(uv + n * 0.9 / cells);
 	float seen = smoothstep(0.25, 0.85, v.x + n.x * 0.25);
 	float eye = smoothstep(0.15, 0.9, v.y);
-	float puff = texture(cloud, p / 900.0 + 0.3).r;
-	vec3 dark = mix(vec3(0.035, 0.042, 0.060), vec3(0.075, 0.088, 0.118), smoothstep(0.30, 0.62, puff));
+	float puff = texture(cloud, p / 1400.0 + 0.3).a;
+	vec3 dark = mix(vec3(0.035, 0.042, 0.060), vec3(0.075, 0.088, 0.118), smoothstep(0.40, 0.82, puff));
 	COLOR = vec4(mix(dark, vec3(0.04, 0.05, 0.09), seen), mix(1.0, 0.40 * (1.0 - eye), seen));
 }

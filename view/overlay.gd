@@ -117,7 +117,9 @@ func _draw() -> void:
 	if battle.box.size != Vector2.ZERO:
 		draw_rect(battle.box.abs(), Color(0.35, 0.65, 1.0, 0.13))
 		draw_rect(battle.box.abs(), Color(0.55, 0.80, 1.0, 0.9), false, 1.6)
-	if battle.mode == "place":
+	if battle.mode == "place" and battle.place_kind == "flatten":
+		pass                              # the circle on the ground says it all (marks.gd)
+	elif battle.mode == "place":
 		var i := Sprites.building(Defs.BUILDINGS[battle.place_kind].sprite)
 		var ok: bool = battle.ghost_err == ""
 		draw_texture_rect(i.tex, Rect2(Iso.to(battle.ghost_pos) - i.f, i.sz), false, Color(0.65, 1.0, 0.65, 0.72) if ok else Color(1.0, 0.45, 0.40, 0.72))

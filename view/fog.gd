@@ -20,7 +20,7 @@ func setup(s: Sim) -> void:
 	_was = ImageTexture.create_from_image(picture(sim))
 	var m := ShaderMaterial.new()
 	m.shader = load("res://view/fog.gdshader")
-	m.set_shader_parameter("cloud", Sprites.pic("terrain/dirt"))
+	m.set_shader_parameter("cloud", Sprites.pic("terrain/snow"))
 	m.set_shader_parameter("cells", Vector2(sim.fog_w, sim.fog_h))
 	m.set_shader_parameter("map_size", land)
 	m.set_shader_parameter("land", Defs.MAP)

@@ -11,13 +11,13 @@ const ATLAS := preload("res://fx/atlas.png")
 ## focus: the point that stays visible on narrow or wide screens. pan: camera move, zoom: from, to.
 ## weather: [kind, count]. glow: [x, y, radius, strength] of a flickering fire, in panel pixels.
 const SHOTS := [
-	{"focus": Vector2(850, 500), "pan": Vector2(1, 0.2), "zoom": [1.08, 1.02], "weather": ["dust", 26]},
-	{"focus": Vector2(790, 455), "pan": Vector2(-1, 0), "zoom": [1.02, 1.08], "weather": ["ember", 34], "sfx": "horn"},
-	{"focus": Vector2(850, 640), "pan": Vector2(1, 0.3), "zoom": [1.03, 1.10], "weather": ["ember", 70], "glow": [620, 400, 620, 0.22], "sfx": "collapse"},
-	{"focus": Vector2(760, 560), "pan": Vector2(-1, -0.4), "zoom": [1.15, 1.06], "weather": ["snow", 190]},
-	{"focus": Vector2(800, 560), "pan": Vector2(0.4, 0), "zoom": [1.07, 1.02], "weather": ["spark", 34], "glow": [800, 590, 430, 0.26]},
+	{"focus": Vector2(960, 380), "pan": Vector2(1, 0.2), "zoom": [1.06, 1.0], "weather": ["dust", 26]},
+	{"focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.0, 1.06], "weather": ["ember", 34], "sfx": "horn"},
+	{"focus": Vector2(880, 420), "pan": Vector2(1, 0.3), "zoom": [1.0, 1.06], "weather": ["ember", 70], "glow": [520, 400, 560, 0.16], "sfx": "collapse"},
+	{"focus": Vector2(620, 440), "pan": Vector2(-1, -0.2), "zoom": [1.08, 1.0], "weather": ["snow", 190]},
+	{"focus": Vector2(810, 440), "pan": Vector2(0.4, 0), "zoom": [1.06, 1.0], "weather": ["spark", 34], "glow": [800, 740, 520, 0.24]},
 	{"focus": Vector2(860, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["snow", 60]},
-	{"focus": Vector2(780, 505), "pan": Vector2(1, -0.5), "zoom": [1.06, 1.12], "weather": ["snow", 70], "sfx": "capture"},
+	{"focus": Vector2(800, 430), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["snow", 70], "sfx": "capture"},
 ]
 
 var index := -1
@@ -108,7 +108,7 @@ class Panel6 extends Control:
 				"spark":
 					var k := fposmod(b[1] + t * lerpf(0.16, 0.34, d), 1.0)
 					var l := _layer(1.0)
-					var o := l.position + Vector2(800, 585) * l.size.x / PANEL.x
+					var o := l.position + Vector2(800, 690) * l.size.x / PANEL.x
 					w = lerpf(4.0, 8.0, d) * u * (1.0 - k * 0.6)
 					p = (o + Vector2((b[0] - 0.5) * 70.0 + sin(t * 2.0 + b[3]) * 26.0 * k, -k * 330.0) * u) / size
 					c = Color(1.0, 0.66, 0.28, (1.0 - k) * 0.95)

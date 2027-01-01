@@ -259,16 +259,6 @@ def clump(n):
     return o + (lantern((.6, .15, .3), GREEN, .07) if n == 3 else []) + rocks((0, 0, 0), (.7, .4, .13), 4, seed=80 + n)
 
 
-def decor():
-    """Adds the wild mushrooms under the other pictures of the decor sheet. Run again after  hd.py decor."""
-    f = os.path.join(B, "../terrain/decor.json"); D = json.load(open(f)); im = np.asarray(Image.open(os.path.join(B, "../hd/terrain/decor.pic")).convert("RGBA")); D = {k: v for k, v in D.items() if not k.startswith("shroom")}; h = max(d["rect"][1] + d["rect"][3] for d in D.values()) + 4; im = im[:h]; x, C = 4, []
-    for n in range(4):
-        r = render.Renderer(360, 300, 34 * Z, (150, 200), ss=3); q = (r.draw(clump(n), .5) * 255).clip(0, 255).astype("u1"); q[q[..., 3] < 6] = 0; ys, xs = np.where(q[..., 3] > 0); c = q[ys.min():ys.max() + 1, xs.min():xs.max() + 1]; D["shroom_" + "abcd"[n]] = dict(rect=[x, h, c.shape[1], c.shape[0]], foot=[(150 - int(xs.min())) // Z, (200 - int(ys.min())) // Z], kind="prop"); C.append((x, c)); x += c.shape[1] + 4
-    row = np.zeros((max(c.shape[0] for _, c in C) + 4, im.shape[1], 4), "u1")
-    for x, c in C: row[:c.shape[0], x:x + c.shape[1]] = c
-    hd.save(hd.steps(np.vstack([im, row])), "terrain/decor", 90); json.dump(D, open(f, "w"), separators=(",", ":")); Image.fromarray(row).save("/tmp/look/shroom.png"); print("decor", im.shape, row.shape)
-
-
 def run(L, test, only, snow=0., sheet="/tmp/look/gh.png"):
     """L: name -> (maker, points per unit, ...). Seen from the corner, as the game shows the field. The size of the picture is found by itself."""
     j = json.load(open(B + "buildings.json")); T = []
@@ -294,5 +284,4 @@ def run(L, test, only, snow=0., sheet="/tmp/look/gh.png"):
 
 
 if __name__ == "__main__":
-    if "decor" in sys.argv: decor(); sys.exit()
     run(L, "--test" in sys.argv, [a for a in sys.argv[1:] if a != "--test"])

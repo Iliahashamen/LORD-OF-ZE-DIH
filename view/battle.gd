@@ -41,6 +41,10 @@ var _views := {}
 var _pool: Array[UnitView] = []
 var _blds := {}
 var _works := {}               # building id -> the people at work there
+var _mask: Image               # road, field, water, stone: changed where the land is made flat
+var _mask_tex: ImageTexture
+var _born := 0
+var _flat_n := 0               # so many flat places are drawn
 var _chunks := {}              # trees and rocks by squares of 512, only those in view are switched on
 var _on := {}
 var fog: FogLayer
@@ -148,9 +152,11 @@ func _build_world() -> void:
 	g.scale = Defs.MAP / 4.0
 	var m := ShaderMaterial.new()
 	m.shader = load("res://view/ground.gdshader")
-	for k: String in ["snow", "dirt", "rock", "ice", "field"]:
+	for k: String in Sprites.land(sim.town):
 		m.set_shader_parameter(k, Sprites.pic("terrain/" + k))
-	m.set_shader_parameter("mask", load("res://assets/terrain/mask%s.png" % _suffix()))
+	_mask = (load("res://assets/terrain/mask%s.png" % _suffix()) as Texture2D).get_image()
+	_mask_tex = ImageTexture.create_from_image(_mask)
+	m.set_shader_parameter("mask", _mask_tex)
 	m.set_shader_parameter("map_size", Defs.MAP)
 	m.set_shader_parameter("ash", float(Defs.TOWNS[sim.town].get("ash", 0.0)))
 	m.set_shader_parameter("thaw", float(Defs.TOWNS[sim.town].thaw))
@@ -208,6 +214,7 @@ func _build_world() -> void:
 		if d[2] and it.kind != "prop":
 			s.scale.x = -s.scale.x
 		s.material = wind.get("shroom" if d[0].begins_with("shroom") else it.kind)
+		s.set_meta("at", d[1])
 		_later(s)
 	for i in hills.size():
 		var s := Sprite2D.new()
@@ -215,7 +222,9 @@ func _build_world() -> void:
 		s.position = Iso.to(hills[i])
 		if i % 2 == 1:
 			s.scale.x = -s.scale.x
+		s.set_meta("at", hills[i])
 		_later(s)
+	_born = sim.tick
 	_build_wall()
 	_world.add_child(IllyosView.new())
 	for d: String in Defs.DISTRICT_ORDER:
@@ -254,6 +263,40 @@ func _show_chunks() -> void:
 			for s: Sprite2D in _chunks[h]:
 				s.visible = false
 	_on = want
+
+
+## Land that has been made flat: trees and rocks sink into the ground in gold dust, trodden earth is left.
+func _sync_flat() -> void:
+	if sim.flat.size() <= _flat_n:
+		return
+	var fresh := _flat_n > 0 or sim.tick > _born + 2
+	while _flat_n < sim.flat.size():
+		var p: Vector2 = sim.flat[_flat_n]
+		_flat_n += 1
+		var k := Defs.MAP.x / _mask.get_width()
+		var r := int(Defs.FLAT.r * 1.15 / k)
+		var c := Vector2i(p / k)
+		for y in range(maxi(0, c.y - r), mini(_mask.get_height(), c.y + r + 1)):
+			for x in range(maxi(0, c.x - r), mini(_mask.get_width(), c.x + r + 1)):
+				var q := _mask.get_pixel(x, y)
+				var f := smoothstep(1.0, 0.72, Vector2(x - c.x, y - c.y).length() / r)
+				q.a = lerpf(q.a, 0.0, f)
+				q.r = maxf(q.r, 0.62 * f) if q.g < 0.3 else q.r
+				_mask.set_pixel(x, y, q)
+		for list: Array in _chunks.values():
+			for s: Sprite2D in list.duplicate():
+				if not s.has_meta("at") or (s.get_meta("at") as Vector2).distance_to(p) >= Defs.FLAT.r:
+					continue
+				list.erase(s)
+				if not fresh or Game.settings.reduced_motion:
+					s.queue_free()
+					continue
+				fx.show_at("flat_dust", s.position)
+				var t := s.create_tween().set_parallel()
+				t.tween_property(s, "scale:y", 0.0, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+				t.tween_property(s, "modulate:a", 0.0, 0.25).set_delay(0.45)
+				t.chain().tween_callback(s.queue_free)
+	_mask_tex.update(_mask)
 
 
 ## Enemies show only while one of our men looks at their place.
@@ -353,6 +396,7 @@ func _process(dt: float) -> void:
 	_seen_rect = cam.rect()
 	_rim.look(_seen_rect)
 	_show_chunks()
+	_sync_flat()
 	_sync_units()
 	_sync_buildings()
 	_sync_loot()

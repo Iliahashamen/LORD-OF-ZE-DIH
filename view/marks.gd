@@ -59,7 +59,15 @@ func _draw() -> void:
 				var a := -PI / 2.0 + TAU * part * float(i) / (int(48 * part) + 1)
 				pts.append(def.pos + Vector2(cos(a) * r, sin(a) * r))
 			draw_polyline(pts, Color(0.45, 0.72, 1.0, 0.9), 5.0, true)
-	if battle.mode == "place":
+	if battle.mode == "place" and battle.place_kind == "flatten":
+		var good: bool = battle.ghost_err == ""
+		var tone := Color(0.45, 1.0, 0.45) if good else Color(1.0, 0.35, 0.28)
+		draw_circle(battle.ghost_pos, Defs.FLAT.r, Color(tone, 0.16))
+		ring(battle.ghost_pos, Defs.FLAT.r, Color(tone, 0.9), true)
+		for it: Array in sim.decor:                       # everything that will go
+			if (it[1] as Vector2).distance_to(battle.ghost_pos) < Defs.FLAT.r:
+				ring(it[1], 20.0, Color(1.0, 0.84, 0.35, 0.9), true)
+	elif battle.mode == "place":
 		var need: String = Defs.BUILDINGS[battle.place_kind].get("works", "")
 		for id: String in Defs.PLACES:                    # rich ground for this very building
 			var o: Dictionary = Defs.PLACES[id]

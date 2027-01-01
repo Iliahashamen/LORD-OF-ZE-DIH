@@ -98,3 +98,15 @@ Scripts: `tests/anim_check.py` (pictures of all characters), `tests/parade.gd` (
 | The island map named places nobody had found | Only how many are left |
 | A rising building was drawn too dark (the picture was multiplied with itself in the shader) | Right colours |
 | The tip of the Build button covered the second row of the menu | No tip while the menu is open |
+
+## Polishing RIZHON and NEW AMSTERDAM, 1 January 2027, evening
+New: prologue at 2560 x 1440 with painted figures; ground textures with height; trees and rocks as 3D renders; Flatten land (`Defs.FLAT`, `Sim.flat`, `Battle._sync_flat`).
+
+| Found | Fixed |
+|---|---|
+| Trees of the last town stayed when the next town was loaded | The sheet belongs to the town |
+| The caption covered the fallen DYSON in picture 3 | He lies higher |
+| The Russian caption of the Build button touched its picture | Same room on both sides |
+| The fire around BOMBOKLAT broke into single dots with the new textures | Soft veins again |
+
+Rules 3303 passed; every button in the menus, with the army and on every building passed; tutorial in English and Russian passed; computer players won RIZHON (good, normal) in 20.0 and NEW AMSTERDAM (weak, casual) in 18.0 min.

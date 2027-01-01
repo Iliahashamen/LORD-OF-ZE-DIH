@@ -139,6 +139,47 @@ func peace(s: Object) -> void:
 
 # ---------------------------------------------------------------- building and economy
 
+func test_flatten() -> void:
+	for town: String in ["rizhon", "amsterdam"]:
+		var s: Object = load("res://sim/sim.gd").new("normal", {}, town)
+		s.res.gold = 1000
+		peace(s)
+		var n: int = s.decor.size()
+		var wood := Vector2.INF                    # a tree in the way, near the camp, where a house does not fit
+		for d: Array in s.decor:
+			if str(d[0]).begins_with("pine") and (wood == Vector2.INF or d[1].distance_to(Defs.CAMP_POS) < wood.distance_to(Defs.CAMP_POS)):
+				wood = d[1]
+		eq(s.place_error("flatten", Defs.DISTRICTS.market.pos), "err_dark", town + ": not in the dark")
+		s.seen.fill(255)
+		eq(s.place_error("house", wood), "err_rough", town + ": a tree is in the way")
+		eq(s.place_error("flatten", wood), "", town + ": can be made flat")
+		var had: float = s.res.gold
+		s.cmd({"t": "place", "kind": "flatten", "pos": wood})
+		s.step()
+		ok(absf(s.res.gold - had + 25.0) < 2.0, town + ": costs 25 gold, %s to %s" % [had, s.res.gold])
+		eq(s.flat, [wood], town + ": remembered")
+		ok(s.decor.size() < n and s.decor.all(func(d: Array) -> bool: return d[1].distance_to(wood) >= Defs.FLAT.r), town + ": trees are gone")
+		eq(s.place_error("house", wood), "", town + ": a house fits now")
+		eq(s.place_error("flatten", wood), "err_flat", town + ": nothing left to clear")
+		var back: Object = load("res://sim/sim.gd").new("normal", s.snapshot(), town)
+		eq(back._solid, s._solid, town + ": the same ground after loading")
+		eq(back.decor.size(), s.decor.size(), town + ": the same trees after loading")
+		# water and the wall stay
+		var wet := Vector2(3000, MapRizhon.river_y(3000, 0))
+		s.cmd({"t": "place", "kind": "flatten", "pos": wet})
+		s.step()
+		ok(s.solid(s.cell(wet)), town + ": a river can not be made flat")
+		s.res.gold = 10
+		eq(s.build_block("flatten"), "err_gold", town + ": not for nothing")
+		# the stony slope at the side
+		s.res.gold = 100
+		var slope := Vector2(150, Defs.CAMP_POS.y)
+		ok(s.solid(s.cell(slope)), town + ": slope is blocked")
+		s.cmd({"t": "place", "kind": "flatten", "pos": slope})
+		s.step()
+		ok(s._base[s.cell(slope).y * MapRizhon.W + s.cell(slope).x] == 0, town + ": slope is free")
+
+
 func test_place_rules() -> void:
 	var s := rich()
 	var c := Defs.CAMP_POS

@@ -617,3 +617,9 @@ tut_8,Now a home for soldiers. Press Build and pick the glowing Barracks.,Теп
 tut_12_t,"Press Army and tap the dark: find the orcs! When you meet them, fight and stay inside the circle until the place is yours.","Жми «Армия» и касайся темноты: найди орков! Когда встретишь, бей их и стой в круге, пока место не станет твоим."
 obj_find,Explore the dark and find the enemy,Иди в темноту и найди врага
 obj_unknown,Not found yet,Ещё не найдено
+b_flatten,Flatten land,Ровная земля
+b_flatten_d,"Clears trees, rocks and stony slopes in a circle, so you can build there.","Убирает деревья, камни и склоны в круге, чтобы там можно было строить."
+err_rough,Trees or rocks in the way. Flatten the land first,Мешают деревья или камни. Сначала выровняй землю
+err_flat,"Nothing to clear here, the land is flat","Здесь уже ровно, убирать нечего"
+hud_flat_hint,Click rough ground to flatten it. Right click or Esc cancels.,Кликни по неровной земле. Правый клик или Esc: отмена.
+hud_flat_hint_t,"Tap rough ground, then press the tick","Коснись неровной земли, потом жми галочку"

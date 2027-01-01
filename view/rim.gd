@@ -24,7 +24,7 @@ func setup(b: Node2D) -> void:
 	g.scale = (Defs.MAP + Vector2.ONE * WIDE * 2.0) / 4.0
 	var m := ShaderMaterial.new()
 	m.shader = load("res://view/rim.gdshader")
-	for k: String in ["snow", "dirt", "rock", "ice"]:
+	for k: String in ["snow", "dirt", "rock"]:
 		m.set_shader_parameter(k, Sprites.pic("terrain/" + k))
 	m.set_shader_parameter("land", Defs.MAP)
 	m.set_shader_parameter("wide", WIDE)

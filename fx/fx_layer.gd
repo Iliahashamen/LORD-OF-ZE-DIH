@@ -150,6 +150,15 @@ func show_at(kind: String, pos: Vector2, data: Dictionary = {}) -> void:
 				q.a = 0.75
 				q.rot = randf() * TAU
 		"dust": _puff(pos, 2, 15.0, DUST, 0.5)
+		"flat_dust":
+			_puff(pos, 2, 24.0, DUST, 0.5)
+			for i in 5:
+				_rise(pos, 26.0, GOLD)
+		"flatten":
+			_puff(pos, 9, 90.0, DUST, 0.6)
+			for i in 34:
+				_rise(pos, 110.0, GOLD)
+			_ring(pos, Defs.FLAT.r * 0.8, 0.9, Color(1.0, 0.84, 0.42, 0.8))
 		"build_dust": _puff(pos, 5, 30.0, DUST, 0.65)
 		"stone_debris":
 			_debris(pos, 7, 0.8, 0.15)

@@ -310,6 +310,7 @@ static func trains(kind: String) -> Array:
 	return BUILDINGS[kind].get("trains", []).filter(func(k: String) -> bool: return open(UNITS[k]))
 
 
+const FLAT := {"r": 150.0, "cost": {"gold": 25}}          # flatten land: trees, rocks and stony slopes in this circle go
 const FOE_NEAR := 430.0          # no building closer than this to a house of the enemy
 const RIVER_H := 100.0
 const FORD_W := 240.0

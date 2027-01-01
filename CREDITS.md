@@ -10,7 +10,7 @@ A free game made for friends. Thank you to everyone below. Sources and licences 
 | ohyhei | Smoke sheet (smoke, dust, and the puffs inside the explosion) | CC0 1.0 | https://opengameart.org/content/smoke-sprite-sheet |
 | jellyfizh | Fireworks sheet | CC0 1.0 | https://opengameart.org/content/fireworks-effect-spritesheet |
 
-**Story pictures:** the expressions on the faces, ILLYOS, the dead knight, the castle window and the things people hold were painted with Stable Diffusion XL base 1.0 (Stability AI, CreativeML Open RAIL++-M, https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) over the Wesnoth portraits and our own sketches, see `intro/dev/paint_ai.py`.
+**Story pictures:** the expressions, poses and new characters (the pink horse, LAPA UCHI on his knees, the dwarfs) were painted with FLUX.2 klein 4B (Black Forest Labs, Apache 2.0, https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) after the Wesnoth portraits, see `intro/dev/paint_flux.py`. ILLYOS, the dead knight, the castle window and some things were painted with Stable Diffusion XL base 1.0 (Stability AI, CreativeML Open RAIL++-M, https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) over our own sketches, see `intro/dev/paint_ai.py`.
 
 Figures in the prologue and the portraits were enlarged from Reiner's sprites with Real-ESRGAN (Xintao Wang and others, BSD-3-Clause, https://github.com/xinntao/Real-ESRGAN).
 

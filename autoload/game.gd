@@ -60,6 +60,11 @@ func pack_ready() -> bool:
 	return _pack_in(PACK2, "res://assets/hd/terrain/snow.pic") and (town != "bomboklat" or _pack_in(PACK3, "res://assets/hd/units/ilam.pic"))
 
 
+## The prologue is in the first download, the parts after BOMBOKLAT's woods in the third.
+func tale_ready(tale: String) -> bool:
+	return tale == "intro" or (_pack_in(PACK3, "res://assets/hd/story/lapa_1.pic") if tale in ["horse", "lapa"] else pack_ready())
+
+
 func _pack_in(pack: String, probe: String) -> bool:
 	return FileAccess.file_exists(probe) or FileAccess.file_exists(pack) and ProjectSettings.load_resource_pack(pack, false) and FileAccess.file_exists(probe)
 
@@ -206,4 +211,4 @@ func _write(path: String, data: Variant) -> bool:
 ## The story parts the Lore button of the menu offers; none hides the button.
 ## For now all of them, and only in ilia's own build (web/package.sh with LORE=1). Later: the parts this player has seen.
 func lore() -> Array:
-	return ["intro", "rizhon", "road", "amsterdam"] if "lore" in OS.get_cmdline_user_args() else []
+	return ["intro", "rizhon", "road", "amsterdam", "horse", "lapa"] if "lore" in OS.get_cmdline_user_args() else []

@@ -1,6 +1,7 @@
 extends Control
 ## The story: painted pictures with slow parallax, weather and a caption. No voices.
 ## Game.tale says which one: "intro" before RIZHON, "rizhon" when MONACH falls, "road" on the way to NEW AMSTERDAM, "amsterdam" when YEEV REYS falls.
+## "horse" and "lapa" belong to BOMBOKLAT, which is not built that far: only the menu shows them.
 ## Click, tap, Space or Enter goes on, Esc or the Skip button ends it.
 signal ended                     # only when it runs over a battle (over = true)
 
@@ -48,6 +49,24 @@ const TALES := {
 		{"art": "amsterdam_2", "text": "st_amsterdam_2", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["dust", 30]},
 		{"art": "amsterdam_3", "text": "st_amsterdam_3", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["ember", 30]},
 		{"art": "amsterdam_4", "text": "st_amsterdam_4", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["dust", 30]},
+	],
+	"horse": [
+		{"art": "horse_1", "text": "st_horse_1", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["dust", 25]},
+		{"art": "horse_2", "text": "st_horse_2", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["dust", 25]},
+		{"art": "horse_3", "text": "st_horse_3", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["dust", 25]},
+		{"art": "horse_4", "text": "st_horse_4", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["dust", 25]},
+	],
+	"lapa": [
+		{"art": "lapa_1", "text": "st_lapa_1", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["dust", 25]},
+		{"art": "lapa_2", "text": "st_lapa_2", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["dust", 25]},
+		{"art": "lapa_3", "text": "st_lapa_3", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["dust", 25]},
+		{"art": "lapa_4", "text": "st_lapa_4", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["dust", 25]},
+		{"art": "lapa_5", "text": "st_lapa_5", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["ember", 30]},
+		{"art": "lapa_6", "text": "st_lapa_6", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["dust", 25]},
+		{"art": "lapa_7", "text": "st_lapa_7", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["ember", 30]},
+		{"art": "lapa_8", "text": "st_lapa_8", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["ember", 30]},
+		{"art": "lapa_9", "text": "st_lapa_9", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["ember", 30]},
+		{"art": "lapa_10", "text": "st_lapa_10", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["dust", 25]},
 	],
 }
 

@@ -6,7 +6,8 @@ Reiner "Tiles" Prokein, Reiner's Tilesets: units, buildings, walls, terrain, pro
 dirkwybe: explosion spritesheet (CC0 1.0), opengameart.org
 ohyhei: smoke sprite sheet (CC0 1.0), opengameart.org
 jellyfizh: fireworks spritesheet (CC0 1.0), opengameart.org
-Stable Diffusion XL base 1.0, Stability AI (CreativeML Open RAIL++-M): painted the faces and some bodies, things and rooms of the story pictures over the portraits below
+FLUX.2 klein 4B, Black Forest Labs (Apache 2.0): painted the faces, poses and new characters of the story pictures after the portraits below
+Stable Diffusion XL base 1.0, Stability AI (CreativeML Open RAIL++-M): painted ILLYOS, the dead knight, the castle window and some things in the story pictures
 Real-ESRGAN, Xintao Wang and others (BSD 3-Clause): smooth enlargement of portraits and prologue figures
 The Battle for Wesnoth project: unit portraits and the figures of the prologue by LordBob (Emilien Rotival), Kitty (Kathrin Polikeit), thespaceinvader (Philip Barber), JustinOperable (Justin Nichols) and others. GPL 2.0 or later, changed for this game. https://www.wesnoth.org
 MegaGlest data, tech faction: 3D models of the cyborgs and their buildings. Megapack: 3D models behind the goblins, their boars, the horned giant and the scrap thrower, (c) 2007-2011 Titus Tscharntke, Philipp Tscharntke, Raphael Schröder (Indians, Norsemen), Jacob Vejvoda (Romans) and The Glest Team (Magic). (c) 2001-2011 The Glest Team, partial (c) 2010-2011 The MegaGlest Team. Rebuilt with pipes, boilers and furnaces, and rendered to pictures for this game; those pictures are under the same licence, CC BY-SA 3.0. https://megaglest.org, https://creativecommons.org/licenses/by-sa/3.0/

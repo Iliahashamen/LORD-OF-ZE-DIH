@@ -100,7 +100,7 @@ func _show(page: String) -> void:
 
 ## A story part over the menu. All but the prologue lie in the second download.
 func _tell(tale: String) -> void:
-	if tale != "intro" and not Game.pack_ready():
+	if not Game.tale_ready(tale):
 		open(Dialogs.info("menu_lore", "lore_wait"))
 		return
 	var s: Control = load("res://intro/intro.tscn").instantiate()

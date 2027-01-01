@@ -107,6 +107,20 @@ st_amsterdam_1,YEEV REYS was beaten too. Something was glowing in his pocket.,YE
 st_amsterdam_2,"A magic wand! It said: ""This does not belong to the elves.""",Волшебная палочка! На ней написано: «Это не принадлежит эльфам».
 st_amsterdam_3,So the elves had betrayed him too!,"Значит, эльфы его тоже предали!"
 st_amsterdam_4,DYSON knew where they live: in the woods of BOMBOKLAT.,"DYSON знал, где они живут: в лесах BOMBOKLAT."
+st_horse_1,"In the woods DYSON met a dirty magical pink horse.","В лесу DYSON встретил грязного волшебного розового коня."
+st_horse_2,"""Yo homie, looks like you going to destroy them elves mofukaz! Let me join!""","«Йоу, братан, вижу, ты идёшь мочить этих эльфов! Возьми меня с собой!»"
+st_horse_3,"""I can multiply maself!""","«Я умею размножать сам себя!»"
+st_horse_4,"DYSON took him, and now he has the fastest knights on the island.","DYSON взял его. Теперь у него самые быстрые рыцари на острове."
+st_lapa_1,"LAPA UCHI, the boss of the elves, was beaten. ""WHY DID YOU BETRAY ME?""","LAPA UCHI, вождь эльфов, был разбит. «ПОЧЕМУ ТЫ МЕНЯ ПРЕДАЛ?»"
+st_lapa_2,"""You did not invite us to the 34th bowling competition!""","«Ты не позвал нас на 34-й турнир по боулингу!»"
+st_lapa_3,"""Because you always cheat with magic!""","«Потому что вы всегда жульничаете с магией!»"
+st_lapa_4,"""Lies! The dwarfs made it up, the same dwarfs who said you are gay!""","«Враньё! Это выдумали гномы, те самые, что назвали тебя геем!»"
+st_lapa_5,"""THE DWARFS SAID WHAT?! WHERE DO THEY HIDE?""","«ЧТО СКАЗАЛИ ГНОМЫ?! ГДЕ ОНИ ПРЯЧУТСЯ?»"
+st_lapa_6,"""They don't hide. They live in the villas of BAT YAH.""","«Они не прячутся. Они живут на виллах BAT YAH»."
+st_lapa_7,"Those were the last words of LAPA UCHI.","Это были последние слова LAPA UCHI."
+st_lapa_8,"Then 20 dwarfs stormed the hall: ""KILL GAY DYSON! KILL GAY DYSON!""","И тут в зал ворвались 20 гномов: «УБИТЬ ГЕЯ DYSON'А! УБИТЬ ГЕЯ DYSON'А!»"
+st_lapa_9,"DYSON beat them all and burned the body of LAPA UCHI.","DYSON перебил их всех и сжёг тело LAPA UCHI."
+st_lapa_10,"Next stop: BAT YAH.","Следующая остановка: BAT YAH."
 intro_skip,Skip,Пропустить
 intro_next,Next,Дальше
 res_gold,Gold,Золото
@@ -402,6 +416,8 @@ lore_intro,The fall of DYSON,Падение DYSON
 lore_rizhon,After RIZHON,После RIZHON
 lore_road,The dead knight,Мёртвый рыцарь
 lore_amsterdam,After NEW AMSTERDAM,После NEW AMSTERDAM
+lore_horse,The pink horse,Розовый конь
+lore_lapa,LAPA UCHI and the dwarfs,LAPA UCHI и гномы
 lore_wait,"These pictures are still loading. Try again in a moment.","Картинки ещё загружаются. Попробуй чуть позже."
 menu_map,Island map,Карта острова
 win_ring_d,"+25% gold income, DYSON hits harder and lives longer.","+25% дохода золота, DYSON бьёт сильнее и живёт дольше."

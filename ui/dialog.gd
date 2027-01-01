@@ -67,10 +67,12 @@ func _init(title_key := "", width := 560.0, p_closable := true) -> void:
 	body.minimum_size_changed.connect(refit)
 
 
-static func _thin(b: Button) -> void:
+static func _thin(b: Button, side := 5.0) -> void:
 	for s: String in ["normal", "hover", "pressed", "disabled"]:
 		var q := UiTheme.btn_box({"normal": "btn", "hover": "btn_hover", "pressed": "btn_down", "disabled": "btn_off"}[s])
 		q.set_content_margin_all(5.0)
+		q.content_margin_left = side
+		q.content_margin_right = side
 		b.add_theme_stylebox_override(s, q)
 
 

@@ -15,7 +15,7 @@ const TOP := 44.0
 const BOT := 154.0
 const MINI_W := {"rizhon": 222.0, "amsterdam": 236.0, "bomboklat": 248.0}     # every city has its own size of map
 const INFO_W := 264.0
-const COL_W := 130.0
+const COL_W := 160.0
 const RES_ORDER := ["gold", "food", "wood", "stone"]
 const TOAST_SHOW := 3.4
 
@@ -345,6 +345,7 @@ func _build_top() -> void:
 	_tree_btn = _icon_btn("star", open_tree, "hud_tree")
 	_tree_btn.max_font = 17
 	_tree_btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	UiDialog._thin(_tree_btn, 11.0)
 	_tree_glow = _glow_panel()
 	_tree_btn.add_child(_tree_glow)
 	_icon_btn("map", open_map, "menu_map")
@@ -406,11 +407,12 @@ func _build_bottom() -> void:
 	mini = MiniMap.new()
 	mini.big_wanted.connect(open_city)
 	_mini_box.add_child(mini)
-	_city_btn = UiTheme.button("", open_city, 15, Vector2(84, 40))
-	_city_btn.icon = UiTheme.small_icon("map", 22)
+	_city_btn = UiTheme.button("", open_city, 20, Vector2(84, 44))
+	_city_btn.icon = UiTheme.small_icon("map", 28)
 	_city_btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_city_btn.focus_mode = Control.FOCUS_NONE
-	UiDialog._thin(_city_btn)
+	UiDialog._thin(_city_btn, 14.0)
+	_city_btn.add_theme_font_override("font", UiTheme.font_bold())
 	_city_btn.mouse_entered.connect(func() -> void: _tip_for(_city_btn, func() -> Dictionary: return {"title": "cm_title", "desc": "cm_title_d", "key": "N"}))
 	_city_btn.mouse_exited.connect(func() -> void: _tip_off(_city_btn))
 	root.add_child(_city_btn)
@@ -468,7 +470,7 @@ func _build_bottom() -> void:
 
 
 func _side_btn(key: String, ic: String, act: Callable, hot := "") -> FitButton:
-	var b := UiTheme.button(key, act, 17, Vector2(COL_W, 44), ic)
+	var b := UiTheme.button(key, act, 21, Vector2(COL_W, 50), ic)
 	b.focus_mode = Control.FOCUS_NONE
 	b.sides = true
 	UiDialog._thin(b)
@@ -632,7 +634,7 @@ func _layout() -> void:
 	var mw: float = MINI_W.get(Defs.TOWN, 222.0)
 	_put(_mini_box, Rect2(_ins.x + 4.0, u.y - mw - _ins.w - 4.0, mw, mw))
 	_put(mini, Rect2(0, 0, mw, mw))
-	_put(_city_btn, Rect2(_ins.x + 4.0, u.y - mw - _ins.w - 46.0, 108, 40))
+	_put(_city_btn, Rect2(_ins.x + 4.0, u.y - mw - _ins.w - 50.0, 118, 44))
 	# top bar
 	var x := 6.0 + _ins.x
 	var chip := 88.0 if u.x >= 1240.0 else 78.0
@@ -651,7 +653,7 @@ func _layout() -> void:
 			tops.append(c)
 	tops.reverse()
 	for c: Control in tops:
-		var w := 92.0 if c == _tree_btn else 46.0
+		var w := 112.0 if c == _tree_btn else 46.0
 		rx -= w
 		_put(c, Rect2(rx, 0, w, 44))
 		rx -= 2.0

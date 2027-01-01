@@ -2,16 +2,16 @@ class_name UiTheme
 extends RefCounted
 ## Shared look: colours, fonts, stone and iron style boxes, icons, portraits and small builders.
 
-const GOLD := Color(0.93, 0.76, 0.42)
-const GOLD_HI := Color(1.0, 0.90, 0.62)
-const GOLD_DIM := Color(0.62, 0.53, 0.36)
+const GOLD := Color(1.0, 0.83, 0.36)
+const GOLD_HI := Color(1.0, 0.94, 0.60)
+const GOLD_DIM := Color(0.76, 0.63, 0.34)
 const TEXT := Color(0.90, 0.88, 0.82)
 const MUTED := Color(0.66, 0.67, 0.67)
 const GOOD := Color(0.62, 0.82, 0.45)
 const BAD := Color(0.93, 0.42, 0.33)
 const WARN := Color(0.96, 0.68, 0.30)
 const BLUE := Color(0.42, 0.63, 0.90)
-const OUTLINE := Color(0.03, 0.03, 0.03, 0.92)
+const OUTLINE := Color(0.02, 0.015, 0.01, 1.0)
 const FACES := "res://assets/ui/portraits/%s.png"
 const ICONS := "res://assets/ui/icons/"
 const UNIT_ICON := {

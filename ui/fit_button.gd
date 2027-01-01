@@ -3,7 +3,8 @@ extends Button
 ## Stone button. The caption stays on one line, shrinks to fit and stays centred.
 
 const MIN_FONT := 9
-const PIC := 24.0
+const PIC := 28.0
+const EDGE := 15.0              # keeps the picture off the stone border
 var max_font := 24
 var key := ""
 var args: Array = []
@@ -45,7 +46,7 @@ func text_width() -> float:
 	var box := get_theme_stylebox("normal")
 	var w := size.x - box.get_margin(SIDE_LEFT) - box.get_margin(SIDE_RIGHT) - 2.0
 	if sides:                       # the same room on both sides keeps the caption in the true middle
-		w = size.x - (PIC + 13.0) * 2.0
+		w = size.x - (PIC + EDGE + 2.0) * 2.0
 	elif icon != null:
 		w -= icon.get_size().x + get_theme_constant("h_separation")
 	return w
@@ -56,7 +57,7 @@ func _draw() -> void:
 	if sides and has_meta("pic"):
 		var t: Texture2D = get_meta("pic")
 		var s := t.get_size() * minf(1.0, PIC / t.get_height())
-		draw_texture_rect(t, Rect2(Vector2(size.x - s.x - 9.0, (size.y - s.y) * 0.5).round(), s), false, Color(1, 1, 1, 0.45 if disabled else 1.0))
+		draw_texture_rect(t, Rect2(Vector2(size.x - s.x - EDGE, (size.y - s.y) * 0.5).round(), s), false, Color(1, 1, 1, 0.45 if disabled else 1.0))
 
 
 func _put(s: String) -> void:

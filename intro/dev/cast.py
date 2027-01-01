@@ -38,14 +38,19 @@ def blue(c):
 
 
 GREY = np.array((92, 97, 107), 'f4') / 255
+# where paint_flux.py painted a new face: the part of the 4x portrait, and the outline of the face in it (of 768)
+FACE = {'dwarves/lord': ((250, 130, 950, 830), [(278, 290), (300, 268), (395, 262), (412, 330), (424, 352), (437, 330), (437, 268), (500, 272), (522, 300), (520, 470), (512, 585), (440, 600), (310, 600), (268, 585), (288, 470), (296, 380)]),
+    'humans/swordsman-2': ((450, 20, 1310, 880), [(315, 175), (430, 165), (512, 190), (525, 318), (512, 430), (452, 495), (378, 475), (318, 320)]), 'humans/bowman': ((500, 60, 1200, 760), [(281, 238), (384, 217), (494, 232), (499, 371), (458, 505), (396, 527), (313, 476), (279, 345)]), 'humans/sergeant': ((420, 40, 1120, 740), [(288, 400), (481, 365), (504, 541), (457, 667), (370, 675), (299, 588)]), 'undead/ghoul': ((300, 0, 1300, 1000), [(0, 0), (768, 0), (768, 768), (0, 768)])}
+HOLES = {'prop_p_yeev': [(.483, .5)]}      # background seen through an arm
 def figure(name, tint=None):
-    """4x portrait as premultiplied RGBA. name@face: the same figure with a face painted by paint_ai.py (on GREY). prop_x: a thing, painted on GREY too if ai_x.png is there."""
+    """4x portrait as premultiplied RGBA. name@face: the same figure with a face painted by paint_flux.py (fx_*.png). prop_x: a thing, painted on GREY too if ai_x.png is there."""
     if '@' in name:
-        n, face = name.split('@'); q = figure(n, tint); p = i2f(Image.open('%s/ai_%s_%s.png' % (WORK, n.split('/')[-1], face)).convert('RGB')); a = np.clip(q[..., 3:], 0, 1); return np.dstack([np.clip(p - (1 - a) * GREY, 0, 1) * (a > 0), a])
+        n, face = name.split('@'); q = figure(n, tint); p = Image.open('%s/fx_%s_%s.png' % (WORK, n.split('/')[-1], face)).convert('RGB'); x0, y0, x1, y1 = FACE[n][0]; f = Image.new('RGB', (q.shape[1], q.shape[0])); f.paste(p.resize((x1 - x0, y1 - y0), Image.LANCZOS), (x0, y0))
+        m = Image.new('L', f.size); ImageDraw.Draw(m).polygon([(x0 + x / 768 * (x1 - x0), y0 + y / 768 * (y1 - y0)) for x, y in FACE[n][1]], fill=255); m = i2f(m.filter(ImageFilter.GaussianBlur(7)))[..., None]; a = np.clip(q[..., 3:], 0, 1); return np.dstack([q[..., :3] * (1 - m) + i2f(f) * a * m, a])
     def painted():
-        im = Image.open('%s/ai_%s.png' % (WORK, name[5:])).convert('RGB'); im = im.resize((im.width * 2, im.height * 2), Image.LANCZOS); c = i2f(im); e = np.concatenate([c[:8].reshape(-1, 3), c[-8:].reshape(-1, 3), c[:, :8].reshape(-1, 3), c[:, -8:].reshape(-1, 3)]); g = np.median(e, 0)
+        im = Image.open('%s/ai_%s.png' % (WORK, name[5:])).convert('RGB'); c = np.clip(sr.up(i2f(im), SMALL), 0, 1); im = f2i(c); e = np.concatenate([c[:8].reshape(-1, 3), c[-8:].reshape(-1, 3), c[:, :8].reshape(-1, 3), c[:, -8:].reshape(-1, 3)]); g = np.median(e, 0)
         far = np.abs(c - g).max(-1); near = Image.fromarray(((far < .075) * 255).astype('u1')).convert('L'); near = near.copy()
-        for x, y in [(1, 1), (im.width - 2, 1), (1, im.height - 2), (im.width - 2, im.height - 2), (im.width // 2, 1), (im.width // 2, im.height - 2), (1, im.height // 2), (im.width - 2, im.height // 2)]:
+        for x, y in [(1, 1), (im.width - 2, 1), (1, im.height - 2), (im.width - 2, im.height - 2), (im.width // 2, 1), (im.width // 2, im.height - 2), (1, im.height // 2), (im.width - 2, im.height // 2)] + [(int(x * im.width), int(y * im.height)) for x, y in HOLES.get(name, [])]:
             if near.getpixel((x, y)) == 255: ImageDraw.floodfill(near, (x, y), 128)
         a = gb((np.asarray(near) != 128).astype('f4'), 1.6); a = ss(.45, .95, a); ys, xs = np.nonzero(a > .5); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1; c = np.clip((c - g * (1 - a[..., None])), 0, 1); return np.dstack([c, a])[y0:y1, x0:x1].astype('f2')
     if name.startswith('prop_') and os.path.exists('%s/ai_%s.png' % (WORK, name[5:])): return keep('pa_' + name, painted)
@@ -137,13 +142,17 @@ def who(L, name, x, bottom, h, t, side=.5, flip=False, tint='blue', rot=0., k=1.
 def thing(L, name, x, bottom, h, t, rot=0., glow=None, flip=False): prop(L, name, x, bottom, h, t[0], t[1], -.5, rot, glow, flip)
 
 
+def pose(L, name, x, bottom, h, t, side=.5, flip=False, rot=0., k=1.): put(L, 'prop_p_' + name, x, bottom, h, t[0] * k, t[1] * k, side, None, flip, rot, rim=t[2], sat=.96)
+HIDE = 20      # busts end below the picture
+
+
 def i01():
-    L = view('1'); who(L, K + '@laugh', 1040, 1010, 900, SUN, .7); return L
+    L = view('1'); who(L, K + '@proud', 1000, 1010, 900, SUN, .7); return L
 def i02():
-    L = view('1', 480, 420, 1.25, 1.5); who(L, 'elves/sorceress', 1290, 800, 650, SUN, .6, True, None); who(L, 'elves/lady', 330, 800, 660, SUN, .6, False, None); who(L, K + '@laugh', 800, 900, 800, SUN, .7)
-    table(L, 700, 1.); [thing(L, 'mug', x, y, h, SUN, 0, None, f) for x, y, h, f in ((560, 800, 180, 1), (1085, 790, 165, 0), (150, 780, 150, 0))]; thing(L, 'pack', 1420, 800, 210, SUN); return L
+    L = view('1'); who(L, 'elves/sorceress', 1340, 800, 600, SUN, .6, True, None); who(L, 'elves/lady', 270, 800, 620, SUN, .6, False, None); pose(L, 'beer', 760, 930, 800, SUN, .7)
+    table(L, 700, 1.); [thing(L, 'mug', x, y, h, SUN, 0, None, f) for x, y, h, f in ((470, 790, 150, 1), (1100, 790, 150, 0), (120, 780, 140, 0))]; thing(L, 'pack', 1420, 800, 210, SUN); return L
 def i03():
-    L = view('room.png'); streak(L, 1120, 235, 420, -9); who(L, K + '@shock', 380, 1060, 980, NIGHT, .7, sat=.85); light(L, 1120, 240, 420, C(110, 255, 190), .18); return L
+    L = view('room.png'); streak(L, 1120, 235, 420, -9); pose(L, 'look', 330, 930, 850, NIGHT, .7); light(L, 1120, 240, 420, C(110, 255, 190), .18); return L
 def streak(L, x, y, w, rot):
     """The saucer, so fast that it leaves a trail; only inside the window."""
     m = np.asarray(Image.open(WORK + '/room_hole.png').resize((W, H), Image.BICUBIC)).astype('f4')[..., None] / 255; T = [np.zeros((H, W, 3), 'f4'), np.zeros((H, W), 'f4')]; q = figure('prop_saucer'); s = w * Z / q.shape[1]; h = q.shape[0] * s / Z
@@ -151,56 +160,90 @@ def streak(L, x, y, w, rot):
     tr = ss(0, 60, u) * np.exp(-np.maximum(u, 0) / 330) * ss(h * .46, h * .05, np.abs(v)) * (.45 + .9 * n[np.clip((v / h + .5) * 599, 0, 599).astype(int)]); c = L[0] + tr[..., None] * C(140, 255, 210) * 1.5 * (1.1 - L[0])
     put(T, 'prop_saucer', x, y + h * .62, h, C(240, 250, 250), C(150, 190, 190), 0, None, rot=rot, sat=1.); al = T[1][..., None]; c = c * (1 - al) + T[0] * al; L[0][:] = L[0] * (1 - m) + c * m
 def i04():
-    L = view('landing'); who(L, 'orcs/warrior', 420, 920, 660, FIRE, .3, False, None, k=.9); who(L, 'orcs/slayer', 1260, 920, 700, FIRE, .3, True, None, k=.95); who(L, 'orcs/sovereign', 830, 960, 860, FIRE, .3, False, None); return L
+    L = view('landing'); [who(L, 'orcs/' + n, x, 760, h, FIRE, .3, f, None, hz=(C(150, 80, 54), .28)) for n, x, h, f in (('grunt-3', 640, 430, 0), ('grunt-6', 1060, 430, 1))]
+    who(L, 'orcs/warrior', 380, 920, 640, FIRE, .3, False, None, k=.95); who(L, 'orcs/slayer', 1290, 920, 680, FIRE, .3, True, None, k=.95); who(L, 'orcs/sovereign', 830, 960, 840, FIRE, .3, False, None); return L
 def i05():
-    L = view('3', 480, 400, 1.5, 3); who(L, 'orcs/ruler', 1420, 940, 720, FIRE, -.5, True, None, k=.62, hz=(C(120, 44, 24), .25)); who(L, 'orcs/grunt', 130, 940, 620, FIRE, .5, False, None, k=.6, hz=(C(120, 44, 24), .25)); light(L, 800, 560, 620, C(255, 110, 30), .35); who(L, K + '@shock', 850, 1640, 1700, FIRE, -.5, k=1.05); return L
+    L = view('3'); who(L, 'orcs/ruler', 1400, 940, 760, FIRE, -.5, True, None, k=.9); who(L, 'orcs/grunt-2', 160, 920, 640, FIRE, .5, False, None, k=.9); who(L, K + '@shock', 800, 1180, 1120, FIRE, -.5, k=1.05); return L
 def i06():
-    L = view('3'); who(L, 'orcs/ruler', 1120, 940, 860, FIRE, -.6, True, None); who(L, K + '@shock', 420, 1180, 900, FIRE, .3, rot=38); return L
+    L = view('3'); who(L, 'undead/ghoul', 1230, 960, 860, FIRE, -.5, True, None); pose(L, 'fall', 500, 850, 740, FIRE, .3, k=1.05); return L
 def i07():
-    L = view('4'); [who(L, 'humans/' + n, x, y, h, SNOW, -.5, k=.95, r=.6, flip=f) for n, x, y, h, f in (('spearman', 1480, 900, 560, 0), ('pikeman', 1290, 900, 560, 0), ('swordsman-2', 1060, 930, 640, 0), ('bowman@sad', 780, 950, 680, 0))]; who(L, K + '@angry', 380, 1010, 860, SNOW, -.5); return L
+    L = view('4'); [who(L, 'humans/' + n, x, y, h, SNOW, -.5, k=.95, r=.6, flip=f) for n, x, y, h, f in (('pikeman', 1500, 890, 500, 0), ('spearman', 1340, 890, 510, 0), ('swordsman-2@worry', 1130, 920, 620, 0), ('bowman@sad', 850, 940, 660, 0))]; who(L, K + '@angry', 420, 1010, 860, SNOW, -.5); return L
 def i08():
-    L = view('4', 500, 560, 1.5, 3); thing(L, 'socks', 330, 640, 560, SNOW, 2); who(L, 'humans/sergeant@disgust', 1060, 1240, 1240, SNOW, -.5); thing(L, 'pack', 480, 885, 300, SNOW); thing(L, 'mug', 200, 885, 220, SNOW, 0, None, True); return L
+    L = view('4'); pose(L, 'socks', 900, 930, 850, SNOW, -.5); thing(L, 'pack', 470, 880, 260, SNOW); thing(L, 'mug', 250, 885, 200, SNOW, 0, None, True); return L
 def i09():
-    L = view('5'); who(L, 'humans/bowman@sad', 300, 1010, 820, CAMP, 1); who(L, 'humans/sergeant', 1310, 1010, 820, CAMP, -1, True, k=.9); who(L, K + '@sad', 830, 960, 640, CAMP, 0, k=.95); fire(L, 800, 905, 190, .34); return L
+    L = view('5'); who(L, 'humans/bowman@sad', 300, 1010, 820, CAMP, 1); who(L, 'humans/sergeant', 1310, 1010, 820, CAMP, -1, True, k=.9); who(L, K + '@sad', 830, 960, 680, CAMP, 0, k=.95); fire(L, 800, 905, 190, .34); return L
 def i10():
-    L = view('5', 800, 480, 1.6, 4, .8); who(L, K + '@angry', 1060, 2050, 2250, CAMP, -.3); light(L, 250, 900, 700, C(255, 120, 30), .45); return L
+    L = view('5', 800, 480, 1.25, .8, .9); who(L, K + '@angry', 900, 1450, 1480, CAMP, -.3); light(L, 250, 900, 700, C(255, 120, 30), .3); return L
 def i11():
-    L = view('4'); [who(L, 'humans/' + n, x, y, h, SNOW, .5, f, r=.8) for n, x, y, h, f in (('bowman@cheer', 260, 960, 740, 0), ('swordsman-2@cheer', 560, 930, 680, 0), ('sergeant@cheer', 1390, 960, 760, 1))]; who(L, K + '@laugh', 960, 1020, 900, SNOW, .5); light(L, 960, 330, 420, C(255, 214, 120), .22); return L
+    L = view('4'); [who(L, 'humans/' + n, x, y, h, SNOW, .5, f, r=.8) for n, x, y, h, f in (('bowman@laugh', 260, 960, 740, 0), ('swordsman-2@cheer', 560, 930, 680, 0), ('sergeant@cheer', 1390, 960, 760, 1))]; who(L, K + '@laugh', 980, 1020, 900, SNOW, .5); return L
 def i12():
     L = view('illyos.png'); who(L, K + '@sad', 1330, 1060, 860, SNOW, -.5, True); return L
 def i13():
-    L = view('illyos.png', 560, 470, 1.9, 5, .8); thing(L, 'map', 560, 830, 640, SNOW, -6); thing(L, 'potion', 1180, 830, 620, SNOW, 5, (C(255, 196, 70), 380, .6)); sparks(L, 1180, 700, 170, 300, 60); return L
+    L = view('illyos.png', 560, 470, 1.7, 3, .8); thing(L, 'map', 560, 830, 640, SNOW, -6); thing(L, 'potion', 1180, 830, 620, SNOW, 5, (C(255, 196, 70), 380, .6)); sparks(L, 1180, 700, 170, 300, 60); return L
 def i14():
-    L = view('4', 800, 520, 1.15); light(L, 1050, 720, 560, C(255, 190, 80), .55); put(L, 'prop_house', 1060, 735, 620, SNOW[0], SNOW[1] * 1.2, -.4, rot=-3, fade=.12, sat=.95); light(L, 1050, 740, 380, C(255, 186, 74), .55); light(L, 1050, 750, 170, C(255, 216, 130), .5); sparks(L, 1060, 760, 330, 330, 260)
-    who(L, K + '@laugh', 300, 1040, 860, SUN, .6); thing(L, 'potion', 600, 755, 270, SUN, 8, (C(255, 196, 70), 210, .6)); return L
+    L = view('4', 800, 520, 1.15); light(L, 1050, 720, 560, C(255, 190, 80), .55); put(L, 'prop_house', 1080, 735, 620, SNOW[0], SNOW[1] * 1.2, -.4, rot=-3, fade=.12, sat=.95); light(L, 1050, 740, 380, C(255, 186, 74), .55); light(L, 1050, 750, 170, C(255, 216, 130), .5); sparks(L, 1060, 760, 330, 330, 260)
+    pose(L, 'drink', 330, 930, 820, SUN, .6, True); return L
 def i15():
-    L = view('7'); who(L, 'humans/swordsman-2', 1440, 930, 560, SUN, -.5, True, k=.95); who(L, 'humans/spearman', 1230, 920, 480, SUN, -.5, k=.9); who(L, K + '@angry', 260, 1010, 820, SUN, .6); return L
+    L = view('7'); who(L, 'humans/swordsman-2', 1470, 930, 560, SUN, -.5, k=.95); who(L, 'humans/spearman', 1250, 920, 480, SUN, -.5, k=.9); who(L, K + '@proud', 280, 1010, 820, SUN, .6); return L
 def r1():
-    L = view('fallen', 800, 400, 1.3, 2); who(L, 'undead/ghoul@scared', 1210, 1180, 1050, FIRE, -.5, False, None); who(L, K + '@shout', 420, 1560, 1560, FIRE, .5); return L
+    L = view('fallen'); who(L, 'undead/ghoul@scared', 1290, 1030, 860, FIRE, -.5, False, None); pose(L, 'point', 530, 930, 850, FIRE, .5); return L
 def r2():
-    L = view('goblin', 800, 420, 1.25, 2); who(L, 'undead/ghoul', 1310, 1040, 860, SUN, -.5, True, None, k=.95); who(L, 'goblins/impaler', 190, 930, 640, SUN, .5, False, None); who(L, 'goblins/rouser', 470, 960, 720, SUN, .5, False, None); thing(L, 'chest', 850, 895, 420, SUN, 0, (C(255, 206, 90), 330, .5)); return L
+    L = view('goblin', 800, 420, 1.15); who(L, 'undead/ghoul', 1310, 1040, 860, SUN, -.5, True, None, k=.95); who(L, 'goblins/impaler', 190, 930, 640, SUN, .5, False, None); who(L, 'goblins/rouser', 470, 960, 720, SUN, .5, False, None); thing(L, 'chest', 850, 895, 420, SUN, 0, (C(255, 206, 90), 330, .5)); return L
 def r3():
-    L = view('fallen', 800, 400, 1.7, 5, .85); who(L, K + '@shout', 1120, 2360, 2760, FIRE, .3); return L
+    L = view('fallen', 800, 400, 1.3, 1.5, .9); who(L, K + '@shout', 980, 1850, 1950, FIRE, .3); return L
 def r4():
-    L = view('fallen', 700, 600, 1.4, 2, .9); who(L, 'undead/ghoul@dead', 585, 1475, 1150, FIRE, -.5, False, None, rot=-66, k=.85); return L
+    L = view('fallen'); pose(L, 'monach', 800, 800, 520, FIRE, -.5, k=.95); return L
 def r5():
-    L = view('fallen', 900, 400, 1.5, 4); who(L, K + '@smug', 960, 1940, 2080, FIRE, .4); return L
+    L = view('fallen', 900, 400, 1.2, 1); who(L, K + '@smug', 860, 1440, 1480, FIRE, .4); return L
 def r6():
-    L = view('goblin'); who(L, K + '@angry', 300, 1030, 880, SUN, .6); who(L, 'humans/swordsman-2', 1460, 930, 560, SUN, -.5, True); return L
+    L = view('goblin'); who(L, K + '@angry', 300, 1030, 880, SUN, .6); who(L, 'humans/swordsman-2@worry', 1460, 930, 560, SUN, -.5); return L
 def w1():
     L = view('knight.png'); who(L, K + '@sad', 1410, 1040, 780, SNOW, -.5, True); return L
 def w2():
-    L = view('knight.png', 1000, 400, 1.5, 4); who(L, K + '@laugh', 1170, 1330, 1230, SNOW, -.5, True); thing(L, 'plan', 480, 800, 500, SNOW, -6); return L
+    L = view('knight.png', 1000, 400, 1.35, 2); who(L, K + '@laugh', 1170, 1230, 1130, SNOW, -.5, True); thing(L, 'plan', 480, 800, 500, SNOW, -6); return L
 def a1():
-    L = view('goblin', 800, 420, 1.2, 2); who(L, 'orcs/warlord', 1090, 1330, 1050, SUN, -.5, True, 'green', rot=-52, k=1.45); light(L, 960, 760, 170, C(90, 255, 160), .95); sparks(L, 960, 760, 60, 90, 40, C(110, 255, 170)); who(L, K, 330, 1030, 880, SUN, .5); return L
+    L = view('goblin'); pose(L, 'yeev', 1080, 860, 620, SUN, -.5, k=1.25); light(L, 1060, 700, 150, C(90, 255, 160), .5); who(L, K + '@proud', 330, 1030, 880, SUN, .5); return L
 def a2():
-    L = view('goblin', 700, 420, 1.7, 5, .75); who(L, K + '@shock', 1210, 1500, 1500, (SUN[0] * C(216, 255, 226), SUN[1], C(110, 255, 180)), -.6, True); thing(L, 'wand', 480, 850, 790, SUN, -14, (C(90, 255, 170), 380, .5)); sparks(L, 560, 420, 150, 180, 50, C(110, 255, 170)); return L
+    L = view('goblin', 800, 420, 1.2, 1); light(L, 1085, 190, 420, C(90, 255, 170), .45); pose(L, 'wand', 830, 930, 860, SUN, .4); light(L, 1085, 190, 190, C(120, 255, 180), .4); sparks(L, 1085, 300, 120, 150, 50, C(110, 255, 170)); return L
 def a3():
-    L = view('goblin', 900, 420, 1.7, 5, .6, C(255, 190, 170)); who(L, K + '@angry', 1000, 2050, 2250, FIRE, -.4); return L
+    L = view('goblin', 900, 420, 1.3, 1.2, .75, C(255, 190, 170)); who(L, K + '@angry', 860, 1440, 1480, FIRE, -.4); return L
 def a4():
     L = view('wood'); t = C(196, 232, 214) * .96, C(74, 104, 108), C(150, 255, 200) * .7
     who(L, 'elves/captain', 330, 930, 690, t, .2, False, None, hz=(C(60, 90, 90), .14)); who(L, 'elves/sorceress', 1290, 930, 690, t, .2, True, None, hz=(C(60, 90, 90), .14)); who(L, 'elves/high-lord', 810, 960, 850, t, .2, False, None); return L
-SCENES = {'intro_%02d' % n: globals()['i%02d' % n] for n in range(1, 16)}; SCENES.update({'rizhon_%d' % n: globals()['r%d' % n] for n in range(1, 7)}); SCENES.update(road_1=w1, road_2=w2, amsterdam_1=a1, amsterdam_2=a2, amsterdam_3=a3, amsterdam_4=a4)
+WOOD = C(200, 232, 214), C(84, 110, 112), C(150, 255, 200) * .6
+HALL = C(255, 232, 196), C(112, 106, 104), C(255, 214, 140) * .5
+PINK = C(255, 130, 214)
+MAGIC = C(255, 236, 236) * 1.12, C(150, 130, 146), C(255, 170, 230) * .6
+def h1():
+    L = view('wood'); pose(L, 'horse', 1090, 880, 700, MAGIC, -.5); sparks(L, 1090, 700, 260, 300, 50, PINK); who(L, K + '@shock', 330, 1010, 840, WOOD, .5); return L
+def h2():
+    L = view('wood', 800, 420, 1.3, 1.5); pose(L, 'horse', 1020, 1560, 1500, MAGIC, -.5); return L
+def h3():
+    L = view('wood'); [(light(L, x, 560, 300, PINK, .35), pose(L, n, x, y, h, MAGIC, -.5, f)) for n, x, y, h, f in (('horse', 300, 780, 480, 1), ('horse', 1320, 780, 480, 0), ('horse', 810, 890, 760, 0))]; sparks(L, 800, 820, 480, 400, 160, PINK); return L
+def h4():
+    L = view('wood'); pose(L, 'rider', 1060, 890, 820, MAGIC, -.5); who(L, K + '@laugh', 340, 1010, 840, WOOD, .5); return L
+def l1():
+    L = view('s_hall.png'); pose(L, 'lapa1', 1160, 880, 640, HALL, -.4); who(L, K + '@angry', 400, 1020, 900, HALL, .5); return L
+def l2():
+    L = view('s_hall.png', 800, 380, 1.3, 1.5, .9); pose(L, 'lapa2', 800, 1260, 1230, HALL, -.4); return L
+def l3():
+    L = view('s_alley.png', 960, 420, 1.15); pose(L, 'lapa3', 1230, 1010, 870, HALL, -.4); who(L, K + '@smug', 330, 1020, 880, HALL, .5); return L
+def l4():
+    L = view('s_hall.png', 900, 380, 1.3, 1.5, .9); who(L, K + '@shock', 420, 1050, 930, HALL, .5); pose(L, 'lapa2', 1180, 1140, 1020, HALL, -.4); return L
+def l5():
+    L = view('s_hall.png', 700, 380, 1.4, 2, .7, C(255, 180, 160)); who(L, K + '@shout', 860, 1850, 1950, FIRE, .3); return L
+def l6(): return view('s_batyah.png')
+def l7():
+    L = view('s_hall.png', 800, 420, 1.2, 2, .45, C(255, 190, 170)); who(L, K + '@angry', 860, 1440, 1480, FIRE, -.4, k=.85); return L
+def l8():
+    L = view('s_hall.png')
+    for x, y, h, f, k, c in ((600, 700, 300, 0, .62, C(255, 214, 180)), (1010, 700, 300, 1, .62, C(214, 226, 255)), (800, 715, 330, 0, .7, C(255, 240, 210)), (290, 800, 470, 0, .85, C(255, 206, 176)), (1330, 800, 470, 1, .85, C(206, 222, 255)), (800, 890, 680, 0, 1, C(255, 255, 255))): pose(L, 'dwarf', x, y, h, (HALL[0] * c, HALL[1] * c, HALL[2]), .3, f, k=k)
+    return L
+def l9():
+    L = view('s_hall.png', 800, 450, 1., 0, .6, C(255, 200, 170)); pose(L, 'torch', 430, 930, 935, FIRE, .5); light(L, 1120, 700, 520, C(255, 120, 30), .4); [fire(L, x, y, h, .22) for x, y, h in ((960, 960, 230), (1300, 960, 250), (1130, 1010, 420))]; sparks(L, 1120, 600, 160, 320, 90, C(255, 170, 70)); return L
+def l10():
+    L = view('s_batyah.png'); who(L, K + '@proud', 360, 1020, 860, SUN, .5); return L
+SCENES = {'intro_%02d' % n: globals()['i%02d' % n] for n in range(1, 16)}; SCENES.update({'rizhon_%d' % n: globals()['r%d' % n] for n in range(1, 7)}); SCENES.update(road_1=w1, road_2=w2, amsterdam_1=a1, amsterdam_2=a2, amsterdam_3=a3, amsterdam_4=a4, **{'horse_%d' % n: globals()['h%d' % n] for n in range(1, 5)}, **{'lapa_%d' % n: globals()['l%d' % n] for n in range(1, 11)})
 
 
 def grade(c, n, seed):

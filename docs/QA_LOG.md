@@ -117,3 +117,6 @@ Four story parts in `intro/intro.gd` (`TALES`): before RIZHON, after MONACH, on 
 
 ## Story pictures again, 1 January 2027, evening
 27 pictures, one sentence each. `tests/campaign_flow.mjs` played all of them: passed. Rules 3311 passed. `tests/smooth_flow.mjs` (new): at 65 percent of the pixels the battle ran twice as fast with the software renderer (8 instead of 4 pictures per second), buttons and clicks stay in place. English, Russian and the phone view of the story were looked at.
+
+## Faces, added lore and sharper buttons, 1 January 2027, night
+All faces and poses painted again with FLUX.2 klein (`intro/dev/paint_flux.py`), 41 pictures in 6 parts; `horse` and `lapa` are only in the menu of ilia's own build. `tests/lore_flow.mjs`: passed. Yellow is brighter (`UiTheme.GOLD`), the outline is solid, pictures on side buttons keep 15 units from the edge (`FitButton.EDGE`).

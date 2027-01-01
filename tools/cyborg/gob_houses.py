@@ -222,6 +222,8 @@ def posts(x0, x1, z, h, seed, r=.17, skip=()):
 
 
 PER = 256 / 38
+GROW = 1.12
+TILED = {"g_wall": PER, "wall": 4.0}
 
 
 def wall(_=0):
@@ -268,13 +270,16 @@ def decor():
 
 
 def run(L, test, only, snow=0., sheet="/tmp/look/gh.png"):
+    """L: name -> (maker, points per unit, ...). Seen from the corner, as the game shows the field. The size of the picture is found by itself."""
     j = json.load(open(B + "buildings.json")); T = []
-    for n, (f, ppu, big, foot) in L.items():
+    for n, (f, ppu, *_r) in L.items():
         if only and n not in only: continue
-        big, foot = (big[0] * Z, big[1] * Z), (foot[0] * Z, foot[1] * Z); P, tips = f(); r = render.Renderer(*big, ppu * Z, foot, ss=3, snow=snow); q = (r.draw(P, .5) * 255).clip(0, 255).astype("u1"); q[q[..., 3] < 6] = 0; ys, xs = np.where(q[..., 3] > 0); b = [xs.min(), ys.min(), xs.max() + 1, ys.max() + 1]
-        if n == "g_wall": b[0], b[2] = foot[0], foot[0] + 256 * Z                             # one period of the tile
-        l = q[..., :3].astype("f4") @ np.array([.35, .5, .15], "f4"); q[..., :3] = (l[..., None] + (q[..., :3] - l[..., None]) * .88).clip(0, 255); c = q[b[1]:b[3], b[0]:b[2]]; print(n, c.shape, "foot", foot[0] - b[0], foot[1] - b[1], "CLIPPED" if b[0] == 0 or b[1] == 0 or b[2] == big[0] or b[3] == big[1] else "", flush=True); T.append(c)
-        if not test: hd.save(hd.steps(c.copy()), "buildings/" + n, 82); sm = [[int((e[0] + 1) * big[0] / 2 - foot[0]) // Z, int((1 - e[1]) * big[1] / 2 - foot[1]) // Z] for e in (r.M @ np.array([*t, 1.]) for t in tips)]; j[n] = dict(foot=[float(foot[0] - b[0]) / Z, float(foot[1] - b[1]) / Z], size=[c.shape[1] / Z, c.shape[0] / Z], res=Z, **(dict(smoke=sm) if sm else {}), **(dict(tile_w=256) if n == "g_wall" else {}))
+        P, tips = f(); ppu *= GROW; r = render.Renderer(8, 8, ppu * Z, (4, 4), ss=1); v = np.vstack([q["v"] for q in P]).astype(float); v = np.vstack([v, v * [1, 0, 1] + np.maximum(v[:, 1:2], 0) * (r.fx * .44 + r.fz * .10)]); e = v @ r.M[:2, :3].T * 4 / Z * Z; lo, hi = e.min(0), e.max(0); r.c.release()
+        foot = (int(-lo[0]) + 12, int(hi[1]) + 12); big = (foot[0] + int(hi[0]) + 12, foot[1] + int(-lo[1]) + 12); r = render.Renderer(*big, ppu * Z, foot, ss=3, snow=snow); q = (r.draw(P, .5) * 255).clip(0, 255).astype("u1"); q[q[..., 3] < 6] = 0; ys, xs = np.where(q[..., 3] > 0); b = [xs.min(), ys.min(), xs.max() + 1, ys.max() + 1]; tile = {}
+        if n in TILED: d = TILED[n] * ppu * Z * np.sqrt(.5); b[0] = int(round(foot[0] - d / 2)); b[2] = b[0] + int(round(d)); tile = dict(tile_w=float(round(d) / Z / .83))      # one period of a long wall
+        l = q[..., :3].astype("f4") @ np.array([.35, .5, .15], "f4"); q[..., :3] = (l[..., None] + (q[..., :3] - l[..., None]) * .92).clip(0, 255); c = q[b[1]:b[3], b[0]:b[2]]; print(n, c.shape, "foot", (foot[0] - b[0]) / Z, (foot[1] - b[1]) / Z, flush=True); T.append(c)
+        if not test: hd.save(hd.steps(c.copy()), "buildings/" + n, 82); sm = [[int((e[0] + 1) * big[0] / 2 - foot[0]) // Z, int((1 - e[1]) * big[1] / 2 - foot[1]) // Z] for e in (r.M @ np.array([*t, 1.]) for t in tips)]; j[n] = dict(foot=[float(foot[0] - b[0]) / Z, float(foot[1] - b[1]) / Z], size=[c.shape[1] / Z, c.shape[0] / Z], res=Z, **(dict(smoke=sm) if sm else {}), **tile)
+        r.c.release()
     if not test: json.dump(j, open(B + "buildings.json", "w"), separators=(",", ":"))
     R, row, w = [], [], 0
     for c in T:

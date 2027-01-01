@@ -56,24 +56,34 @@ func _ready() -> void:
 			b.hud._city._fill()
 			await _wait(0.5)
 			await shot("city")
-		"ring":                                # arcs around builder and buildings, moving, hiding workers, treasures
+		"ring":                                # the Build button, magic, the circles around men and buildings, hiding workers, treasures
 			await shot("start")
-			b.pick_builder()
+			b.toggle_build()
 			await _wait(0.5)
-			await shot("builder")
-			b.hud._ring.turn(1)
+			await shot("menu")
 			b.start_placement("goldmine")
+			b.ghost_pos = Defs.CAMP_POS + Vector2(-330, -60)
 			await _wait(0.2)
 			await shot("ghost")
 			b.cancel_mode()
 			b.sim.res.gold = 500; b.sim.res.food = 60; b.sim.res.wood = 3000; b.sim.res.stone = 3000
 			for q: Array in [["goldmine", -330, -60], ["barracks", 300, -40], ["farm", -400, 120], ["quarry", 330, 160], ["lumberyard", -230, -220]]:
 				b.sim.cmd({"t": "place", "kind": q[0], "pos": Defs.CAMP_POS + Vector2(q[1], q[2])})
-			run(1.0)
+			run(4.0)
+			await _wait(1.5)
+			await shot("magic")
 			for x: Object in b.sim.buildings.values():
 				x.progress = 1.0
 				x.hp = x.max_hp
 			b.sim._recount()
+			for id: int in b.sim.squads:
+				if b.sim.squads[id].team == 0:
+					b.select_squads([id])
+					await _wait(0.4)
+					await shot("s_" + b.sim.squads[id].kind)
+			b._order(b.sim._dyson.pos + Vector2(140, 120))
+			await _wait(0.35)
+			await shot("mark")
 			var by := {}
 			for x: Object in b.sim.buildings.values():
 				if x.team == 0:
@@ -119,19 +129,16 @@ func _ready() -> void:
 			b.select_building(by.farm.id)
 			await _wait(0.5)
 			await shot("near")
-		"map":
-			await shot("camp")
-			for p: Array in [["ford", 1600, 3640], ["farms", 1600, 3080], ["market", 1600, 2020], ["wall", 1600, 1290], ["hall", 1600, 620], ["west", 700, 2700]]:
-				b.focus(Vector2(p[1], p[2]))
-				await shot(p[0])
-			b.cam.zoom_goal = 0.65
-			b.focus(Vector2(1600, 3050))
-			await _wait(0.6)
-			await shot("farms_far")
-			b.cam.zoom_goal = 1.65
-			b.focus(Defs.CAMP_POS + Vector2(0, -120))
-			await _wait(1.0)
-			await shot("camp_near")
+		"land":                                # the frame of the land, the wall, a bridge, near and far
+			for i in b.sim.seen.size():
+				b.sim.seen[i] = 255
+			var m := Defs.MAP
+			for q: Array in [["south", m, 0.8], ["west", Vector2(0, m.y), 0.8], ["north", Vector2.ZERO, 0.8], ["east", Vector2(m.x, 0), 0.8], ["left", Vector2(m.x * 0.5, m.y), 0.8], ["right", Vector2(m.x, m.y * 0.5), 0.8], ["gate", Defs.GATE_POS, 1.0],
+				["bridge", Vector2(Defs.RIVERS[0].fords[0], MapRizhon.river_y(Defs.RIVERS[0].fords[0], 0)), 1.0], ["hall", Defs.HALL_POS, 1.0], ["farms", Defs.DISTRICTS.farms.pos, 1.0], ["far", m * 0.5, 0.28]]:
+				b.cam.zoom_goal = q[2]
+				b.focus(q[1])
+				await _wait(1.2)
+				await shot(q[0])
 		"town":                                # every district of the chosen town, then the whole of it
 			for i in b.sim.seen.size():
 				b.sim.seen[i] = 255
@@ -163,9 +170,7 @@ func _ready() -> void:
 				x.progress = 1.0
 			b.sim._recount()
 			for k: String in ["footmen", "footmen", "archers", "archers", "pikemen", "knights", "catapult"]:
-				b.sim.reserves.append(b.sim._make_squad(k, 0).id)
-			await shot("reserves")
-			b.deploy_all()
+				b.sim._spawn_squad(k, 0, Defs.CAMP_POS + Vector2(-300 + 110 * b.sim.squads.size() % 7, -300))
 			run(6.0)
 			b.select_army()
 			await shot("army")
@@ -176,6 +181,25 @@ func _ready() -> void:
 				b.focus(b.sim._dyson.pos + Vector2(0, -60))
 				await _wait(0.4)
 				await shot("fight%d" % i)
+		"wind":                                # trees at three moments (the shader only ages on drawn frames), the framed map and the big one
+			for i in b.sim.seen.size():
+				b.sim.seen[i] = 255
+			var near: Array = b.sim.decor.filter(func(d: Array) -> bool: return str(d[0]).begins_with("shroom" if Defs.TOWN == "amsterdam" else "pine"))
+			b.cam.zoom_goal = 1.3
+			b.focus(near[near.size() / 3][1])
+			await _wait(1.5)
+			for i in 3:
+				await shot("wind%d" % i)
+				for q in 70:
+					await get_tree().process_frame
+			b.hud._speed_btn.pressed.emit()
+			await _wait(0.3)
+			await shot("speed")
+			await _wait(1.2)
+			await shot("speed_gone")
+			b.hud.open_city()
+			await _wait(0.6)
+			await shot("big")
 		"poster":                              # a battle in the middle of the market, everything uncovered
 			for i in b.sim.seen.size():
 				b.sim.seen[i] = 255
@@ -258,10 +282,12 @@ func run(t: float) -> void:
 		b.sim.step()
 
 func _wait(t: float) -> void:
+	RenderingServer.render_loop_enabled = false      # frames nobody saves need no drawing. Needs --fixed-fps 60; remove if the game gets GPU particles
 	await get_tree().create_timer(t).timeout
+	RenderingServer.render_loop_enabled = true
 
 func shot(n: String) -> void:
-	for i in 3:
+	for i in 4:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_jpg(out + "/" + n + ".jpg", 0.88)

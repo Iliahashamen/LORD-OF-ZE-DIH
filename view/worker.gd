@@ -34,7 +34,7 @@ func setup(bld: Sim.Bld) -> void:
 	res = Defs.BUILDINGS[b.kind].works
 	folk = "human" if b.team == 0 else str(Defs.TOWNS[Defs.TOWN].get("folk", "orc"))
 	_rng.seed = b.id
-	position = b.pos + spot()
+	position = Iso.to(b.pos) + spot()
 	_t = _rng.randf() * 3.0
 	if res == "gold":
 		_t = _rng.randf_range(4.0, 12.0)
@@ -49,14 +49,14 @@ func setup(bld: Sim.Bld) -> void:
 	queue_redraw()
 
 
-## Where the work is done, seen from the middle of the building.
+## Where the work is done, seen from the middle of the building: before its left front, where the door is.
 func spot() -> Vector2:
-	var d: Dictionary = Defs.BUILDINGS[b.kind]
+	var h := Iso.half(b.kind)
 	match res:
-		"wood": return Vector2(-d.w * 0.5 - 26.0, d.h * 0.5 + 6.0)
-		"stone": return Vector2(-d.w * 0.5 - 6.0, d.h * 0.5 + 24.0)
-		"gold": return Vector2(-20, d.h * 0.5 + 2.0)
-	return Vector2(d.w * 0.2, d.h * 0.5 + 16.0)
+		"wood": return Vector2(-h * 0.5 - 66.0, h * 0.36 + 16.0)
+		"stone": return Vector2(-h * 0.5 - 34.0, h * 0.36 + 30.0)
+		"gold": return Vector2(-h * 0.5, h * 0.36)
+	return Vector2(-h * 0.25, h * 0.55 + 14.0)
 
 
 func _draw() -> void:
@@ -91,15 +91,15 @@ func _process(dt: float) -> void:
 		"gold":
 			if _t <= 0.0:
 				_t = _rng.randf_range(10.0, 20.0)
-				Bus.fx.emit("goldflash", position + Vector2(0, -22), {"green": folk == "goblin"})
+				Game.battle.fx.show_at("goldflash", position + Vector2(0, -22), {"green": folk == "goblin"})
 		"wood": _chop()
 		"stone": _dig()
 		"food": _tend()
 
 
-## The door is in the middle of the front.
+## The door is in the middle of the left front.
 func _door() -> Vector2:
-	return b.pos + Vector2(0, Defs.BUILDINGS[b.kind].h * 0.5 - 4.0) - position
+	return Vector2(-0.5, 0.36) * Iso.half(b.kind) - spot()
 
 
 ## Danger: true while he is not at work.
@@ -176,7 +176,7 @@ func _chop() -> void:
 	var f := _show("work", 0, k)
 	if f == int(a.n * 0.62) and _hit != int(k / round_t):
 		_hit = int(k / round_t)
-		Bus.fx.emit("chips", position + Vector2(30, -6), {"col": Color(0.78, 0.60, 0.40)})
+		Game.battle.fx.show_at("chips", position + Vector2(30, -6), {"col": Color(0.78, 0.60, 0.40)})
 
 
 func _dig() -> void:
@@ -198,9 +198,9 @@ func _dig() -> void:
 		if f == int(a.n * 0.62) and _hit != n:
 			_hit = n
 			if folk == "goblin":
-				Bus.fx.emit("pop", position + OUT + Vector2(34, -4), {})
+				Game.battle.fx.show_at("pop", position + OUT + Vector2(34, -4), {})
 			else:
-				Bus.fx.emit("chips", position + OUT + Vector2(28, -4), {"col": Color(0.66, 0.68, 0.72)})
+				Game.battle.fx.show_at("chips", position + OUT + Vector2(28, -4), {"col": Color(0.66, 0.68, 0.72)})
 	elif k < 15.4:
 		_man.position = OUT.lerp(Vector2(0, 4), (k - 14.2) / 1.2)
 		_show("walk", 5, _t)

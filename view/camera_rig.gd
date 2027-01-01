@@ -11,7 +11,6 @@ const WHEEL_DEAD := 0.15
 const PINCH_DEAD := 0.04
 const PAN_KEYS := {KEY_W: Vector2.UP, KEY_UP: Vector2.UP, KEY_S: Vector2.DOWN, KEY_DOWN: Vector2.DOWN, KEY_A: Vector2.LEFT, KEY_LEFT: Vector2.LEFT, KEY_D: Vector2.RIGHT, KEY_RIGHT: Vector2.RIGHT}
 
-var bounds := Rect2(Vector2.ZERO, Defs.MAP)
 var margin_bottom := 0.0         # screen px covered by the bottom HUD
 var margin_top := 0.0
 var goal := Vector2.INF          # set by focus()
@@ -76,17 +75,14 @@ func _notification(what: int) -> void:
 		_held.clear()
 
 
-## As far out as the whole width of the map, never past its edge.
 func zoom_min() -> float:
-	var v := get_viewport_rect().size
-	return clampf(maxf(v.x / bounds.size.x, (v.y - margin_top - margin_bottom) / bounds.size.y), ZOOM_MIN, 1.0)
+	return ZOOM_MIN
 
 
+## The middle of the free part of the screen stays over the land; what is past the edge is the frame around it.
 func clamped(p: Vector2) -> Vector2:
-	var half := get_viewport_rect().size * 0.5 / zoom.x
-	var lo := bounds.position + half - Vector2(0, margin_top / zoom.x)
-	var hi := bounds.end - half + Vector2(0, margin_bottom / zoom.x)
-	return Vector2(clampf(p.x, lo.x, hi.x) if lo.x < hi.x else bounds.get_center().x, clampf(p.y, lo.y, hi.y) if lo.y < hi.y else bounds.get_center().y)
+	var off := free_offset()
+	return Iso.to(Iso.from(p + off).clamp(Vector2.ONE * 60.0, Defs.MAP - Vector2.ONE * 60.0)) - off
 
 
 func drag(screen_delta: Vector2) -> void:

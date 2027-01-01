@@ -18,6 +18,7 @@ var _look: FitButton
 var _send: FitButton
 var _one: FitButton
 var _hint: TextBlock
+const EDGE := 0.077              # width of the frame as a part of the whole
 var _frame: Texture2D
 var _over := Vector2.INF
 
@@ -29,7 +30,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	theme = UiTheme.get_theme()
-	_frame = MiniMap.frame_of(Defs.TOWN)
+	_frame = MiniMap.frame_of(Defs.TOWN, "_big")
 	var bg := ColorRect.new()
 	bg.color = Color(0.02, 0.025, 0.035, 0.86)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -100,12 +101,8 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _field() -> Rect2:
-	return MapDraw.fit(_hole())
-
-
 func _hole() -> Rect2:
-	return Rect2(_map.size * MiniMap.EDGE * 0.62, _map.size * (1.0 - 1.24 * MiniMap.EDGE))
+	return Rect2(_map.size * EDGE, _map.size * (1.0 - 2.0 * EDGE))
 
 
 func _fill() -> void:
@@ -117,13 +114,11 @@ func _fill() -> void:
 		q.queue_free()
 	var rows: Array = []
 	for id: String in Defs.DISTRICT_ORDER:
-		rows.append(["check" if sim.captured.has(id) else "skull", "d_" + id, sim.captured.has(id)])
-	var dark_n := 0
+		if sim.district_seen(id):
+			rows.append(["check" if sim.captured.has(id) else "skull", "d_" + id, sim.captured.has(id)])
 	for id: String in Defs.PLACES:
 		if sim.found.has(id) or sim.is_seen(Defs.PLACES[id].pos):
 			rows.append(["check" if sim.found.has(id) else Defs.PLACES[id], "pl_" + id, sim.found.has(id)])
-		else:
-			dark_n += 1
 	for r: Array in rows.slice(0, 18):
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 7)
@@ -142,8 +137,6 @@ func _fill() -> void:
 			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			h.add_child(l)
 			_list.add_child(h)
-	if dark_n > 0:
-		_list.add_child(UiTheme.label("cm_left", 15, UiTheme.WARN, HORIZONTAL_ALIGNMENT_LEFT, [dark_n]))
 	_buttons()
 
 
@@ -159,18 +152,17 @@ func _on_map(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
 		_over = (e as InputEventMouseMotion).position
 	if e is InputEventMouseButton and e.pressed:
-		var f := _field()
-		var p := ((e as InputEventMouseButton).position - f.position) / f.size
-		if not Rect2(0, 0, 1, 1).has_point(p):
+		var p := MapDraw.lay(_hole()).affine_inverse() * (e as InputEventMouseButton).position
+		if not Rect2(Vector2.ZERO, Defs.MAP).has_point(p):
 			return
 		if e.button_index == MOUSE_BUTTON_LEFT:
-			pin = p * Defs.MAP
+			pin = p
 			UiTheme.sfx("click")
 			_buttons()
 			if e.double_click:
 				_go_look()
 		elif e.button_index == MOUSE_BUTTON_RIGHT and not Game.battle.sel.is_empty():
-			pin = p * Defs.MAP
+			pin = p
 			_go_send()
 
 
@@ -192,21 +184,22 @@ func _go_one() -> void:
 func _draw_map() -> void:
 	if Game.battle == null:
 		return
-	var f := _field()
+	var f := _hole()
 	_map.draw_rect(_hole().grow(3.0), Color(0.06, 0.055, 0.05))
 	MapDraw.draw(_map, f, true, _t, NextArrow.target(Game.battle.sim))
 	var sim: Sim = Game.battle.sim
 	var font := UiTheme.font_bold()
-	var sc := f.size / Defs.MAP
+	var xf := MapDraw.lay(f)
 	for id: String in Defs.DISTRICT_ORDER:
 		var at: Vector2 = Defs.DISTRICTS[id].pos if id != "townhall" else Defs.HALL_POS
-		_word(font, f, f.position + at * sc + Vector2(0, 27), UiTheme.t("d_" + id), 16, UiTheme.GOLD_HI)
+		if sim.district_seen(id):
+			_word(font, f, xf * at + Vector2(0, 27), UiTheme.t("d_" + id), 16, UiTheme.GOLD_HI)
 	for id: String in Defs.PLACES:
 		var q: Dictionary = Defs.PLACES[id]
 		if sim.is_seen(q.pos) and not sim.found.has(id):
-			_word(font, f, f.position + q.pos * sc + Vector2(0, 27), UiTheme.t("pl_" + id), 13, UiTheme.TEXT)
+			_word(font, f, xf * q.pos + Vector2(0, 27), UiTheme.t("pl_" + id), 13, UiTheme.TEXT)
 	if pin != Vector2.INF:
-		var p := f.position + pin * sc
+		var p := xf * pin
 		_map.draw_line(p, p + Vector2(0, -24), Color(0.1, 0.08, 0.06), 4.0, true)
 		_map.draw_line(p, p + Vector2(0, -24), UiTheme.GOLD_HI, 2.0, true)
 		_map.draw_circle(p + Vector2(0, -26), 7.0, Color(0.1, 0.08, 0.06), true, -1.0, true)
@@ -214,19 +207,9 @@ func _draw_map() -> void:
 	_draw_frame()
 
 
-## The frame of the small map, thinner here: the border is cut from the picture in nine pieces.
+## The frame of the small map, thinner here.
 func _draw_frame() -> void:
-	var b := 0.235                      # corner of the picture
-	var t := _frame.get_size()
-	var c := _map.size.x * b * 0.62
-	var s := _map.size
-	var xs := [0.0, c, s.x - c, s.x]
-	var us := [0.0, t.x * b, t.x * (1.0 - b), t.x]
-	for j in 3:
-		for i in 3:
-			if i == 1 and j == 1:
-				continue
-			_map.draw_texture_rect_region(_frame, Rect2(xs[i], xs[j], xs[i + 1] - xs[i], xs[j + 1] - xs[j]), Rect2(us[i], us[j], us[i + 1] - us[i], us[j + 1] - us[j]))
+	_map.draw_texture_rect(_frame, Rect2(Vector2.ZERO, _map.size), false)
 
 
 func _word(font: Font, f: Rect2, p: Vector2, s: String, fs: int, col: Color) -> void:

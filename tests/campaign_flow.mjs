@@ -23,7 +23,7 @@ export default async (t) => {
   t.ok(await t.qa('return [sim.town, sim.state]').then(r => r.join() === 'rizhon,won'), 'visit to the taken town'); await t.shot('visited');
   // With no save of it, NEW AMSTERDAM starts with the hero of RIZHON.
   await t.qa('Game.town = "amsterdam"\nGame.pending_load = {}\nGame.start_battle()'); await t.wait(4000);
-  t.ok(await t.qa('return [sim.level, sim.reserves.size(), sim.taken.size()]').then(r => r[0] >= 4 && r[1] === 2 && r[2] === 1), 'hero carried over'); await t.shot('carried');
+  t.ok(await t.qa('return [sim.level, sim.squads.size(), sim.taken.size()]').then(r => r[0] >= 4 && r[1] >= 2 && r[2] === 1), 'hero carried over'); await t.shot('carried');
   await t.qa('sim._wake_boss()\nb.speed = 2.0\nb.focus(Defs.HALL_POS + Vector2(0,200))'); await t.wait(1500); await t.qa('b.cam.zoom_goal = 1.3\nfor u in sim.units:\n\tif u.kind == "john": b.focus(u.pos)'); await t.wait(900); await t.shot('john');
   await t.qa('sim.captured = ["farms","farms2","market","armybase"]\nsim.state = "finale"\nsim.finish_town()'); await t.wait(6000); await t.shot('won2');
   t.ok(await t.qa('return sim.items.has("ring")'), 'RING OF JU'); await t.qa('hud.open_map()'); await t.wait(1200); await t.shot('map3');

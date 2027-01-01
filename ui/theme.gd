@@ -15,7 +15,7 @@ const OUTLINE := Color(0.03, 0.03, 0.03, 0.92)
 const FACES := "res://assets/ui/portraits/%s.png"
 const ICONS := "res://assets/ui/icons/"
 const UNIT_ICON := {
-	"dyson": "crown", "v_builder": "build", "v_archer": "bow", "v_tank": "hold", "v_sword": "sword", "v_spear": "sword",
+	"dyson": "crown", "v_archer": "bow", "v_tank": "hold", "v_sword": "sword", "v_spear": "sword",
 	"v_axe": "axe", "v_healer": "cross", "v_farmer": "b_farm", "v_lumber": "axe", "v_miner": "b_quarry",
 	"footmen": "sword", "archers": "bow", "pikemen": "hold", "knights": "knight", "catapult": "catapult", "zazi": "skull", "john": "skull",
 }

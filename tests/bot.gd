@@ -44,7 +44,7 @@ func _place(kind: String) -> bool:
 func _army() -> Array:
 	var ids: Array = []
 	for s: Object in sim.squads.values():
-		if s.team == 0 and not sim.reserves.has(s.id) and not Defs.UNITS[s.kind].get("worker", false):
+		if s.team == 0:
 			ids.append(s.id)
 	return ids
 
@@ -109,11 +109,15 @@ func _economy() -> bool:
 	if plan.is_empty() and sim.res.gold > 900 and more < 3:
 		more += 1
 		plan = [["barracks", "house"], ["archery", "house"], ["barracks", "house", "house"]][more - 1]
+	for b: Object in sim.buildings.values():
+		if b.team == 0 and not b.mend and b.hp < b.max_hp * 0.7 and sim.can_afford(sim.repair_cost(b.id)) and not sim.repair_cost(b.id).is_empty():
+			sim.cmd({"t": "repair", "b": b.id})
+			return true
 	var full: bool = sim.pop > sim.pop_cap - 12
 	for b: Object in sim.buildings.values():
 		if b.team != 0 or b.progress < 1.0:
 			continue
-		if mode == "good" and (plan.size() < 9 or full) and b.tier < (1 if plan.size() > 3 else 2) and b.kind in ["goldmine", "house", "farm"] and (b.kind != "house" or full) and sim.can_afford(sim.upgrade_cost(b.id)):
+		if mode == "good" and (plan.size() < 9 or full) and b.tier < (1 if plan.size() > 3 else 2) and b.kind in ["goldmine", "house", "farm"] and (b.kind != "house" or full) and sim.upgrade_block(b.id) == "":
 			sim.cmd({"t": "upgrade", "b": b.id})
 			return true
 	if full and plan.is_empty() and _place("house"):
@@ -125,10 +129,7 @@ func _economy() -> bool:
 	for b: Object in sim.buildings.values():
 		if b.team != 0 or b.progress < 1.0 or b.queue.size() >= 2:
 			continue
-		if b.kind in ["camp", "humanhall"] and turn > 12 and sim.train_block(b.id, "v_builder") == "" and (mode == "good" or sim.builders() == 0):
-			sim.cmd({"t": "train", "b": b.id, "kind": "v_builder"})
-			return true
-		var opts: Array = Defs.trains(b.kind).filter(func(q: String) -> bool: return q != "v_builder")
+		var opts: Array = Defs.trains(b.kind)
 		if opts.is_empty():
 			continue
 		var k: String = opts[sim.stats.trained % opts.size()] if mode == "good" or turn % 4 == 0 else opts[0]
@@ -153,10 +154,6 @@ func _war(t: float) -> void:
 		if sim.stage.townhall == 0:
 			pushing = false        # a district fell: gather again
 			rest_until = t + (10.0 if mode == "good" else 25.0)
-	if not sim.reserves.is_empty() and (not pushing or sim.reserves.size() >= 3 or n < 15):
-		var at := _rally() if mode == "good" else Defs.CAMP_POS + Vector2(0, -210)
-		sim.cmd({"t": "deploy", "ids": sim.reserves.duplicate(), "pos": at})
-		return
 	var d: String = sim.current_district()
 	if d == "":
 		return
@@ -270,8 +267,6 @@ func _run() -> void:
 					_economy()
 				elif sim.stats.trained < 1 and turn % 2 == 0:
 					_economy()
-				elif not sim.reserves.is_empty():
-					sim.cmd({"t": "deploy", "ids": sim.reserves.duplicate(), "pos": _rally()})
 			elif turn % 2 == 0 or not _economy():
 				_war(t)
 		if talk and int(t) / 60 != log_t:

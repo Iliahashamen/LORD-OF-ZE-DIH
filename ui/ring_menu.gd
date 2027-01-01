@@ -1,13 +1,11 @@
 class_name RingMenu
 extends Control
-## What the clicked builder or building can do, in an arc around it, and a small plate with its name below.
-## More than fit are turned through with the arrows at the ends or the mouse wheel.
+## What the selected squad, hero or building can do, in an arc around it, and for a building a small plate with its name below.
 ## The HUD feeds it ten times a second; it follows the thing on the field every frame.
 
 const B := 66.0                  # button
 const PILL := 18.0               # a line of the price under it
-const FULL := 8                  # so many need no turning
-const SHOWN := 7
+const FULL := 5                  # nobody has more choices than this
 const SPAN := 250.0              # degrees of the arc
 
 var hud: Hud
@@ -15,15 +13,11 @@ var key := ""
 var items: Array = []
 var plate: Dictionary = {}
 var _btns: Array[CmdButton] = []
-var _turn: Array[FitButton] = []
 var _x: CmdButton                # beside the plate: call the last recruit off. Not in the arc, or the pictures would move under the pointer
-var _off := 0
-var _slide := 0.0
 var _grow := 0.0
 var _box := Rect2()              # the thing in world px
 var _c := Vector2.ZERO           # middle of the arc, interface px
 var _plate_r := Rect2()
-var _held := false
 
 
 func _init() -> void:
@@ -46,30 +40,13 @@ func _ready() -> void:
 			_btns.append(b)
 		else:
 			_x = b
-	for d: int in [-1, 1]:
-		var t := UiTheme.button("", func() -> void: turn(d), 20, Vector2(40, 40))
-		t.icon = UiTheme.small_icon("play", 20)
-		t.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		t.focus_mode = Control.FOCUS_NONE
-		UiDialog._thin(t)
-		t.pivot_offset = Vector2(20, 20)
-		t.size = Vector2(40, 40)
-		add_child(t)
-		_turn.append(t)
 
 
-## k: which thing this is. A new one opens on its first page, or where the tutorial points.
+## k: which thing this is.
 func put(k: String, box: Rect2, list: Array, about: Dictionary) -> void:
 	if k != key:
 		key = k
-		_off = 0
-		_slide = 0.0
 		_grow = 0.0 if not Game.settings.reduced_motion else 1.0
-		_held = false
-		for i in list.size():
-			if list[i].get("glow", false) and list.size() > FULL and i >= SHOWN:
-				_off = i - SHOWN + 1
-				break
 	_box = box
 	items = list
 	plate = about
@@ -80,34 +57,17 @@ func put(k: String, box: Rect2, list: Array, about: Dictionary) -> void:
 
 
 func _fill() -> void:
-	var n := items.size()
-	var m := n if n <= FULL else SHOWN
 	for i in FULL:
-		var b := _btns[i]
-		b.visible = i < m
-		b.put(items[(i + _off) % n] if i < m else {})
-	for t in _turn:
-		t.visible = n > FULL
+		_btns[i].visible = i < items.size()
+		_btns[i].put(items[i] if i < items.size() else {})
 	_x.visible = plate.has("off")
 	_x.put(plate.get("off", {}))
-
-
-## One step along the arc: the first picture goes round to the end.
-func turn(d: int) -> void:
-	if items.size() <= FULL:
-		return
-	_off = posmod(_off + d, items.size())
-	_slide = float(d) if not Game.settings.reduced_motion else 0.0
-	hud._hide_tip()
-	_fill()
-	_place()
 
 
 func _process(dt: float) -> void:
 	if not visible or Game.battle == null:
 		return
 	_grow = minf(1.0, _grow + dt * 7.0)
-	_slide = move_toward(_slide, 0.0, dt * 7.0)
 	_place()
 
 
@@ -117,12 +77,11 @@ func _place() -> void:
 	var r := Rect2(xf * _box.position / s, _box.size * xf.get_scale() / s)
 	var seen := Rect2(Vector2.ZERO, hud.root.size).grow(60.0).has_point(r.get_center())
 	modulate.a = 1.0 if seen else 0.0
-	var n := mini(items.size(), FULL if items.size() <= FULL else SHOWN)
-	var slots := n if items.size() <= FULL else n + 2
-	var step := deg_to_rad(minf(37.0, SPAN / maxf(1.0, slots - 1)))
-	var need := (B + 2.0 * PILL + 1.0) / (2.0 * sin(step * 0.5)) if slots > 1 else 0.0
+	var n := mini(items.size(), FULL)
+	var step := deg_to_rad(minf(37.0, SPAN / maxf(1.0, n - 1)))
+	var need := (B + 2.0 * PILL + 1.0) / (2.0 * sin(step * 0.5)) if n > 1 else 0.0
 	var rad := clampf(maxf(need, r.size.length() * 0.42 + 40.0), 118.0, 186.0)
-	# a walking builder must not carry the buttons away from under the pointer
+	# a walking soldier must not carry the buttons away from under the pointer
 	var want := r.get_center()
 	var m := hud.root.get_local_mouse_position()
 	var near := n > 0 and not hud._touch() and m.distance_to(_c) < rad + 50.0 and m.distance_to(_c) > rad - 50.0
@@ -131,30 +90,29 @@ func _place() -> void:
 	var u := hud.root.size
 	if n > 0:
 		var low := hud.low() + B * 0.5 + 2.0 * PILL
-		var side := rad * sin(minf(PI * 0.5, step * (slots - 1) * 0.5)) + B * 0.5 + 8.0
+		var side := rad * sin(minf(PI * 0.5, step * (n - 1) * 0.5)) + B * 0.5 + 8.0
 		want.x = clampf(want.x, hud._ins.x + side, u.x - hud._ins.z - side)
 		var card := hud._tut.get_rect() if hud._tut.visible else Rect2()        # do not cover the teacher
 		if card.has_area() and want.y - rad - B * 0.5 < card.end.y:
 			want.x = maxf(want.x, card.end.x + side)
-		var below := maxf(0.0, -rad * cos(step * (slots - 1) * 0.5))
+		var below := maxf(0.0, -rad * cos(step * (n - 1) * 0.5))
 		want.y = clampf(want.y, Hud.TOP + rad + B * 0.5 + 6.0, u.y - low - below)
 	_c = want
-	var a0 := -PI * 0.5 - step * (slots - 1) * 0.5
+	var a0 := -PI * 0.5 - step * (n - 1) * 0.5
 	var k := 1.0 - pow(1.0 - _grow, 3.0)
 	for i in n:
-		var a := a0 + step * (i + (1 if slots > n else 0) + _slide)
+		var a := a0 + step * i
 		var b := _btns[i]
 		b.position = (_c + Vector2.from_angle(a) * rad * k - b.size * 0.5).round()
-		b.modulate.a = k * (1.0 if absf(_slide) < 0.01 else 0.8)
-	for i in 2:
-		var a := a0 + (0.0 if i == 0 else step * (slots - 1))
-		_turn[i].position = (_c + Vector2.from_angle(a) * rad * k - Vector2(20, 20)).round()
-		_turn[i].rotation = a - PI * 0.5 if i == 0 else a + PI * 0.5
+		b.modulate.a = k
 	_plate_at(r)
 	queue_redraw()
 
 
 func _plate_at(r: Rect2) -> void:
+	if not plate.has("title"):
+		_plate_r = Rect2()
+		return
 	var u := hud.root.size
 	var f := UiTheme.font_bold()
 	var w := maxf(UiTheme.font_display().get_string_size(str(plate.get("title", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, f.get_string_size(str(plate.get("sub", "")), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x)
@@ -171,7 +129,7 @@ func _plate_at(r: Rect2) -> void:
 
 
 func _draw() -> void:
-	if plate.is_empty():
+	if not plate.has("title"):
 		return
 	draw_style_box(UiTheme.tip_box(6.0), _plate_r)
 	var x := _plate_r.position.x
@@ -209,15 +167,7 @@ func covers(p: Vector2) -> bool:
 	var q := hud.root.get_local_mouse_position() if p == Vector2.INF else p / hud.root.scale.x
 	if _plate_r.has_point(q) and not items.is_empty():
 		return true
-	for c: Control in _btns + _turn + [_x]:
+	for c: Control in _btns + [_x]:
 		if c.visible and Rect2(c.position, c.size + Vector2(0, PILL)).grow(3.0).has_point(q):
 			return true
 	return false
-
-
-## The wheel over the arc turns it instead of zooming.
-func wheel(p: Vector2, d: int) -> bool:
-	if items.size() <= FULL or not visible or absf((p / hud.root.scale.x).distance_to(_c)) > 230.0:
-		return false
-	turn(d)
-	return true

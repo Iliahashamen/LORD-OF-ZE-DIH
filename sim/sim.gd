@@ -53,6 +53,7 @@ class Squad:
 	var tgt_b := -1
 	var home := ""        # orc garrison district
 	var raid := false
+	var alarm := false            # raiders are near: leave the post and meet them
 	var think := 0.0
 	var near: Array[Squad] = []
 	var center := Vector2.ZERO
@@ -62,7 +63,6 @@ class Squad:
 	var post := Vector2.INF   # where an orc garrison squad returns to
 	var after := Vector2.INF  # goal beyond the wall, resumed once the gate falls
 	var after_b := -1
-	var nick := ""        # a man with a name of his own: "illyos"
 	var asleep := false   # a guard with nobody near: only his breathing is counted
 	var from := -1        # squad this lone man was taken from
 
@@ -84,6 +84,9 @@ class Bld:
 	var paid: Dictionary = {}
 	var costs: Array = []     # price paid for each queued squad
 	var rich := false         # stands on a rich spot
+	var work := 0.0           # how far the upgrade is
+	var paid_up: Dictionary = {}     # price of the upgrade under way
+	var mend := false         # being repaired
 	func rect(grow := 0.0) -> Rect2:
 		var d: Dictionary = Defs.BUILDINGS[kind]
 		return Rect2(pos.x - d.w * 0.5, pos.y - d.h * 0.5, d.w, d.h).grow(grow)
@@ -115,7 +118,6 @@ var capture_t := 0.0
 var hold_left := 0.0
 var lost_t := 0.0
 var counter_i := 0
-var reserves: Array[int] = []
 var grace := 100.0
 var roar_cd := 0.0
 var roar_t := 0.0
@@ -214,11 +216,10 @@ func _new_game(carry: Dictionary) -> void:
 			_add_building(b[0], Defs.PLACES[id].pos + Vector2(b[1], b[2]), 1).district = "p:" + id
 	_ready = true
 	_rebuild_grid()
-	_dyson = _spawn_squad("dyson", 0, Defs.CAMP_POS + Vector2(0, 118)).units[0]
-	_spawn_squad("v_builder", 0, Defs.CAMP_POS + Vector2(-110, 128)).nick = "illyos"
+	_dyson = _spawn_squad("dyson", 0, Defs.CAMP_POS + Vector2(25, 195)).units[0]
 	var i := 0
 	for k: String in Defs.TOWNS[town].start:
-		_spawn_squad(k, 0, Defs.CAMP_POS + Vector2(115 + 130 * i, 150))
+		_spawn_squad(k, 0, Defs.CAMP_POS + [Vector2(185, 115), Vector2(-100, 190), Vector2(215, 0), Vector2(60, 250), Vector2(-240, 120), Vector2(240, 230)][i])
 		i += 1
 	for u in units:
 		u.dir = 2                    # they look at the player
@@ -232,8 +233,6 @@ func _new_game(carry: Dictionary) -> void:
 			var s := _spawn_squad(g[0], 1, Defs.PLACES[id].pos + Vector2(g[1], g[2]))
 			s.home = "p:" + id
 			s.post = s.goal
-	for k: String in Defs.TOWNS[town].march:              # squads that march along and wait to be deployed
-		reserves.append(_make_squad(k, 0).id)
 
 
 # ---------------------------------------------------------------- queries
@@ -256,27 +255,9 @@ func build_block(kind: String) -> String:
 	return _missing(d.cost)
 
 
-## Builders alive, on their way back and in training.
-func builders() -> int:
-	var n := 0
-	for s: Squad in squads.values():
-		if s.kind == "v_builder" and not s.units.is_empty():
-			n += 1
-	for r: Array in respawn:
-		if r[0] == "v_builder":             # from saves of older builds
-			n += 1
-	for b: Bld in buildings.values():
-		if b.team == 0:
-			n += b.queue.count("v_builder")
-	return n
-
-
 func unit_cost(kind: String) -> Dictionary:
 	var c: Dictionary = Defs.UNITS[kind].cost.duplicate()
 	c.gold = int(round(c.gold * (1.0 + _fx.train_cost)))
-	if kind == "v_builder" and builders() == 0:       # nobody may get stuck without a builder
-		for k: String in c:
-			c[k] = 0
 	return c
 
 
@@ -286,10 +267,7 @@ func train_block(bid: int, kind: String) -> String:
 		return "err_locked"
 	if b.queue.size() >= 5:
 		return "err_queue"
-	if kind == "v_builder":
-		if builders() >= Defs.builders():
-			return "err_builders"
-	elif pop + int(Defs.UNITS[kind].pop) > pop_cap:
+	if pop + int(Defs.UNITS[kind].pop) > pop_cap:
 		return "err_pop"
 	return _missing(unit_cost(kind))
 
@@ -303,6 +281,21 @@ func upgrade_cost(bid: int) -> Dictionary:
 	for k: String in c:
 		out[k] = int(round(c[k] * Defs.UPGRADE_MULT[b.tier + 1]))
 	return out
+
+
+func upgrade_block(bid: int) -> String:
+	if buildings.has(bid) and not buildings[bid].paid_up.is_empty():
+		return "err_busy"
+	var c := upgrade_cost(bid)
+	return "err_max" if c.is_empty() else _missing(c)
+
+
+## Gold only, and the less is broken the less it costs.
+func repair_cost(bid: int) -> Dictionary:
+	var b: Bld = buildings.get(bid)
+	if b == null or b.team != 0 or b.progress < 1.0 or b.hp > b.max_hp * 0.98:
+		return {}
+	return {"gold": maxi(5, int(round(Defs.BUILDINGS[b.kind].get("cost", {}).get("gold", 100) * 0.4 * (1.0 - b.hp / b.max_hp) / 5.0)) * 5)}
 
 
 func tree_block(node: String) -> String:
@@ -355,6 +348,25 @@ func current_district() -> String:
 	return _zone_now()
 
 
+## Nobody tells where the enemy lives: it has to be found.
+func district_seen(d: String) -> bool:
+	if captured.has(d):
+		return true
+	if d == "townhall":
+		return is_seen(Defs.HALL_POS) or is_seen(Defs.GATE_POS)
+	return Defs.DISTRICTS.has(d) and is_seen(Defs.DISTRICTS[d].pos)
+
+
+## What to go for: the current one, or any other that was found before it.
+func goal_district() -> String:
+	var d := current_district()
+	if not district_seen(d):
+		for o: String in Defs.DISTRICT_ORDER:
+			if o != "townhall" and not captured.has(o) and district_seen(o):
+				return o
+	return d
+
+
 func _zone_now() -> String:
 	if _zone != "" and not captured.has(_zone) and (stage[_zone] == 1 or capture_t > 0.0):
 		return _zone
@@ -369,7 +381,10 @@ func objective() -> Array:
 		return ["obj_won", []]
 	if hold_left > 0.0:
 		return ["obj_hold", [int(ceil(hold_left))]]
-	match current_district():
+	var d := goal_district()
+	if stats.trained > 0 and not district_seen(d):
+		return ["obj_find", []]
+	match d:
 		"farms":
 			if stage.farms > 0 or captured.size() > 0:
 				return ["obj_farms", []]
@@ -385,7 +400,7 @@ func objective() -> Array:
 		"market":
 			return ["obj_market", []]
 		"farms2", "armybase":
-			return ["obj_" + current_district(), []]
+			return ["obj_" + d, []]
 		"townhall":
 			return [["obj_gate", "obj_boss", "obj_hall"][mini(2, stage.townhall)], []]
 	return ["obj_won", []]
@@ -415,24 +430,31 @@ func in_territory(p: Vector2) -> bool:
 	return false
 
 
-## skip: a building that is about to move and does not stand in its own way.
+## Nothing can be put up this close to the enemy: p is too near to a house of his, or to men of his that are in sight.
+func near_foe(p: Vector2) -> bool:
+	for b: Bld in buildings.values():
+		if b.team == 1 and b.pos.distance_to(p) < Defs.FOE_NEAR and is_seen(b.pos):
+			return true
+	for s: Squad in squads.values():
+		if s.team == 1 and not s.units.is_empty() and s.center.distance_to(p) < Defs.FOE_NEAR - 80.0 and is_visible(s.center):
+			return true
+	return false
+
+
+## Anywhere our men have been, except next to the enemy. skip: a building that is about to move and does not stand in its own way.
 func place_error(kind: String, p: Vector2, skip := -1) -> String:
 	var d: Dictionary = Defs.BUILDINGS[kind]
 	var q := Rect2(p.x - d.w * 0.5, p.y - d.h * 0.5, d.w, d.h)
 	if not is_seen(p):
 		return "err_dark"
-	if not in_territory(p) and rich_at(kind, p) == "" or p.y < _wall + 80.0 and not captured.has("townhall"):
-		return "err_territory"
+	if p.y < _wall + 80.0 and not captured.has("townhall") or near_foe(p):
+		return "err_foe"
 	var own := {}
 	for b: Bld in buildings.values():
 		if b.id == skip:
 			for c in _cells(b.rect(-4.0)):
 				own[c] = true
 		elif b.rect(22.0).intersects(q):
-			return "err_place"
-	var wide := q.grow(60.0)
-	for u in units:
-		if u.team == 1 and wide.has_point(u.pos):
 			return "err_place"
 	var a := Vector2i(q.position / 32.0)
 	var z := Vector2i(q.end / 32.0)
@@ -750,10 +772,9 @@ func _apply(c: Dictionary) -> void:
 			b.hp = b.max_hp * 0.25
 			b.paid = Defs.BUILDINGS[c.kind].cost
 			b.rich = rich_at(c.kind, c.pos) != ""
+			Bus.fx.emit("bless", b.pos, {})
 			Bus.fx.emit("build_dust", c.pos, {})
 			Bus.sfx.emit("build", c.pos)
-			_own_job(int(c.get("by", -1)), b)
-			_send_builder()
 		"relocate":
 			var b: Bld = buildings.get(c.b)
 			if b == null or not can_move(b):
@@ -789,24 +810,38 @@ func _apply(c: Dictionary) -> void:
 					b.train_t = 0.0
 				_recount()
 		"upgrade":
-			var cost := upgrade_cost(c.b)
-			var e := "err_max" if cost.is_empty() else _missing(cost)
+			var e := upgrade_block(c.b)
 			if e != "":
 				Bus.toast.emit(e, [], "warn")
 				return
-			_pay(cost)
 			var b: Bld = buildings[c.b]
-			b.tier += 1
-			b.max_hp *= 1.3
-			b.hp *= 1.3
-			Bus.fx.emit("build_dust", b.pos, {})
-			Bus.sfx.emit("build_done", b.pos)
-			_recount()
+			b.paid_up = upgrade_cost(c.b)
+			b.work = 0.0
+			_pay(b.paid_up)
+			Bus.fx.emit("bless", b.pos, {})
+			Bus.sfx.emit("build", b.pos)
+		"cancel_upgrade":
+			var b: Bld = buildings.get(c.b)
+			if b != null and not b.paid_up.is_empty():
+				_refund(b.paid_up, 1.0)
+				b.paid_up = {}
+				b.work = 0.0
+		"repair":
+			var cost := repair_cost(c.b)
+			if cost.is_empty() or buildings[c.b].mend:
+				return
+			if _missing(cost) != "":
+				Bus.toast.emit(_missing(cost), [], "warn")
+				return
+			_pay(cost)
+			buildings[c.b].mend = true
+			Bus.fx.emit("bless", buildings[c.b].pos, {})
+			Bus.sfx.emit("build", buildings[c.b].pos)
 		"demolish":
 			var b: Bld = buildings.get(c.b)
 			if b != null and b.team == 0 and not b.kind in ["camp", "humanhall"]:
 				_refund(Defs.BUILDINGS[b.kind].get("cost", {}), 0.5 if b.paid or b.progress >= 1.0 else 1.0)
-				for k: Dictionary in b.costs:
+				for k: Dictionary in b.costs + [b.paid_up]:
 					_refund(k, 1.0)
 				_remove_building(b)
 		"learn":
@@ -840,28 +875,11 @@ func _apply(c: Dictionary) -> void:
 					u.hp = minf(u.max_hp, u.hp + u.max_hp * Defs.YABLAKA.heal)
 					Bus.fx.emit("heal", u.pos, {})
 			Bus.sfx.emit("heal", _dyson.pos)
-		"deploy":
-			var ids: Array = c.ids
-			var i := 0
-			var at: Vector2 = c.pos
-			if ids.size() > 1 and not in_territory(at):
-				at = _home_pos() + Vector2(0, -95)
-			for id: int in ids:
-				if not reserves.has(id):
-					continue
-				var p: Vector2 = at + Vector2(((i % 4) - minf(1.5, (ids.size() - 1) * 0.5)) * 130.0, (i / 4) * 110.0)
-				if not in_territory(p):
-					if ids.size() == 1:
-						Bus.toast.emit("err_territory", [], "warn")
-						return
-					p = at
-				_deploy(id, p)
-				i += 1
 
 
 ## One man leaves his squad and goes his own way.
 func _split(s: Squad) -> void:
-	if s == null or s.team != 0 or s.units.size() < 2 or reserves.has(s.id) or s.from >= 0:
+	if s == null or s.team != 0 or s.units.size() < 2 or s.kind == "dyson" or s.from >= 0:
 		return
 	var u: Unit = s.units[-1]
 	s.units.erase(u)
@@ -889,7 +907,7 @@ func _join_to(s: Squad) -> Squad:
 	var best: Squad = null
 	var bd := 1e12
 	for o: Squad in squads.values():
-		if o.team == 0 and o.kind == s.kind and o.from < 0 and o.units.size() < o.size0 and not reserves.has(o.id):
+		if o.team == 0 and o.kind == s.kind and o.from < 0 and o.units.size() < o.size0:
 			var q := 0.0 if o.id == s.from else 1.0 + o.center.distance_squared_to(s.center)
 			if q < bd:
 				bd = q
@@ -915,12 +933,11 @@ func _step_join(s: Squad) -> void:
 		_recount()
 
 
-## The squads that take orders. Builders do not, they look for work themselves.
 func _mine(ids: Array) -> Array[Squad]:
 	var out: Array[Squad] = []
 	for id: int in ids:
 		var s: Squad = squads.get(id)
-		if s != null and s.team == 0 and not reserves.has(id) and not Defs.UNITS[s.kind].get("worker", false):
+		if s != null and s.team == 0:
 			out.append(s)
 	return out
 
@@ -970,7 +987,7 @@ func _order_one(s: Squad, order: String, p: Vector2, face: Vector2) -> void:
 	s.after = Vector2.INF
 	s.after_b = -1
 	_form(s, face)
-	if _blocked(s.center, s.goal) and not Defs.UNITS[s.kind].get("worker", false):
+	if _blocked(s.center, s.goal):
 		s.after = s.goal
 		_siege(s)
 	_reset_units(s)
@@ -1154,13 +1171,6 @@ func _enter(s: Squad, p: Vector2) -> void:
 		units.append(u)
 
 
-func _deploy(id: int, p: Vector2) -> void:
-	reserves.erase(id)
-	_enter(squads[id], p)
-	Bus.sfx.emit("order", p)
-	Bus.fx.emit("dust", p, {})
-
-
 func _refresh_fx() -> void:
 	_fx = {"aura": 0.05, "pop": 0.0, "roar_cd": 0.0, "army_hp": 0.0, "army_atk": 0.0, "army_armor": 0.0, "hero": 0.0, "income": 0.0, "train_cost": 0.0, "train_time": 0.0, "speed": 0.0, "build": 0.0, "blast": 0.0}
 	for n: String in tree:
@@ -1243,13 +1253,13 @@ func step() -> void:
 	roar_t = maxf(0.0, roar_t - DT)
 	_alarm = maxf(0.0, _alarm - DT)
 	for s: Squad in squads.values():
-		if not reserves.has(s.id):
-			_think_squad(s)
+		_think_squad(s)
 	for u in units:
 		_step_unit(u)
 	_separate()
 	_step_shots()
 	_step_buildings()
+	_step_magic()
 	if tick % 10 == 5:
 		_look()
 	if tick % 20 == 0:
@@ -1271,7 +1281,7 @@ func _second() -> void:
 		if b.acc >= 5.0:
 			b.acc = 0.0
 			if boosts.has("magnet") and prod(b.id).has("gold"):          # the coins come flying
-				Bus.fx.emit("goldflash", b.pos + Vector2(0, -30), {})
+				Bus.fx.emit("goldflash", b.pos, {"up": 30})
 	for i in range(respawn.size() - 1, -1, -1):
 		respawn[i][1] -= 1.0
 		if respawn[i][1] <= 0.0:
@@ -1333,7 +1343,7 @@ func _look() -> void:
 			_light(_fixed, Defs.DISTRICTS[d].pos, Defs.DISTRICTS[d].radius)
 	vis = _fixed.duplicate()
 	for s: Squad in squads.values():
-		if s.team == 0 and not s.units.is_empty() and not reserves.has(s.id):
+		if s.team == 0 and not s.units.is_empty():
 			_light(vis, s.center, Defs.SIGHT)
 	var n := 0
 	for i in vis.size():
@@ -1361,7 +1371,7 @@ func _step_places() -> void:
 		if found.has(id):
 			continue
 		var o: Dictionary = Defs.PLACES[id]
-		if _count_near(0, o.pos, 190.0 if o.kind in ["camp", "rich"] else 130.0, true) > 0 and _count_near(1, o.pos, 380.0) == 0:
+		if _count_near(0, o.pos, 190.0 if o.kind in ["camp", "rich"] else 130.0) > 0 and _count_near(1, o.pos, 380.0) == 0:
 			_find(id, o)
 
 
@@ -1389,7 +1399,6 @@ func _step_loot() -> void:
 				loot_bag = Defs.BOOSTS.keys()
 			loot.append([_next, loot_bag.pop_at(rng.randi() % loot_bag.size()), p])
 			_next += 1
-			Bus.toast.emit("boost_new", ["@bo_" + str(loot[-1][1])], "info")
 			Bus.sfx.emit("capture", Vector2.INF)
 
 
@@ -1437,7 +1446,7 @@ func _find(id: String, o: Dictionary) -> void:
 	var give: Dictionary = o.get("give", {})
 	for k: String in give:
 		res[k] += int(give[k])
-		Bus.fx.emit("income", o.pos + Vector2(0, -40), {"res": k, "n": int(give[k])})
+		Bus.fx.emit("income", o.pos, {"up": 40, "res": k, "n": int(give[k])})
 	_gain_xp({"camp": 60, "rich": 25, "lost": 30, "tower": 20, "relic": 40}.get(o.kind, 15))
 	if o.has("item"):
 		items[o.item] = 1
@@ -1469,10 +1478,11 @@ func _think_squad(s: Squad) -> void:
 		c += u.pos
 	s.center = c / s.units.size()
 	var d: Dictionary = Defs.UNITS[s.kind]
-	var aggro := maxf(230.0, d.range + 70.0) + (90.0 if s.order == "attack_move" else 0.0)
+	var ours := s.team == 0 and s.from < 0
+	var aggro := maxf(Defs.WATCH if ours else 230.0, d.range + 70.0) + (90.0 if s.order == "attack_move" else 0.0)
 	s.near.clear()
 	for o: Squad in squads.values():
-		if o.team != s.team and not o.units.is_empty() and not reserves.has(o.id) and o.center.distance_to(s.center) < aggro + 150.0 and not _blocked(o.center, s.center):
+		if o.team != s.team and not o.units.is_empty() and o.center.distance_to(s.center) < aggro + 150.0 and not _blocked(o.center, s.center):
 			s.near.append(o)
 	# Whoever shoots at us from further away is answered too.
 	var foe: Squad = squads.get(s.foe) if s.foe_t > 0.0 else null
@@ -1488,6 +1498,21 @@ func _think_squad(s: Squad) -> void:
 					o.foe = s.foe
 					o.foe_t = 3.9
 					o.asleep = false
+	# Our idle squads help a friend beside them, and go to meet raiders. Afterwards they walk back to their post by themselves.
+	s.alarm = false
+	if ours and s.order == "idle":
+		var far := Defs.ALARM if hold_left <= 0.0 else 430.0         # while a place is being held nobody runs off from it
+		if s.foe_t > 4.0:
+			for o: Squad in squads.values():
+				if o.team == 0 and o != s and o.from < 0 and o.order == "idle" and o.foe_t <= 0.0 and o.center.distance_to(s.center) < 520.0:
+					o.foe = s.foe
+					o.foe_t = 3.9
+		for o: Squad in squads.values():
+			if o.team == 1 and o.raid and not o.units.is_empty() and is_visible(o.center) and o.center.distance_to(s.goal) < far and not _blocked(o.center, s.center):
+				s.alarm = true
+				aggro = maxf(aggro, o.center.distance_to(s.center) + 120.0)
+				if not s.near.has(o):
+					s.near.append(o)
 	if s.order == "attack":
 		var ok := s.tgt_sq >= 0 and squads.has(s.tgt_sq) or s.tgt_b >= 0 and buildings.has(s.tgt_b)
 		if not ok:
@@ -1511,10 +1536,6 @@ func _think_squad(s: Squad) -> void:
 			_anim(u, "idle")
 			u.tgt = null
 			u.tgt_b = null
-		return
-	if d.get("heal", 0) > 0:
-		return
-	if d.get("worker", false):
 		return
 	for u in s.units:
 		if s.order == "move":
@@ -1620,12 +1641,6 @@ func _step_unit(u: Unit) -> void:
 		return
 	if u.anim == "attack" and u.anim_t < 0.55:
 		return
-	if d.get("worker", false):
-		_step_worker(u)
-		return
-	if d.has("heal"):
-		_step_healer(u, d)
-		return
 	var s := u.sq
 	if u.tgt != null and not u.tgt.alive:
 		u.tgt = null
@@ -1695,11 +1710,13 @@ func _settle(u: Unit, to: Vector2) -> void:
 
 
 func _leash(s: Squad) -> float:
+	if s.alarm:
+		return Defs.ALARM + 120.0
 	if s.kind == Defs.BOSS:
 		return 950.0 if s.foe_t > 0.0 else 520.0
 	if s.foe_t > 0.0:
-		return 640.0 if s.team == 1 else 520.0
-	return 430.0 if s.team == 1 else 330.0
+		return 640.0 if s.team == 1 else 700.0
+	return 430.0 if s.team == 1 else 520.0
 
 
 static func d_engine(kind: String) -> bool:
@@ -1733,14 +1750,14 @@ func _strike(u: Unit) -> void:
 	if u.tgt != null:
 		at = u.tgt.pos
 	elif u.tgt_b != null and u.tgt_b.hp > 0.0:
-		at = u.tgt_b.near_point(u.pos) + Vector2(0, -26)
+		at = u.tgt_b.near_point(u.pos)
 	else:
 		return
 	if u.reach > 0.0:
 		var dist := u.pos.distance_to(at)
 		var spread := 0.0 if u.tgt_b != null and u.tgt == null else dist * 0.03
 		at += Vector2(rng.randf_range(-spread, spread), rng.randf_range(-spread, spread))
-		shots.append({"a": u.pos + Vector2(0, -24), "b": at, "t": 0.0, "dur": maxf(0.25, dist / (300.0 if d.get("engine", false) else 340.0 if d.has("splash") else 420.0)), "atk": a, "team": u.team, "tgt": u.tgt, "bld": u.tgt_b if u.tgt == null else null, "kind": d.get("shot", "arrow"), "splash": d.get("splash", 0) * (1.0 + (_fx.get("blast", 0.0) if u.team == 0 else 0.3 if tech("powder") else 0.0)), "kb": d.get("kb", 0), "siege": d.get("siege", 0.35), "src": u, "tower": null})
+		shots.append({"a": u.pos, "b": at, "t": 0.0, "dur": maxf(0.25, dist / (300.0 if d.get("engine", false) else 340.0 if d.has("splash") else 420.0)), "atk": a, "team": u.team, "tgt": u.tgt, "bld": u.tgt_b if u.tgt == null else null, "kind": d.get("shot", "arrow"), "splash": d.get("splash", 0) * (1.0 + (_fx.get("blast", 0.0) if u.team == 0 else 0.3 if tech("powder") else 0.0)), "kb": d.get("kb", 0), "siege": d.get("siege", 0.35), "src": u, "tower": null})
 		Bus.sfx.emit("catapult" if d.get("engine", false) else "arrow", u.pos)
 		return
 	Bus.sfx.emit("club" if u.kind in ["brutes", "troll", "zazi", "john", "c_walker", "ilam", "g_beast"] else "sword", u.pos)
@@ -1786,7 +1803,7 @@ func _hurt(v: Unit, a: float, src: Unit, kb: float, from: Vector2, tower: Bld = 
 	v.sq.asleep = false
 	if v.team == 0:
 		_alert(v.pos)
-	Bus.fx.emit("hit", v.pos + Vector2(0, -18), {})
+	Bus.fx.emit("hit", v.pos, {})
 	if kb > 0.0 and v.r < 14.0:
 		var push := (v.pos - from).normalized()
 		v.kick = push * kb * 4.2
@@ -1796,16 +1813,15 @@ func _hurt(v: Unit, a: float, src: Unit, kb: float, from: Vector2, tower: Bld = 
 			Bus.fx.emit("dust", v.pos, {})
 	# A squad that is shot at answers, whoever does it.
 	var s := v.sq
-	if not Defs.UNITS[v.kind].get("worker", false):
-		if src != null and src.alive and src.team != v.team:
-			if s.foe_t < 1.0:
-				s.think = minf(s.think, 0.1)
-			s.foe = src.sq.id
-			s.foe_t = 5.0
-		elif tower != null and tower.hp > 0.0 and s.order == "idle" and v.atk > 0.0 and s.near.is_empty() and v.pos.distance_to(tower.pos) < 420.0 and not _blocked(v.pos, tower.pos):
-			s.order = "attack"
-			s.tgt_b = tower.id
-			_reset_units(s)
+	if src != null and src.alive and src.team != v.team:
+		if s.foe_t < 1.0:
+			s.think = minf(s.think, 0.1)
+		s.foe = src.sq.id
+		s.foe_t = 5.0
+	elif tower != null and tower.hp > 0.0 and s.order == "idle" and v.atk > 0.0 and s.near.is_empty() and v.pos.distance_to(tower.pos) < 420.0 and not _blocked(v.pos, tower.pos):
+		s.order = "attack"
+		s.tgt_b = tower.id
+		_reset_units(s)
 	if v.hp <= 0.0:
 		_die(v, src)
 
@@ -1818,7 +1834,7 @@ func _die(v: Unit, src: Unit) -> void:
 	dead.append(v)
 	Bus.sfx.emit("body_fall", v.pos)
 	if Defs.UNITS[v.kind].has("boom"):          # a boiler goes up with a bang
-		Bus.fx.emit("explosion", v.pos + Vector2(0, -20), {"scale": Defs.UNITS[v.kind].boom})
+		Bus.fx.emit("explosion", v.pos, {"up": 20, "scale": Defs.UNITS[v.kind].boom})
 		Bus.sfx.emit("explosion", v.pos)
 	if v.team == 1:
 		stats.killed += 1
@@ -1838,10 +1854,6 @@ func _die(v: Unit, src: Unit) -> void:
 	if v.kind == "dyson":
 		respawn.append(["dyson", DYSON_WAIT])
 		Bus.toast.emit("toast_dyson_down", [int(DYSON_WAIT)], "warn")
-	elif Defs.UNITS[v.kind].get("worker", false):
-		Bus.toast.emit("toast_builder_down", [], "warn")
-	elif v.kind == "v_healer":
-		respawn.append([v.kind, 60.0])
 	if v.sq.units.is_empty():
 		squads.erase(v.sq.id)
 	_recount()
@@ -1882,117 +1894,6 @@ func _alert(p: Vector2, building := false) -> void:
 		Bus.sfx.emit("horn", Vector2.INF)
 
 
-func _step_healer(u: Unit, d: Dictionary) -> void:
-	if u.cd <= 0.0:
-		var best: Unit = null
-		var w := 0.92
-		for o in units:
-			if o.team == u.team and o != u and o.hp / o.max_hp < w and o.pos.distance_to(u.pos) < d.range:
-				w = o.hp / o.max_hp
-				best = o
-		u.cd = d.cd
-		if best != null:
-			best.hp = minf(best.max_hp, best.hp + d.heal)
-			_face(u, best.pos)
-			u.anim = "attack"
-			u.anim_t = 0.0
-			Bus.fx.emit("heal", best.pos, {})
-			return
-	if u.anim == "attack" and u.anim_t < 0.8:
-		return
-	var s := u.sq
-	if s.order in ["attack", "attack_move"]:
-		# Follow the fighting, a little behind the men.
-		var best: Squad = null
-		var bd := 900.0
-		for o: Squad in squads.values():
-			if o.team == u.team and o != s and not reserves.has(o.id) and not Defs.UNITS[o.kind].get("worker", false) and (o.combat > 0.0 or s.order == "attack" and o.order == "attack"):
-				var q := o.center.distance_to(u.pos)
-				if q < bd:
-					bd = q
-					best = o
-		if best != null:
-			if bd > 130.0:
-				_go(u, best.center, 100.0)
-			else:
-				_anim(u, "idle")
-			return
-		if s.order == "attack":
-			_anim(u, "idle")
-			return
-	_settle(u, s.goal)
-
-
-# Builders raise and repair.
-func _step_worker(u: Unit) -> void:
-	var s := u.sq
-	if s.order in ["move", "attack_move"]:
-		if u.pos.distance_to(s.goal) > 9.0:
-			if s.goal.distance_to(u.pos) < u.near_d - 3.0:
-				u.near_d = s.goal.distance_to(u.pos)
-				u.stuck = 0.0
-			u.stuck += DT
-			if u.stuck < 2.5:
-				_go(u, s.goal, 6.0)
-				return
-		s.order = "idle"
-	if u.kind == "v_builder":
-		if s.order == "build" and buildings.has(s.tgt_b):
-			var b: Bld = buildings[s.tgt_b]
-			if b.progress >= 1.0 and b.hp >= b.max_hp:
-				s.order = "idle"
-				s.goal = u.pos
-				_send_builder()
-				return
-			var p := b.near_point(u.pos)
-			var q := u.pos.distance_to(p)
-			if q < 26.0:
-				u.stuck = 0.0
-				u.near_d = 1e9
-			elif q < u.near_d - 3.0:
-				u.near_d = q
-				u.stuck = 0.0
-			elif q < 160.0:
-				u.stuck = minf(3.0, u.stuck + DT)
-			# If the near side is walled in he works from as close as he can get.
-			if q > 26.0 and u.stuck < 2.5:
-				_go(u, p, 16.0)
-				return
-			_face(u, b.pos)
-			_anim(u, "work")
-			if b.progress < 1.0:
-				var before := b.progress
-				b.progress = minf(1.0, b.progress + DT * (1.0 + _fx.build) / Defs.BUILDINGS[b.kind].time)
-				b.hp = minf(b.max_hp, b.hp + b.max_hp * 0.75 * DT * (1.0 + _fx.build) / Defs.BUILDINGS[b.kind].time)
-				if int(before * 6.0) != int(b.progress * 6.0):
-					Bus.fx.emit("build_dust", b.pos, {})
-					Bus.sfx.emit("build", b.pos)
-				if b.progress >= 1.0:
-					stats.built += 1
-					Bus.building_done.emit(b.id)
-					Bus.toast.emit("toast_built", ["@b_" + b.kind], "good")
-					Bus.sfx.emit("build_done", b.pos)
-					_recount()
-			else:
-				b.hp = minf(b.max_hp, b.hp + b.max_hp * 0.025 * DT * 2.0)
-			return
-		s.order = "idle"
-		if tick % 40 == 0:
-			_send_builder()
-		_anim(u, "idle")
-		return
-
-
-## The player asked this very builder.
-func _own_job(id: int, b: Bld) -> void:
-	var s: Squad = squads.get(id)
-	if s != null and s.kind == "v_builder" and not s.units.is_empty():
-		s.order = "build"
-		s.tgt_b = b.id
-		_reset_units(s)
-
-
-## What comes back when it is taken down.
 func refund(bid: int) -> Dictionary:
 	var b: Bld = buildings.get(bid)
 	var out := {}
@@ -2008,7 +1909,7 @@ func can_move(b: Bld) -> bool:
 	return b != null and b.team == 0 and b.kind in Defs.BUILD_ORDER and b.district == ""
 
 
-## Taken apart and carried over: a builder has to put it together again, which goes faster than from nothing.
+## Taken apart and carried over: it has to be put together again, which goes faster than from nothing.
 func _relocate(b: Bld, p: Vector2) -> void:
 	var hp := b.hp                               # taking it down sets this to nothing
 	_remove_building(b)
@@ -2019,49 +1920,60 @@ func _relocate(b: Bld, p: Vector2) -> void:
 	n.progress = minf(b.progress, 0.4)
 	n.hp = minf(hp, n.max_hp * 0.55)            # moving is no way to mend a wall
 	n.rich = rich_at(b.kind, p) != ""
+	n.work = b.work
+	n.paid_up = b.paid_up
 	for s: Squad in squads.values():
 		if s.tgt_b == b.id:
 			s.tgt_b = n.id
 	_recount()
 	Bus.fx.emit("build_dust", p, {})
 	Bus.sfx.emit("build", p)
-	_send_builder()
 
 
-## Work for every builder: first a site nobody is at, then a hand for a site in progress, then repairs.
-func _send_builder() -> void:
-	var at := {}
-	for s: Squad in squads.values():
-		if s.kind == "v_builder" and s.order == "build" and not s.units.is_empty():
-			at[s.tgt_b] = int(at.get(s.tgt_b, 0)) + 1
-	for s: Squad in squads.values():
-		if s.kind != "v_builder" or s.units.is_empty() or s.order in ["move", "attack_move"]:
+## Is the blessing of ILLYOS at work here?
+func busy(b: Bld) -> bool:
+	return b.team == 0 and (b.progress < 1.0 or b.mend or not b.paid_up.is_empty())
+
+
+## Since ILLYOS gave his blessing everything builds, upgrades and repairs itself, all at the same time.
+func _step_magic() -> void:
+	for b: Bld in buildings.values():
+		if not busy(b):
 			continue
-		var now: Bld = buildings.get(s.tgt_b) if s.order == "build" else null
-		if now != null and now.progress < 1.0 and at[now.id] < 2:
-			continue
-		var best: Bld = null
-		var bd := 1e9
-		for b: Bld in buildings.values():
-			if b.team != 0 or now != null and (b.progress >= 1.0 or at.has(b.id)):
-				continue
-			var q := b.pos.distance_to(s.units[0].pos)
+		var k: float = DT * (1.0 + _fx.build) / float(Defs.BUILDINGS[b.kind].get("time", 20.0))
+		if b.progress < 1.0:
+			_hammer(b, b.progress, b.progress + k)
+			b.progress = minf(1.0, b.progress + k)
+			b.hp = minf(b.max_hp, b.hp + b.max_hp * 0.75 * k)
 			if b.progress >= 1.0:
-				if b.hp >= b.max_hp * 0.98 or q > 1000.0:
-					continue
-				q += 50000.0
-			if at.has(b.id):
-				q += 20000.0
-			if q < bd:
-				bd = q
-				best = b
-		if best != null:
-			if now != null:
-				at[now.id] -= 1
-			at[best.id] = int(at.get(best.id, 0)) + 1
-			s.order = "build"
-			s.tgt_b = best.id
-			_reset_units(s)
+				stats.built += 1
+				Bus.building_done.emit(b.id)
+				Bus.toast.emit("toast_built", ["@b_" + b.kind], "good")
+				Bus.sfx.emit("build_done", b.pos)
+				_recount()
+			continue
+		if b.mend:
+			b.hp = minf(b.max_hp, b.hp + b.max_hp * 0.06 * DT * (1.0 + _fx.build))
+			b.mend = b.hp < b.max_hp
+		if not b.paid_up.is_empty():
+			k /= 0.8 + 0.5 * b.tier
+			_hammer(b, b.work, b.work + k)
+			b.work += k
+			if b.work >= 1.0:
+				b.work = 0.0
+				b.paid_up = {}
+				b.tier += 1
+				b.max_hp *= 1.3
+				b.hp *= 1.3
+				Bus.toast.emit("toast_upgraded", ["@b_" + b.kind, b.tier + 1], "good")
+				Bus.sfx.emit("build_done", b.pos)
+				_recount()
+
+
+func _hammer(b: Bld, was: float, now: float) -> void:
+	if int(was * 6.0) != int(now * 6.0):
+		Bus.fx.emit("build_dust", b.pos, {})
+		Bus.sfx.emit("build", b.pos)
 
 
 # ---------------------------------------------------------------- movement
@@ -2207,6 +2119,21 @@ func _step_shots() -> void:
 
 # ---------------------------------------------------------------- buildings
 
+## A free piece of ground in front of a building, where a new squad lines up.
+func _yard(b: Bld) -> Vector2:
+	var d: Dictionary = Defs.BUILDINGS[b.kind]
+	var r: float = maxf(d.w, d.h) * 0.5 + 75.0
+	for far: float in [0.0, 105.0, 210.0]:
+		for a: float in [90.0, 45.0, 0.0, 135.0, -45.0, 180.0, -90.0, -135.0]:
+			var p := b.pos + Vector2.from_angle(deg_to_rad(a)) * (r + far)
+			var ok := not solid(cell(p)) and _walkable(p, p + Vector2(40, 0)) and _walkable(p, p - Vector2(40, 0))
+			for s: Squad in squads.values():
+				ok = ok and (s.units.is_empty() or s.center.distance_to(p) > 85.0 and s.goal.distance_to(p) > 85.0)
+			if ok:
+				return p
+	return b.pos + Vector2(0, r)
+
+
 func _step_buildings() -> void:
 	for b: Bld in buildings.values():
 		if b.progress < 1.0:
@@ -2218,19 +2145,13 @@ func _step_buildings() -> void:
 				b.train_t = 0.0
 				b.queue.pop_front()
 				b.costs.pop_front()
-				if k == "v_builder":                    # he walks out and gets to work at once
-					_spawn_squad(k, 0, b.pos + Vector2(0, float(Defs.BUILDINGS[b.kind].h) * 0.5 + 60.0))
-					_send_builder()
-					_recount()
-					Bus.toast.emit("toast_builder", [], "good")
-					Bus.sfx.emit("trained", b.pos)
-					continue
 				var s := _make_squad(k, 0)
 				s.rank = mini(b.tier, 2)
 				for u in s.units:
 					_stats(u)
 					u.hp = u.max_hp
-				reserves.append(s.id)
+				_enter(s, _yard(b))
+				Bus.fx.emit("dust", s.goal, {})
 				stats.trained += 1
 				_recount()
 				Bus.squad_trained.emit(s.id)
@@ -2254,7 +2175,7 @@ func _step_buildings() -> void:
 		if best != null:
 			b.cd = g.cd / (1.0 + 0.3 * b.tier)
 			var a: float = g.atk * (Defs.DIFFICULTY[difficulty].atk if b.team == 1 else 1.0)
-			shots.append({"a": b.pos + Vector2(0, -90), "b": best.pos, "t": 0.0, "dur": maxf(0.25, bd / 420.0), "atk": a, "team": b.team, "tgt": best, "bld": null, "kind": "arrow", "splash": 0, "kb": 0, "siege": 0.0, "src": null, "tower": b})
+			shots.append({"a": b.pos, "h": 90.0, "b": best.pos, "t": 0.0, "dur": maxf(0.25, bd / 420.0), "atk": a, "team": b.team, "tgt": best, "bld": null, "kind": "arrow", "splash": 0, "kb": 0, "siege": 0.0, "src": null, "tower": b})
 			Bus.sfx.emit("arrow", b.pos)
 
 
@@ -2277,7 +2198,7 @@ func _hurt_building(b: Bld, a: float, at: Vector2) -> void:
 	if b.team == 0:
 		_alert(b.pos, true)
 	if before > 0.5 and now <= 0.5:
-		Bus.fx.emit("burn_start", b.pos, {"id": b.id, "w": Defs.BUILDINGS[b.kind].w, "h": Defs.BUILDINGS[b.kind].h})
+		Bus.fx.emit("burn_start", b.pos, {"id": b.id, "w": Iso.half(b.kind) * 1.7, "h": 60.0})
 	if b.kind == "gate":
 		gate_hp = maxf(0.0, now) if b.hp > 0.0 else 0.0
 	elif b.kind == "orchall":
@@ -2342,10 +2263,10 @@ func finish_town() -> void:
 
 # ---------------------------------------------------------------- conquest
 
-func _count_near(team: int, p: Vector2, r: float, all := false) -> int:
+func _count_near(team: int, p: Vector2, r: float) -> int:
 	var n := 0
 	for u in units:
-		if u.team == team and u.pos.distance_to(p) < r and (all or not Defs.UNITS[u.kind].get("worker", false)):
+		if u.team == team and u.pos.distance_to(p) < r:
 			n += 1
 	return n
 
@@ -2466,7 +2387,7 @@ func _reward(d: String) -> void:
 	Bus.sfx.emit("capture", Vector2.INF)
 	Bus.district_captured.emit(d)
 	for i in 5:
-		Bus.fx.emit("firework", def.pos + Vector2(-160 + 80 * i, -60 - 40 * (i % 2)), {"color": [Color(1, 0.8, 0.35), Color(0.45, 0.65, 1.0), Color(1, 0.95, 0.85)][i % 3]})
+		Bus.fx.emit("firework", def.pos + Vector2(-80 + 40 * i, 80 - 40 * i), {"up": 60 + 40 * (i % 2), "color": [Color(1, 0.8, 0.35), Color(0.45, 0.65, 1.0), Color(1, 0.95, 0.85)][i % 3]})
 
 
 func _wake_boss() -> void:
@@ -2641,10 +2562,10 @@ func _ai_buy(kind: String) -> bool:
 
 ## Everything that steers the simulation goes into "raw" with full precision, so a loaded game
 ## continues tick for tick like the one that was saved. The other keys are for the save list.
-const SAVE_VARS := ["tick", "state", "difficulty", "res", "xp", "level", "points", "tree", "gear", "items", "captured", "stage", "capture_t", "hold_left", "lost_t", "counter_i", "reserves", "grace", "roar_cd", "roar_t", "boss_hp", "gate_hp", "hall_hp", "frenzy", "respawn", "ai", "stats", "_next", "_cmds", "_fx", "_alarm", "_zone", "taken", "found", "seen", "boosts", "loot", "loot_t", "loot_bag"]
+const SAVE_VARS := ["tick", "state", "difficulty", "res", "xp", "level", "points", "tree", "gear", "items", "captured", "stage", "capture_t", "hold_left", "lost_t", "counter_i", "grace", "roar_cd", "roar_t", "boss_hp", "gate_hp", "hall_hp", "frenzy", "respawn", "ai", "stats", "_next", "_cmds", "_fx", "_alarm", "_zone", "taken", "found", "seen", "boosts", "loot", "loot_t", "loot_bag"]
 const U_VARS := ["id", "kind", "team", "pos", "prev", "hp", "max_hp", "atk", "armor", "reach", "speed", "r", "cd", "slot", "goal", "path", "pi", "repath", "los", "stuck", "near_d", "rest", "dir", "anim", "anim_t", "wind", "kick", "air", "air0", "job"]
-const S_VARS := ["id", "kind", "team", "size0", "xp", "rank", "order", "goal", "tgt_sq", "tgt_b", "home", "raid", "think", "center", "combat", "foe", "foe_t", "post", "after", "after_b", "from", "asleep", "nick"]
-const B_VARS := ["id", "kind", "team", "pos", "tier", "hp", "max_hp", "progress", "queue", "train_t", "worker_name", "district", "cd", "acc", "paid", "costs", "rich"]
+const S_VARS := ["id", "kind", "team", "size0", "xp", "rank", "order", "goal", "tgt_sq", "tgt_b", "home", "raid", "think", "center", "combat", "foe", "foe_t", "post", "after", "after_b", "from", "asleep", "alarm"]
+const B_VARS := ["id", "kind", "team", "pos", "tier", "hp", "max_hp", "progress", "queue", "train_t", "worker_name", "district", "cd", "acc", "paid", "costs", "rich", "work", "paid_up", "mend"]
 
 
 func _pack(o: Object, vars: Array) -> Array:

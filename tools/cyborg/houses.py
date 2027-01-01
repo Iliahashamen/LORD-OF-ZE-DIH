@@ -62,12 +62,5 @@ def hut(root):
 
 L = {"cy_forge": (forge, 40, (330, 330), (160, 235)), "cy_tower": (tower, 38, (200, 300), (80, 230)), "cy_hall": (hall, 43, (460, 560), (195, 420)), "cy_hut": (hut, 38, (240, 240), (90, 170))}
 if __name__ == "__main__":
-    root = [a for a in sys.argv[1:] if a != "--test"][0]; test = "--test" in sys.argv; j = json.load(open(B + "buildings.json")); T = []
-    for n, (f, ppu, big, foot) in L.items():
-        big, foot = (big[0] * Z, big[1] * Z), (foot[0] * Z, foot[1] * Z); P, tips = f(root); r = render.Renderer(*big, ppu * Z, foot, ss=3); im = r.draw(P, .5); q = (im * 255).clip(0, 255).astype("u1"); q[q[..., 3] < 6] = 0; ys, xs = np.where(q[..., 3] > 0); b = [xs.min(), ys.min(), xs.max() + 1, ys.max() + 1]
-        c = q[b[1]:b[3], b[0]:b[2]]; print(n, c.shape, "foot", foot[0] - b[0], foot[1] - b[1], "CLIPPED" if b[0] == 0 or b[1] == 0 or b[2] == big[0] or b[3] == big[1] else ""); T.append(c)
-        if not test: hd.save(hd.steps(c.copy()), "buildings/" + n, 82); sm = [[int((q[0] + 1) * big[0] / 2 - foot[0]) // Z, int((1 - q[1]) * big[1] / 2 - foot[1]) // Z] for q in (r.M @ np.array([*t, 1.]) for t in tips)]; j[n] = dict(smoke=sm, foot=[float(foot[0] - b[0]) / Z, float(foot[1] - b[1]) / Z], size=[c.shape[1] / Z, c.shape[0] / Z], res=Z)
-    if not test: json.dump(j, open(B + "buildings.json", "w"), separators=(",", ":"))
-    o = Image.new("RGB", (sum(c.shape[1] for c in T) + 60, max(c.shape[0] for c in T)), (190, 180, 172)); x = 0
-    for c in T: i = Image.fromarray(c); o.paste(i, (x, o.height - i.height), i); x += i.width + 15
-    o.save("/tmp/houses.png")
+    import gob_houses as G
+    a = [x for x in sys.argv[1:] if x != "--test"]; G.run({n: ((lambda f=f: f(a[0])), ppu) for n, (f, ppu, *_r) in L.items()}, "--test" in sys.argv, a[1:], 0., "/tmp/houses.png")

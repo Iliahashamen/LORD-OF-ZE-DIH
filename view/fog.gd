@@ -13,14 +13,18 @@ func setup(s: Sim) -> void:
 	sim = s
 	centered = false
 	texture = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGB8))
-	scale = Vector2(sim.fog_w, sim.fog_h) * Defs.FOG / 4.0
+	var land := Vector2(sim.fog_w, sim.fog_h) * Defs.FOG
+	position = -Vector2.ONE * Rim.WIDE
+	scale = (land + Vector2.ONE * Rim.WIDE * 2.0) / 4.0           # the dark reaches out over the frame of the land
 	_now = ImageTexture.create_from_image(picture(sim))
 	_was = ImageTexture.create_from_image(picture(sim))
 	var m := ShaderMaterial.new()
 	m.shader = load("res://view/fog.gdshader")
 	m.set_shader_parameter("cloud", Sprites.pic("terrain/dirt"))
 	m.set_shader_parameter("cells", Vector2(sim.fog_w, sim.fog_h))
-	m.set_shader_parameter("map_size", Vector2(sim.fog_w, sim.fog_h) * Defs.FOG)
+	m.set_shader_parameter("map_size", land)
+	m.set_shader_parameter("land", Defs.MAP)
+	m.set_shader_parameter("wide", Rim.WIDE)
 	m.set_shader_parameter("was", _was)
 	m.set_shader_parameter("now", _now)
 	material = m

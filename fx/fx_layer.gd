@@ -113,8 +113,13 @@ func _exit_tree() -> void:
 		ground.queue_free()
 
 
-## Handles every Bus.fx kind. Unknown kinds are ignored.
+## Every Bus.fx kind, at a point of the map. up: how high above the ground.
 func spawn(kind: String, pos: Vector2, data: Dictionary = {}) -> void:
+	show_at(kind, Iso.to(pos) - Vector2(0, float(data.get("up", 0.0))), data)
+
+
+## The same at a point of the picture. Unknown kinds are ignored.
+func show_at(kind: String, pos: Vector2, data: Dictionary = {}) -> void:
 	_update_view()
 	match kind:
 		"burn_start":
@@ -502,14 +507,14 @@ func finale(center: Vector2, on_collapse: Callable, on_done: Callable) -> void:
 	for b: Array in blasts:
 		_later(b[0], func() -> void:
 			explosion(center + Vector2(b[1], b[2]), b[3])
-			Bus.sfx.emit("explosion", center))
+			Bus.sfx.emit("explosion", Iso.from(center)))
 	_later(1.85, func() -> void:
 		explosion(center + Vector2(0, -20), 2.1)
 		_blast(center + Vector2(-40, -210), 300.0, 1.1)
 		_blast(center + Vector2(45, -300), 230.0, 1.0)
 		_debris(center + Vector2(0, -60), 22, 1.9, 0.6)
 		_debris(center + Vector2(0, -220), 12, 1.6, 0.6)
-		Bus.sfx.emit("collapse", center)
+		Bus.sfx.emit("collapse", Iso.from(center))
 		shake.emit(0.0 if _calm else 1.0)
 		for i in 22:
 			var x := randf_range(-150, 150)
@@ -533,7 +538,7 @@ func finale(center: Vector2, on_collapse: Callable, on_done: Callable) -> void:
 		var from := center + Vector2([-250, 160, -60, 280, -170, 40][i % 6] + randf_range(-30, 30), randf_range(10, 70))
 		_later(t, func() -> void:
 			firework(from, c, randf_range(0.95, 1.3))
-			_later(0.6, func() -> void: Bus.sfx.emit("firework", from)))
+			_later(0.6, func() -> void: Bus.sfx.emit("firework", Iso.from(from))))
 		t += 0.16 if i % 4 == 1 else 0.33
 	_later(5.9, func() -> void: _burn_stop(FIRE_ID))
 	_later(6.9, func() -> void: _dusk_goal = 0.0)
@@ -551,7 +556,7 @@ func finale(center: Vector2, on_collapse: Callable, on_done: Callable) -> void:
 			q.fade_in = 0.2
 			q.rot = randf() * TAU
 			if i % 3 == 0:
-				Bus.sfx.emit("build", center))
+				Bus.sfx.emit("build", Iso.from(center)))
 	_later(9.0, func() -> void:
 		clear_area(center, 200.0)
 		for i in 26:
@@ -753,6 +758,6 @@ func _draw_ground() -> void:
 		var rad: float = r.r * (1.0 - pow(1.0 - k, 2.6)) / 0.88
 		var c: Color = r.col
 		var a := (1.0 - k * k)
-		var box := Rect2(r.pos - Vector2(rad, rad * 0.56), Vector2(rad * 2.0, rad * 1.12))
+		var box := Rect2(r.pos - Vector2(rad, rad * Iso.Y / Iso.X), Vector2(rad * 2.0, rad * 2.0 * Iso.Y / Iso.X))
 		ground.draw_texture_rect_region(ATLAS, box, R_RING, Color(c.darkened(0.22), a * 0.7))
 		ground.draw_texture_rect_region(ATLAS, box, R_RING, Color(c, a * 0.4 + ADD))

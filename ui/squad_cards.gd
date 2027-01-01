@@ -1,13 +1,12 @@
 class_name SquadCards
 extends Control
-## Scrollable strip of squad cards in two rows. Click selects, double click focuses, reserves can be dragged onto the field.
+## Scrollable strip of squad cards in two rows. Click selects, double click focuses.
 
 const CARD := Vector2(50, 64)
 const GAP := 4.0
 
 var hud: Node
-var items: Array = []        # [{id, kind, n, n0, hp, rank, res, sel, group}]
-var dragging := -1
+var items: Array = []        # [{id, kind, n, n0, hp, rank, sel, group}]
 var _scroll := 0.0
 var _press_at := Vector2.INF
 var _press_id := -1
@@ -15,7 +14,6 @@ var _scrolling := false
 var _hover := -1
 var _last_click := 0
 var _last_id := -1
-var _t := 0.0
 
 
 func _init() -> void:
@@ -41,14 +39,6 @@ func set_items(a: Array) -> void:
 	items = a
 	_scroll = clampf(_scroll, 0.0, _max_scroll())
 	queue_redraw()
-
-
-func _process(dt: float) -> void:
-	_t += dt
-	for i: Dictionary in items:
-		if i.res:
-			queue_redraw()
-			return
 
 
 func card_rect(i: int) -> Rect2:
@@ -86,28 +76,18 @@ func _gui_input(e: InputEvent) -> void:
 			hud.card_tip(items[h] if h >= 0 else {})
 		if _press_at != Vector2.INF:
 			var mv := (e as InputEventMouseMotion).position - _press_at
-			if dragging < 0 and not _scrolling and mv.length() > 9.0:
-				if _press_id >= 0 and _press_id < items.size() and items[_press_id].res and (mv.y < -absf(mv.x) * 0.6 or _max_scroll() <= 0.0):
-					dragging = items[_press_id].id
-					UiTheme.sfx("select")
-				else:
-					_scrolling = true
+			if not _scrolling and mv.length() > 9.0:
+				_scrolling = true
 			if _scrolling:
 				_scroll = clampf(_scroll - (e as InputEventMouseMotion).relative.x, 0.0, _max_scroll())
 				queue_redraw()
-			hud.drag_moved()
 
 
 func _release(m: InputEventMouseButton) -> void:
 	var i := _press_id
-	var was := dragging
-	dragging = -1
 	_press_at = Vector2.INF
 	_press_id = -1
 	queue_redraw()
-	if was >= 0:
-		hud.drop_card(was)
-		return
 	if _scrolling or i < 0 or i >= items.size() or at(m.position) != i:
 		return
 	var id: int = items[i].id
@@ -152,9 +132,6 @@ func _draw() -> void:
 			var gp := Vector2(r.end.x - 14.0, r.position.y + 17.0)
 			draw_string_outline(f, gp, str(d.group), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 5, UiTheme.OUTLINE)
 			draw_string(f, gp, str(d.group), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UiTheme.GOLD)
-		if d.res:
-			var a := 0.75 if Game.settings.reduced_motion else 0.62 + 0.38 * sin(_t * 4.0)
-			StoneBox.nine(ci, UiTheme.tex("glow"), r.grow(1.0), 36.0, 0.36, Color(1, 1, 1, a))
 	var ms := _max_scroll()
 	if ms > 0.0:
 		for side in 2:

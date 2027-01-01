@@ -43,7 +43,7 @@ func css(p: Vector2) -> Array:
 
 
 func world(p: Vector2) -> Array:
-	return css(Game.battle.get_canvas_transform() * p)
+	return css(Game.battle.get_canvas_transform() * Iso.to(p))
 
 
 func mid(c: Control) -> Array:

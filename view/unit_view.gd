@@ -33,13 +33,13 @@ func sync(alpha: float, extra: float) -> void:
 		rotation = sin(k * PI) * (0.7 if u.kick.x > 0.0 else -0.7)
 	elif rotation != 0.0:
 		rotation = 0.0
-	position = p
+	position = Iso.to(p)
 	var a: Dictionary = sheet.anims.get(u.anim, sheet.anims.idle)
 	var n: int = a.n
 	var t := u.anim_t + extra
 	var f := int(t * float(a.fps) + (0 if u.anim != "walk" else u.id % 8))
 	f = f % n if a.loop else mini(f, n - 1)
-	var key := (int(a.row) + u.dir) * 64 + f
+	var key := (int(a.row) + (u.dir + 1) % 8) * 64 + f
 	if key != _key:
 		_key = key
 		var at: Array = sheet.at.get(key, NONE)

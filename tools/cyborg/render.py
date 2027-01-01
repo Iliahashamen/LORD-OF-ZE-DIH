@@ -17,15 +17,17 @@ void main(){
   if(T==3){ float r=ns(vec3(W.x*7.,W.y*2.2,W.z*7.)); c*=.55+.62*r+.22*g; sp=.05; }      // wood, hide, straw
   if(T==4) c*=.80+.30*ns(W*4.)+.16*ns(W*17.);                  // skin of a mushroom, clay
   if(T==7) c*=.62+.30*ns(W*vec3(5.,3.,5.))+.22*h(W*42.);                  // cloth and hide
-  if(T==5){ float r=ns(W*3.)*.5+ns(W*8.)*.3+ns(W*20.)*.2; c*=.45+1.05*r; sp=.04; }   // rock, earth
+  if(T==5||T==10){ float r=ns(W*3.)*.5+ns(W*8.)*.3+ns(W*20.)*.2; c*=.45+1.05*r; sp=.04; }   // rock, earth
+  if(T==8){ vec3 a=abs(n); vec2 q = a.y>.7 ? W.xz : vec2(a.x>a.z ? W.z : W.x, W.y); q*=vec2(3.1,5.6); q.x+=.5*floor(mod(q.y,2.))+.13*h(vec3(floor(q.y),7.,1.)); vec2 b=fract(q); float e=min(min(b.x,1.-b.x)*1.8,min(b.y,1.-b.y)); float r=h(vec3(floor(q),3.)); c*=(.70+.42*r+.16*ns(W*14.))*mix(.52,1.,smoothstep(.02,.13,e)); sp=.05; }   // laid stones
+  if(T==9){ float r=ns(W*5.)*.5+ns(W*16.)*.5; c*=.80+.34*r; sp=.03; }                        // plaster
   if(T==1||T==6){ if(T==1) c*=.72+.5*g; sp=.75; pw=26.; }        // metal
   if(T==2){ o=vec4(c*(.9+.25*g),1); return; }                     // fire and lamps
-  if(snow>0. && T!=2){ float k=smoothstep(.62,.80,n.y*.82+ (ns(W*2.6)-.5)*1.05+(ns(W*11.)-.5)*.25)*snow; c=mix(c,vec3(.86,.90,.97),k); sp*=1.-k; }
+  if(snow>0. && T!=2){ float k=smoothstep(.62,.80,n.y*.82+ (ns(W*2.6)-.5)*1.05+(ns(W*11.)-.5)*.25)*snow; c=mix(c,vec3(.90,.93,.98),k); sp*=1.-k; }
   vec3 q=L.xyz/L.w*.5+.5; float sh=0.; for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++) sh+= texture(z,q.xy+vec2(i,j)/1024.).r < q.z-.012 ? 0.:1.; sh/=9.;
   float d=max(dot(n,sun),0.)*sh; vec3 hv=normalize(sun+eye); float s=pow(max(dot(n,hv),0.),pw)*sp*sh;
   float env=(T==1||T==6)? .16*smoothstep(-.2,.9,n.y)+.10*pow(1.-abs(dot(n,eye)),2.) : 0.;
   c = c*(vec3(.40,.42,.50)*(.72+.28*n.y)+vec3(1.18,1.08,.92)*d) + s*vec3(1.,.94,.82) + env*vec3(.75,.85,1.);
-  o=vec4(c,1); }"""
+  o=vec4(c, T==10 ? smoothstep(-.02,.34,W.y+(ns(W*2.1)-.5)*.5+(ns(W*9.)-.5)*.16) : 1.); }"""
 
 
 def ortho(l, r, b, t, n, f): return np.array([[2 / (r - l), 0, 0, -(r + l) / (r - l)], [0, 2 / (t - b), 0, -(t + b) / (t - b)], [0, 0, -2 / (f - n), -(f + n) / (f - n)], [0, 0, 0, 1]], "f4")
@@ -35,13 +37,18 @@ def look(d, up=(0, 1, 0)):
     z = np.array(d, "f8"); z /= np.linalg.norm(z); x = np.cross(up, z); x /= np.linalg.norm(x); y = np.cross(z, x); m = np.eye(4); m[0, :3], m[1, :3], m[2, :3] = x, y, z; return m.astype("f4")
 
 
+def high(q):
+    """A mountain melts into the ground at its foot, so the foot throws no shadow."""
+    ix = np.asarray(q["ix"]).reshape(-1, 3); return ix[np.asarray(q["v"])[ix][:, :, 1].min(1) > .30] if q.get("mat") == 10 else ix
+
+
 class Renderer:
     """draw(parts) -> RGBA float picture. A part: dict(v, n, uv, ix, tex, col(rgba, one or per vertex), mat). y is up, z looks at the player, x to the right."""
-    def __init__(s, w, h, scale, foot, ss=4, pitch=38., snow=0.):
+    def __init__(s, w, h, scale, foot, ss=4, pitch=46., snow=0., yaw=45.):
         s.c = moderngl.create_standalone_context(); s.w, s.h, s.ss = w, h, ss; W, H = w * ss, h * ss
-        s.pr = s.c.program(vertex_shader=VS, fragment_shader=FS); a = np.radians(pitch); s.eye = np.array([0, np.sin(a), np.cos(a)]); s.scale, s.foot, s.snow = scale, foot, snow
+        s.pr = s.c.program(vertex_shader=VS, fragment_shader=FS); a = np.radians(pitch); y = np.radians(yaw); s.fx, s.fz = np.array([np.cos(y), 0, -np.sin(y)]), np.array([np.sin(y), 0, np.cos(y)]); s.eye = s.fz * np.cos(a) + np.array([0, np.sin(a), 0]); s.scale, s.foot, s.snow = scale, foot, snow
         s.M = ortho(-foot[0] / scale, (w - foot[0]) / scale, -(h - foot[1]) / scale, foot[1] / scale, -40, 40) @ look(s.eye)
-        s.sun = np.array([-.52, .80, .42]); s.sun /= np.linalg.norm(s.sun); R = max(w, h) / scale * .75; s.S = ortho(-R, R, -R, R, -40, 40) @ look(s.sun, (0, 0, -1))
+        s.sun = s.fx * -.52 + s.fz * .42 + np.array([0, .80, 0]); s.sun /= np.linalg.norm(s.sun); R = max(w, h) / scale * .75; s.S = ortho(-R, R, -R, R, -40, 40) @ look(s.sun, (0, 0, -1))
         s.cb = s.c.texture((W, H), 4, dtype="f4"); s.fb = s.c.framebuffer([s.cb], s.c.depth_renderbuffer((W, H))); s.zt = s.c.texture((1024, 1024), 1, dtype="f4"); s.zf = s.c.framebuffer([s.zt], s.c.depth_renderbuffer((1024, 1024))); s.tx = {}
         s.white = s.c.texture((1, 1), 4, b"\xff" * 4)
 
@@ -62,6 +69,6 @@ class Renderer:
         s.zf.use(); s.zf.clear(1, 1, 1, 1); s.pr["shadow"] = 1.; s.go(parts, 1); s.fb.use(); s.fb.clear(0, 0, 0, 0); s.zt.use(1); s.pr["shadow"] = 0.; s.go(parts, 0)
         W, H = s.w * s.ss, s.h * s.ss; a = np.frombuffer(s.fb.read(components=4, dtype="f4"), "f4").reshape(H, W, 4)[::-1].copy()
         # shadow on the ground: the same model squeezed flat along the sun
-        fl = [dict(q, v=np.asarray(q["v"]) * [1, 0, 1] + np.maximum(np.asarray(q["v"])[:, 1:2], 0) * [.44, 0, .10], mat=2, col=(1, 1, 1, 1), tex=None) for q in parts]; s.fb.clear(0, 0, 0, 0); s.go(fl, 0); g = np.frombuffer(s.fb.read(components=4, dtype="f4"), "f4").reshape(H, W, 4)[::-1, :, 3]
+        fl = [dict(q, v=np.asarray(q["v"]) * [1, 0, 1] + np.maximum(np.asarray(q["v"])[:, 1:2], 0) * (s.fx * .44 + s.fz * .10), mat=2, col=(1, 1, 1, 1), tex=None, ix=high(q)) for q in parts]; s.fb.clear(0, 0, 0, 0); s.go(fl, 0); g = np.frombuffer(s.fb.read(components=4, dtype="f4"), "f4").reshape(H, W, 4)[::-1, :, 3]
         g = gf((g > 0).astype("f4"), s.ss * .7) * ground; al = a[..., 3]; o = al + g * (1 - al); rgb = a[..., :3].clip(0, 1) * al[..., None] + np.array([.10, .11, .17]) * (g * (1 - al))[..., None]
         k = s.ss; pm = np.dstack([rgb, o]).reshape(s.h, k, s.w, k, 4).mean((1, 3)); rgb = pm[..., :3] / np.maximum(pm[..., 3:], 1e-4); return np.dstack([rgb, pm[..., 3]])

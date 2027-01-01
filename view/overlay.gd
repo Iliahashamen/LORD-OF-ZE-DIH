@@ -20,11 +20,12 @@ func _ready() -> void:
 func _on_fx(kind: String, p: Vector2, d: Dictionary) -> void:
 	if kind == "income" and floats.size() < 40:         # what a treasure held
 		var c: Color = {"gold": Color(1, 0.84, 0.36), "food": Color(0.93, 0.72, 0.45), "wood": Color(0.80, 0.62, 0.42), "stone": Color(0.85, 0.88, 0.92)}[d.res]
-		floats.append({"p": p + Vector2(0, 16 * floats.size() % 3), "text": "+%d" % d.n, "col": c, "t": 0.0})
+		floats.append({"p": Iso.to(p) + Vector2(0, -float(d.get("up", 0.0)) + 16 * floats.size() % 3), "text": "+%d" % d.n, "col": c, "t": 0.0})
 	elif kind == "stuck":
+		p = Iso.to(p)
 		if stuck.size() > 90:
 			stuck.pop_front()
-		stuck.append({"p": p, "a": (p - d.from).angle(), "t": 0.0})
+		stuck.append({"p": p, "a": (p - Iso.to(d.from)).angle(), "t": 0.0})
 
 
 func _process(dt: float) -> void:
@@ -47,15 +48,16 @@ func _arrow(p: Vector2, ang: float, len: float, a: float) -> void:
 
 func _draw() -> void:
 	var sim: Sim = battle.sim
-	var view: Rect2 = battle.cam.rect().grow(80.0)
 	for s: Dictionary in stuck:
 		_arrow(s.p, s.a * 0.35 + (PI / 2.0) * 0.65, 13.0, clampf((6.0 - s.t), 0.0, 1.0))
 	for s: Dictionary in sim.shots:
 		var k: float = clampf((s.t + battle.alpha * Defs.TICK) / s.dur, 0.0, 1.0)
-		var dist: float = s.a.distance_to(s.b)
+		var a: Vector2 = Iso.to(s.a) - Vector2(0, s.get("h", 24.0))
+		var b: Vector2 = Iso.to(s.b) - Vector2(0, 26.0 if s.bld != null else 0.0)
+		var dist := a.distance_to(b)
 		var arc := dist * (0.17 if s.kind != "bolt" else 0.32)
-		var p: Vector2 = s.a.lerp(s.b, k) - Vector2(0, sin(k * PI) * arc)
-		var v: Vector2 = (s.b - s.a) - Vector2(0, cos(k * PI) * PI * arc)
+		var p: Vector2 = a.lerp(b, k) - Vector2(0, sin(k * PI) * arc)
+		var v: Vector2 = (b - a) - Vector2(0, cos(k * PI) * PI * arc)
 		if s.kind == "bolt":
 			draw_set_transform(p, v.angle())
 			var at: Array = _bolt.at[0]
@@ -75,39 +77,38 @@ func _draw() -> void:
 			_arrow(p, v.angle(), 15.0 if s.kind == "arrow" else 26.0, 1.0)
 	for id: int in sim.squads:
 		var s: Sim.Squad = sim.squads[id]
-		if s.units.is_empty() or sim.reserves.has(id) or s.team == 1 and battle.unseen(s.units[0]):
+		if s.units.is_empty() or s.team == 1 and battle.unseen(s.units[0]):
 			continue
 		var on: bool = battle.sel.has(id) or battle.hover_sq == id or battle.focus_sq == id
 		if s.size0 > 1:
 			var u := s.units[0]
-			var p := u.prev.lerp(u.pos, battle.alpha)
-			if view.has_point(p):
+			var p := Iso.to(u.prev.lerp(u.pos, battle.alpha))
+			if battle.sees(u.pos):
 				var sz: Vector2 = _pen[s.team].sz * 0.62
 				draw_texture_rect(_pen[s.team].tex, Rect2(p + Vector2(4, -30 - sz.y), sz), false, Color(1, 1, 1, 0.95))
 		for u in s.units:
 			var f := u.hp / u.max_hp
-			if (on and (f < 0.995 or s.size0 == 1) or f < 0.995 and s.combat > 0.0) and view.has_point(u.pos):
-				var p := u.prev.lerp(u.pos, battle.alpha)
+			if (on and (f < 0.995 or s.size0 == 1) or f < 0.995 and s.combat > 0.0) and battle.sees(u.pos):
+				var p := Iso.to(u.prev.lerp(u.pos, battle.alpha))
 				var big: float = Defs.UNITS[u.kind].get("scale", 1.0)
 				_bar(p + Vector2(0, (-50.0 if big < 1.5 else -72.0) * big), 22.0 * big, f, u.team)
 	for b: Sim.Bld in sim.buildings.values():
-		if not view.has_point(b.pos) or b.hp <= 0.0 or b.team == 1 and not sim.is_seen(b.pos):
+		if not battle.sees(b.pos, 160.0) or b.hp <= 0.0 or b.team == 1 and not sim.is_seen(b.pos):
 			continue
-		var w: float = Defs.BUILDINGS[b.kind].w
-		var top := b.pos + Vector2(0, -minf(150.0, Sprites.building(Defs.sprite_of(b.kind)).f.y) - 8.0)
+		var w := Iso.half(b.kind) * 1.3
+		var top := Iso.to(b.pos) + Vector2(0, -minf(150.0, Sprites.building(Defs.sprite_of(b.kind)).f.y) - 8.0)
 		if b.progress < 1.0:
 			_bar(top, w * 0.6, b.progress, 2)
+		elif not b.paid_up.is_empty():
+			_bar(top, w * 0.6, b.work, 2)
 		elif b.hp < b.max_hp * 0.995 or battle.hover_b == b.id:
 			_bar(top, w * 0.6, b.hp / b.max_hp, b.team)
 		if not b.queue.is_empty():
 			_bar(top + Vector2(0, -9), w * 0.5, b.train_t, 2)
 	for id: String in Defs.PLACES:                       # what can still be found, once it has been seen
 		var o: Dictionary = Defs.PLACES[id]
-		if view.has_point(o.pos) and sim.is_seen(o.pos) and (not sim.found.has(id) or o.kind == "rich" and not _built_on(o)):
-			_sign(o.pos + Vector2(0, -78 + (0.0 if Game.settings.reduced_motion else 4.0 * sin(Time.get_ticks_msec() * 0.003 + o.pos.x))), UiTheme.place_icon(o))
-	for l: Array in sim.loot:
-		if view.has_point(l[2]) and sim.is_seen(l[2]):
-			_sign(l[2] + Vector2(0, -74 + (0.0 if Game.settings.reduced_motion else 5.0 * sin(Time.get_ticks_msec() * 0.004 + l[2].x))), UiTheme.icon("bo_" + str(l[1])))
+		if battle.sees(o.pos) and sim.is_seen(o.pos) and (not sim.found.has(id) or o.kind == "rich" and not _built_on(o)):
+			_sign(Iso.to(o.pos) + Vector2(0, -78 + (0.0 if Game.settings.reduced_motion else 4.0 * sin(Time.get_ticks_msec() * 0.003 + o.pos.x))), UiTheme.place_icon(o))
 	for f: Dictionary in floats:
 		var p: Vector2 = f.p - Vector2(0, f.t * 26.0)
 		var a := clampf((1.6 - f.t) * 2.0, 0.0, 1.0)
@@ -119,9 +120,11 @@ func _draw() -> void:
 	if battle.mode == "place":
 		var i := Sprites.building(Defs.BUILDINGS[battle.place_kind].sprite)
 		var ok: bool = battle.ghost_err == ""
-		draw_texture_rect(i.tex, Rect2(battle.ghost_pos - i.f, i.sz), false, Color(0.65, 1.0, 0.65, 0.72) if ok else Color(1.0, 0.45, 0.40, 0.72))
+		draw_texture_rect(i.tex, Rect2(Iso.to(battle.ghost_pos) - i.f, i.sz), false, Color(0.65, 1.0, 0.65, 0.72) if ok else Color(1.0, 0.45, 0.40, 0.72))
 		var d: Dictionary = Defs.BUILDINGS[battle.place_kind]
-		draw_rect(Rect2(battle.ghost_pos - Vector2(d.w, d.h) * 0.5, Vector2(d.w, d.h)), Color(0.4, 1.0, 0.4, 0.8) if ok else Color(1.0, 0.3, 0.25, 0.8), false, 2.0)
+		var q := Iso.plot(battle.ghost_pos, d.w, d.h)
+		q.append(q[0])
+		draw_polyline(q, Color(0.4, 1.0, 0.4, 0.8) if ok else Color(1.0, 0.3, 0.25, 0.8), 2.5, true)
 
 
 func _built_on(o: Dictionary) -> bool:

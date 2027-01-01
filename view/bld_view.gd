@@ -1,10 +1,10 @@
 class_name BldView
 extends Sprite2D
-## A building. While under construction it rises out of the ground behind a scaffold.
+## A building. It rises out of the ground by magic, in a cloud of gold sparks.
 
 var b: Sim.Bld
 var info: Dictionary
-var scaffold: Sprite2D
+var dust: GoldDust
 var _name := ""
 var _tier := -1
 var _prog := -1.0
@@ -13,12 +13,20 @@ var _prog := -1.0
 func setup(bld: Sim.Bld) -> void:
 	b = bld
 	centered = false
-	region_enabled = true
-	position = b.pos
+	position = Iso.to(b.pos)
 	sync()
 
 
 func sync() -> void:
+	var magic: bool = Game.battle.sim.busy(b) if Game.battle != null else false
+	if magic and dust == null:
+		dust = GoldDust.new()
+		dust.scale = Vector2.ONE / scale
+		dust.wide = Iso.half(b.kind) * 0.95
+		dust.tall = minf(150.0, info.f.y if info.has("f") else 100.0)
+		add_child(dust)
+	if dust != null:
+		dust.on = magic
 	if b.tier == _tier and b.progress == _prog:
 		return
 	_tier = b.tier
@@ -30,18 +38,7 @@ func sync() -> void:
 		_name = n
 		info = Sprites.building(n)
 		Sprites.put(self, info)
-		region_rect = Rect2(Vector2.ZERO, info.tex.get_size())
 	rise(b.progress)
-	if b.progress < 1.0 and scaffold == null:
-		scaffold = Sprite2D.new()
-		var s := Sprites.building("scaffold")
-		Sprites.put(scaffold, s, Defs.BUILDINGS[b.kind].w / 110.0 * info.k)        # it hangs on this sprite, which is scaled itself
-		add_child(scaffold)
-	elif b.progress >= 1.0 and scaffold != null:
-		scaffold.queue_free()
-		scaffold = null
-	if b.kind == "market":
-		self_modulate = Color(1.18, 1.18, 1.2)
 
 
 var _puff := randf()
@@ -55,16 +52,17 @@ func _process(dt: float) -> void:
 	if _puff <= 0.0:
 		_puff = randf_range(0.30, 0.55) / info.smoke.size()
 		var s: Array = info.smoke[randi() % info.smoke.size()]
-		Bus.fx.emit("chimney", position + Vector2(s[0], s[1]), {"size": 34.0 if info.smoke.size() > 2 else 20.0})
+		Game.battle.fx.show_at("chimney", position + Vector2(s[0], s[1]), {"size": 34.0 if info.smoke.size() > 2 else 20.0})
 
 
 func rise(p: float) -> void:
-	var sz: Vector2 = info.tex.get_size()
 	if p >= 1.0:
-		if region_rect.size.y != sz.y:
-			region_rect = Rect2(Vector2.ZERO, sz)
-			offset = -info.f * info.k
+		material = null
 		return
-	var h: float = sz.y * (0.16 + 0.84 * p)
-	region_rect = Rect2(0, 0, sz.x, h)
-	offset = Vector2(-info.f.x * info.k, sz.y - h - info.f.y * info.k)
+	if material == null:
+		var m := ShaderMaterial.new()
+		m.shader = load("res://view/rise.gdshader")
+		m.set_shader_parameter("half_w", Iso.half(b.kind) * 1.06)
+		m.set_shader_parameter("zoom", scale)
+		material = m
+	(material as ShaderMaterial).set_shader_parameter("sunk", (1.0 - p) * (info.f.y * 0.92))

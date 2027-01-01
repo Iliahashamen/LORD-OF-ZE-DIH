@@ -44,13 +44,6 @@ def cursed(big=False):
     return o + coins((0, 0, .8), 14, .7, 7)
 
 
-def move_icon():
-    """Two arrows around a little house: carry it over."""
-    from PIL import ImageDraw
-    im = Image.open(UI + "b_house.png").convert("RGBA").resize((288, 288), Image.LANCZOS); W = Image.new("RGBA", (512, 512)); W.alpha_composite(im, (112, 60)); g = ImageDraw.Draw(W)
-    P = [(20, 420), (120, 340), (120, 385), (392, 385), (392, 340), (492, 420), (392, 500), (392, 455), (120, 455), (120, 500)]; g.polygon(P, fill=(20, 15, 10, 255)); c = np.mean(P, 0); g.polygon([tuple(c + (np.array(p) - c) * (.93, .72)) for p in P], fill=(236, 190, 92, 255)); W.resize((128, 128), Image.LANCZOS).save(UI + "move.png")
-
-
 if __name__ == "__main__":
     test = "--test" in sys.argv; j = json.load(open(B + "buildings.json")); T = []
     for n, f, ppu in (("magnet", magnet, 27), ("drum", drum, 27), ("bottle", bottle, 28), ("cursed", cursed, 28)):
@@ -59,7 +52,7 @@ if __name__ == "__main__":
         r = render.Renderer(400, 400, 160, (200, 290), ss=3, pitch=24.); q = r.draw(f(True), 0.); a = q[..., 3]; ys, xs = np.where(a > .02); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1; s = max(y1 - y0, x1 - x0); I = Image.new("RGBA", (s + 24, s + 24)); body = Image.fromarray((q[y0:y1, x0:x1] * 255).clip(0, 255).astype("u1")); I.paste(body, ((s + 24 - body.width) // 2, (s + 24 - body.height) // 2))
         al = np.asarray(I)[..., 3].astype("f4") / 255; e = np.clip(gf(al, 4.5) * 3.2, 0, 1); O = np.zeros((*al.shape, 4), "u1"); O[..., :3] = (18, 14, 10); O[..., 3] = (e * 255).astype("u1"); O = Image.fromarray(O); O.alpha_composite(I); O = O.resize((128, 128), Image.LANCZOS); T.append(O)
         if not test: O.save(UI + f"bo_{n}.png")
-    if not test: json.dump(j, open(B + "buildings.json", "w"), separators=(",", ":")); move_icon(); T.append(Image.open(UI + "move.png"))
+    if not test: json.dump(j, open(B + "buildings.json", "w"), separators=(",", ":"))
     S = Image.new("RGB", (sum(t.width + 12 for t in T), 190), (190, 200, 214)); x = 0
     for t in T: S.paste(t, (x, 180 - t.height), t); x += t.width + 12
     S.save("/tmp/look/loot.png")

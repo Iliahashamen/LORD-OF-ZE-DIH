@@ -23,7 +23,8 @@ func _draw() -> void:
 	var y := size.y - h if lip_bottom else 0.0
 	var x := 0.0
 	while x < size.x:
-		draw_texture_rect(t, Rect2(x, y, 128, h), false)
+		var w := minf(128.0, size.x - x)
+		draw_texture_rect_region(t, Rect2(x, y, w, h), Rect2(0, 0, t.get_width() * w / 128.0, t.get_height()))
 		x += 128.0
 	# soft shadow under the lip, on the stone and on the world
 	for i in 5:

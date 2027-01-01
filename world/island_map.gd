@@ -686,29 +686,6 @@ func open_card(id: String) -> void:
 	if total > 0:
 		var done := ds.filter(func(q: Array) -> bool: return q[1]).size() if ds.size() > 0 else int(info(id).get("done", total if st == "taken" else 0))
 		_card_v.add_child(UiTheme.label("isl_districts", 17, UiTheme.GOLD_DIM if st == "locked" else UiTheme.GOLD, HORIZONTAL_ALIGNMENT_LEFT, [done, total]))
-		var box := VBoxContainer.new()
-		box.add_theme_constant_override("separation", 1)
-		_card_v.add_child(box)
-		var first := true
-		for q: Array in ds:
-			var r := HBoxContainer.new()
-			r.add_theme_constant_override("separation", 8)
-			var tick := Control.new()
-			tick.custom_minimum_size = Vector2(24, 24)
-			tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var next: bool = not q[1] and first and st == "open"
-			first = first and q[1]
-			tick.draw.connect(func() -> void:
-				tick.draw_style_box(UiTheme.slot_box(0.0), Rect2(1, 1, 22, 22))
-				if q[1]:
-					tick.draw_texture_rect(UiTheme.icon("check"), Rect2(3, 3, 18, 18), false)
-				elif next:
-					tick.draw_texture_rect(UiTheme.icon("sword"), Rect2(4, 4, 16, 16), false))
-			r.add_child(tick)
-			var l := UiTheme.label(q[0], 17, UiTheme.GOOD if q[1] else UiTheme.GOLD_HI if next else UiTheme.TEXT if st == "open" else UiTheme.MUTED)
-			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			r.add_child(l)
-			box.add_child(r)
 	if st == "taken" and float(info(id).get("income", 0)) > 0.0:
 		var g := HBoxContainer.new()
 		g.add_theme_constant_override("separation", 8)

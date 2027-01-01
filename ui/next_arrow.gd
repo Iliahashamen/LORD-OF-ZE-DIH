@@ -1,6 +1,6 @@
 class_name NextArrow
 extends Control
-## Gold arrow at the edge of the screen toward the current district. A click moves the camera there.
+## Gold arrow at the edge of the screen toward the current district, once it has been found. A click moves the camera there.
 
 const R := 24.0
 var _name := ""
@@ -19,9 +19,11 @@ func _init() -> void:
 
 ## Where to go next in world px, or INF while the player still has to build up.
 static func target(sim: Object) -> Vector2:
-	if sim == null or sim.state != "play" or sim.objective()[0] in ["obj_build", "obj_school", "obj_army"]:
+	if sim == null or sim.state != "play" or sim.objective()[0] in ["obj_build", "obj_school", "obj_army", "obj_find"]:
 		return Vector2.INF
-	var d: String = sim.current_district()
+	var d: String = sim.goal_district()
+	if not sim.district_seen(d):
+		return Vector2.INF
 	if d == "townhall":
 		return Defs.GATE_POS if sim.gate_hp > 0.0 else Defs.HALL_POS
 	return Defs.DISTRICTS[d].pos if d != "" else Vector2.INF
@@ -30,11 +32,11 @@ static func target(sim: Object) -> Vector2:
 ## free: the part of the interface with nothing on it, in interface units.  s: interface scale.
 func aim(b: Node, free: Rect2, s: float, name_key: String) -> void:
 	var t := target(b.sim)
-	var on: bool = t != Vector2.INF and not b.cam.free_rect().grow(-30.0).has_point(t)
+	var on: bool = t != Vector2.INF and not b.cam.free_rect().grow(-30.0).has_point(Iso.to(t))
 	visible = on
 	if not on:
 		return
-	var p: Vector2 = b.get_canvas_transform() * t / s
+	var p: Vector2 = b.to_screen(t) / s
 	var c := free.get_center()
 	var v := p - c
 	var h := free.size * 0.5 - Vector2(R, R)

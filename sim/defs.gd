@@ -8,9 +8,7 @@ const START_RES := {"gold": 320, "food": 120, "wood": 190, "stone": 90}
 ## size: soldiers per squad. r: body radius. siege: multiplier against buildings.
 ## kb: knockback strength. pop: population used by the squad.
 const UNITS := {
-	# DYSON and the builders. The first one is ILLYOS; the others look just like him.
 	"dyson": {"team": 0, "sprite": "dyson", "size": 1, "hp": 900, "atk": 46, "armor": 9, "range": 0, "speed": 96, "cd": 1.1, "r": 13, "kb": 30, "siege": 0.8, "hero": true, "scale": 1.18},
-	"v_builder": {"team": 0, "sprite": "illyos", "size": 1, "hp": 300, "atk": 6, "armor": 2, "range": 0, "speed": 96, "cd": 1.4, "r": 9, "worker": true, "cost": {"gold": 60, "food": 30}, "time": 10.0, "pop": 0},
 	# Human squads
 	"footmen": {"team": 0, "sprite": "swordsman", "size": 12, "hp": 95, "atk": 13, "armor": 3, "range": 0, "speed": 82, "cd": 1.1, "r": 9, "cost": {"gold": 80, "food": 45}, "time": 13.0, "pop": 12},
 	"archers": {"team": 0, "sprite": "archer", "size": 10, "hp": 62, "atk": 14, "armor": 1, "range": 330, "speed": 82, "cd": 1.7, "r": 9, "cost": {"gold": 100, "food": 40, "wood": 25}, "time": 15.0, "pop": 10},
@@ -44,33 +42,33 @@ const UNITS := {
 ## w,h: footprint in px (centered on the building's base point). Production is per 10 s by tier.
 ## unlock: district that must be captured first.
 const BUILDINGS := {
-	"camp": {"sprite": "camp", "w": 170, "h": 90, "hp": 8000, "radius": 680, "pop": 40, "prod": {"gold": [10, 15, 20], "food": [5, 7, 9], "wood": [5, 7, 9], "stone": [3, 5, 7]}, "trains": ["v_builder"], "cost": {"gold": 200, "wood": 150, "stone": 100}, "shoot": {"atk": 24, "range": 360, "cd": 0.9}},
-	"house": {"sprite": "house", "w": 96, "h": 64, "hp": 700, "radius": 0, "cost": {"gold": 60, "wood": 40}, "time": 7.0, "pop": 14},
-	"goldmine": {"works": "gold", "sprite": "goldmine", "w": 116, "h": 70, "hp": 900, "radius": 150, "cost": {"gold": 90, "wood": 60}, "time": 9.0, "prod": {"gold": [13, 22, 34]}},
-	"farm": {"works": "food", "sprite": "farm", "w": 190, "h": 110, "hp": 700, "radius": 160, "cost": {"gold": 70, "wood": 30}, "time": 7.0, "prod": {"food": [14, 23, 34]}},
-	"lumberyard": {"works": "wood", "sprite": "lumberyard", "w": 120, "h": 74, "hp": 700, "radius": 160, "cost": {"gold": 65, "wood": 20}, "time": 7.0, "prod": {"wood": [13, 21, 30]}},
-	"quarry": {"works": "stone", "sprite": "quarry", "w": 110, "h": 74, "hp": 900, "radius": 160, "cost": {"gold": 80, "wood": 40}, "time": 8.0, "prod": {"stone": [10, 17, 25]}},
-	"barracks": {"sprite": "barracks", "w": 150, "h": 84, "hp": 1400, "radius": 0, "cost": {"gold": 120, "wood": 70, "stone": 30}, "time": 11.0, "trains": ["footmen", "pikemen"]},
-	"archery": {"sprite": "archery", "w": 130, "h": 78, "hp": 1100, "radius": 0, "cost": {"gold": 120, "wood": 90}, "time": 11.0, "trains": ["archers"]},
-	"tower": {"sprite": "tower", "w": 62, "h": 46, "hp": 1300, "radius": 330, "cost": {"gold": 90, "wood": 30, "stone": 60}, "time": 9.0, "unlock": "farms", "shoot": {"atk": 26, "range": 330, "cd": 1.1}},
-	"siegeyard": {"from": 1, "sprite": "siegeyard", "w": 150, "h": 84, "hp": 1300, "radius": 0, "cost": {"gold": 180, "wood": 110, "stone": 70}, "time": 13.0, "trains": ["knights", "catapult"]},
-	"smithy": {"sprite": "smithy", "w": 124, "h": 76, "hp": 1100, "radius": 0, "cost": {"gold": 160, "wood": 60, "stone": 60}, "time": 11.0, "unlock": "market", "smith": true},
-	"humanhall": {"sprite": "humanhall", "w": 250, "h": 130, "hp": 6000, "radius": 700, "pop": 100, "prod": {"gold": [20, 30, 42]}, "trains": ["v_builder", "footmen", "archers", "pikemen", "knights", "catapult"], "cost": {"gold": 350, "wood": 200, "stone": 200}, "shoot": {"atk": 30, "range": 380, "cd": 0.8}},
-	"market": {"sprite": "orc_market", "w": 180, "h": 100, "hp": 2000, "radius": 0, "cost": {"gold": 220, "wood": 80, "stone": 60}, "prod": {"gold": [10, 18, 28]}, "pop": 20},
+	"camp": {"sprite": "camp", "w": 130, "h": 130, "hp": 8000, "radius": 680, "pop": 40, "prod": {"gold": [10, 15, 20], "food": [5, 7, 9], "wood": [5, 7, 9], "stone": [3, 5, 7]}, "cost": {"gold": 200, "wood": 150, "stone": 100}, "shoot": {"atk": 24, "range": 360, "cd": 0.9}},
+	"house": {"sprite": "house", "w": 78, "h": 78, "hp": 700, "radius": 0, "cost": {"gold": 60, "wood": 40}, "time": 10.0, "pop": 14},
+	"goldmine": {"works": "gold", "sprite": "goldmine", "w": 92, "h": 92, "hp": 900, "radius": 150, "cost": {"gold": 90, "wood": 60}, "time": 14.0, "prod": {"gold": [13, 22, 34]}},
+	"farm": {"works": "food", "sprite": "farm", "w": 140, "h": 140, "hp": 700, "radius": 160, "cost": {"gold": 70, "wood": 30}, "time": 10.0, "prod": {"food": [14, 23, 34]}},
+	"lumberyard": {"works": "wood", "sprite": "lumberyard", "w": 96, "h": 96, "hp": 700, "radius": 160, "cost": {"gold": 65, "wood": 20}, "time": 10.0, "prod": {"wood": [13, 21, 30]}},
+	"quarry": {"works": "stone", "sprite": "quarry", "w": 92, "h": 92, "hp": 900, "radius": 160, "cost": {"gold": 80, "wood": 40}, "time": 12.0, "prod": {"stone": [10, 17, 25]}},
+	"barracks": {"sprite": "barracks", "w": 116, "h": 116, "hp": 1400, "radius": 0, "cost": {"gold": 120, "wood": 70, "stone": 30}, "time": 16.0, "trains": ["footmen", "pikemen"]},
+	"archery": {"sprite": "archery", "w": 104, "h": 104, "hp": 1100, "radius": 0, "cost": {"gold": 120, "wood": 90}, "time": 16.0, "trains": ["archers"]},
+	"tower": {"sprite": "tower", "w": 54, "h": 54, "hp": 1300, "radius": 330, "cost": {"gold": 90, "wood": 30, "stone": 60}, "time": 14.0, "unlock": "farms", "shoot": {"atk": 26, "range": 330, "cd": 1.1}},
+	"siegeyard": {"from": 1, "sprite": "siegeyard", "w": 118, "h": 118, "hp": 1300, "radius": 0, "cost": {"gold": 180, "wood": 110, "stone": 70}, "time": 20.0, "trains": ["knights", "catapult"]},
+	"smithy": {"sprite": "smithy", "w": 100, "h": 100, "hp": 1100, "radius": 0, "cost": {"gold": 160, "wood": 60, "stone": 60}, "time": 16.0, "unlock": "market", "smith": true},
+	"humanhall": {"sprite": "humanhall", "w": 190, "h": 190, "hp": 6000, "radius": 700, "pop": 100, "prod": {"gold": [20, 30, 42]}, "trains": ["footmen", "archers", "pikemen", "knights"], "cost": {"gold": 350, "wood": 200, "stone": 200}, "shoot": {"atk": 30, "range": 380, "cd": 0.8}},
+	"market": {"sprite": "market", "w": 140, "h": 140, "hp": 2000, "radius": 0, "cost": {"gold": 220, "wood": 80, "stone": 60}, "prod": {"gold": [10, 18, 28]}, "pop": 20},
 	# Orc-held buildings (never placeable)
-	"orc_mine": {"sprite": "orc_mine", "w": 116, "h": 70, "hp": 900, "radius": 0, "enemy": true, "works": "gold"},
-	"orc_lumber": {"sprite": "orc_lumber", "w": 120, "h": 74, "hp": 700, "radius": 0, "enemy": true, "works": "wood"},
-	"orc_quarry": {"sprite": "orc_quarry", "w": 110, "h": 74, "hp": 900, "radius": 0, "enemy": true, "works": "stone"},
-	"orc_farmhouse": {"works": "food", "sprite": "orc_farmhouse", "w": 150, "h": 86, "hp": 1500, "radius": 0, "enemy": true, "becomes": "farm"},
-	"orc_mill": {"works": "food", "sprite": "orc_mill", "w": 130, "h": 80, "hp": 1300, "radius": 0, "enemy": true, "becomes": "farm"},
-	"orc_barracks": {"sprite": "orc_barracks", "w": 150, "h": 84, "hp": 1800, "radius": 0, "enemy": true, "becomes": "barracks"},
-	"cy_forge": {"sprite": "cy_forge", "w": 160, "h": 90, "hp": 2600, "radius": 0, "enemy": true, "becomes": "smithy"},
-	"cy_hut": {"sprite": "cy_hut", "w": 100, "h": 56, "hp": 900, "radius": 0, "enemy": true},
-	"orc_market": {"sprite": "orc_market", "w": 180, "h": 100, "hp": 2000, "radius": 0, "enemy": true, "becomes": "market"},
-	"orc_hut": {"sprite": "orc_hut", "w": 92, "h": 60, "hp": 600, "radius": 0, "enemy": true},
-	"orc_tower": {"sprite": "orc_tower", "w": 62, "h": 46, "hp": 1000, "radius": 0, "enemy": true, "shoot": {"atk": 16, "range": 300, "cd": 1.6}},
+	"orc_mine": {"sprite": "orc_mine", "w": 92, "h": 92, "hp": 900, "radius": 0, "enemy": true, "works": "gold"},
+	"orc_lumber": {"sprite": "orc_lumber", "w": 96, "h": 96, "hp": 700, "radius": 0, "enemy": true, "works": "wood"},
+	"orc_quarry": {"sprite": "orc_quarry", "w": 92, "h": 92, "hp": 900, "radius": 0, "enemy": true, "works": "stone"},
+	"orc_farmhouse": {"works": "food", "sprite": "orc_farmhouse", "w": 118, "h": 118, "hp": 1500, "radius": 0, "enemy": true, "becomes": "farm"},
+	"orc_mill": {"works": "food", "sprite": "orc_mill", "w": 104, "h": 104, "hp": 1300, "radius": 0, "enemy": true, "becomes": "farm"},
+	"orc_barracks": {"sprite": "orc_barracks", "w": 116, "h": 116, "hp": 1800, "radius": 0, "enemy": true, "becomes": "barracks"},
+	"cy_forge": {"sprite": "cy_forge", "w": 126, "h": 126, "hp": 2600, "radius": 0, "enemy": true, "becomes": "smithy"},
+	"cy_hut": {"sprite": "cy_hut", "w": 76, "h": 76, "hp": 900, "radius": 0, "enemy": true},
+	"orc_market": {"sprite": "orc_market", "w": 140, "h": 140, "hp": 2000, "radius": 0, "enemy": true, "becomes": "market"},
+	"orc_hut": {"sprite": "orc_hut", "w": 76, "h": 76, "hp": 600, "radius": 0, "enemy": true},
+	"orc_tower": {"sprite": "orc_tower", "w": 54, "h": 54, "hp": 1000, "radius": 0, "enemy": true, "shoot": {"atk": 16, "range": 300, "cd": 1.6}},
 	"gate": {"sprite": "gate", "w": 192, "h": 60, "hp": 5000, "radius": 0, "enemy": true},
-	"orchall": {"sprite": "orchall", "w": 250, "h": 130, "hp": 13000, "radius": 0, "enemy": true},
+	"orchall": {"sprite": "orchall", "w": 190, "h": 190, "hp": 13000, "radius": 0, "enemy": true},
 }
 const BUILD_ORDER := ["house", "goldmine", "farm", "lumberyard", "quarry", "barracks", "archery", "tower", "siegeyard", "smithy"]
 const MAX_TIER := 3
@@ -144,7 +142,9 @@ const LOOT_R := 58.0
 const RICH := 2.0                  # a resource building on a rich spot brings this many times as much
 const RICH_R := 150.0              # how far from the spot it may stand
 const FOG := 64.0                  # size of one square of the dark map
-const SIGHT := 470.0               # how far men see
+const SIGHT := 590.0               # how far men see
+const WATCH := 380.0               # how near an enemy must be before our idle men go for him
+const ALARM := 1000.0              # raiders this near are met by every squad that stands idle
 const CITIZEN_NAMES := ["BORIS", "MOTYA", "ZHORIK", "LYOVA", "SCHMULIK", "GENA", "TOLIK", "FIMA", "YASHA", "KUZYA", "VITALIK", "SEMYON"]
 
 
@@ -153,9 +153,9 @@ const CITIZEN_NAMES := ["BORIS", "MOTYA", "ZHORIK", "LYOVA", "SCHMULIK", "GENA",
 ## tribute: gold per 10 s that a taken town sends to every later battle.
 const TOWNS := {
 	"rizhon": {
-		"rev": 2, "far": 1.5, "map": Vector2(8000, 8000), "camp": Vector2(4000, 7438), "hall": Vector2(4000, 640), "gate": Vector2(4000, 1500), "wall_x": [1090.0, 6910.0],
+		"rev": 3, "far": 1.5, "map": Vector2(8000, 8000), "camp": Vector2(4000, 7438), "hall": Vector2(4000, 640), "gate": Vector2(4000, 1500), "wall_x": [1090.0, 6910.0],
 		"rivers": [{"y": 6150.0, "bend": 60.0, "fords": [1820.0, 4000.0, 6180.0]}, {"y": 4050.0, "bend": 70.0, "fords": [1515.0, 4000.0, 6485.0]}], "thaw": 0.0, "tribute": 10, "might": 1.0,
-		"start": ["footmen"], "march": [],
+		"start": ["footmen"],
 		"boss": "zazi", "order": ["farms", "market", "townhall"],
 		"districts": {
 			"farms": {"order": 0, "pos": Vector2(2303, 5111), "radius": 620, "capture_r": 150, "hold": 50.0,
@@ -195,8 +195,8 @@ const TOWNS := {
 			"market": [Vector2(5404, 2815), Vector2(4000, 3747), Vector2(6666, 3586)],
 			"townhall": [Vector2(4000, 1750), Vector2(2182, 1741), Vector2(5939, 1701)]}},
 	"amsterdam": {
-		"start": ["footmen", "archers"], "march": ["footmen", "archers"], "folk": "goblin",
-		"rev": 2, "far": 1.4, "map": Vector2(9200, 9200), "camp": Vector2(2600, 8560), "hall": Vector2(5600, 700), "gate": Vector2(5600, 1560), "wall_x": [1150.0, 8050.0],
+		"start": ["footmen", "archers", "footmen", "archers"], "folk": "goblin",
+		"rev": 3, "far": 1.4, "map": Vector2(9200, 9200), "camp": Vector2(2600, 8560), "hall": Vector2(5600, 700), "gate": Vector2(5600, 1560), "wall_x": [1150.0, 8050.0],
 		"rivers": [{"y": 7050.0, "bend": 55.0, "fords": [1700.0, 4500.0, 7500.0]}, {"y": 5000.0, "bend": 65.0, "fords": [1500.0, 4600.0, 7700.0]}, {"y": 3080.0, "bend": 50.0, "fords": [2200.0, 5400.0, 7500.0]}], "thaw": 1.0, "tribute": 16, "might": 1.4,
 		"skins": {"gate": "g_gate", "gate_broken": "g_gate_broken", "wall": "g_wall", "walltower": "g_walltower", "orchall": "g_hall", "orc_tower": "g_tower", "orc_hut": "g_hut", "orc_farmhouse": "g_farm", "orc_mill": "g_mill", "orc_market": "g_market", "orc_barracks": "g_barracks", "orc_mine": "g_mine", "orc_lumber": "g_lumber", "orc_quarry": "g_quarry"},
 		"boss": "john", "order": ["farms", "farms2", "market", "armybase", "townhall"],
@@ -253,7 +253,7 @@ const TOWNS := {
 			"armybase": [Vector2(6300, 2000), Vector2(3600, 2700), Vector2(8300, 1950)],
 			"townhall": [Vector2(5600, 1850), Vector2(3400, 1950), Vector2(7300, 1900)]}},
 	"bomboklat": {
-		"start": ["footmen", "archers", "pikemen", "knights"], "march": ["footmen", "archers"],
+		"start": ["footmen", "archers", "pikemen", "knights", "footmen", "archers"],
 		"map": Vector2(3840, 5760), "camp": Vector2(1150, 5220), "hall": Vector2(2350, 700), "gate": Vector2(2350, 1440), "wall_x": [560.0, 3280.0],
 		"rivers": [{"y": 4060.0, "bend": 40.0, "fords": [860.0, 1920.0, 2900.0]}, {"y": 2720.0, "bend": 30.0, "fords": [1000.0, 1920.0, 2840.0]}], "thaw": 1.0, "ash": 1.0, "tribute": 22, "might": 1.5,
 		"skins": {"orchall": "cy_hall", "orc_tower": "cy_tower"},
@@ -300,20 +300,16 @@ static func open(d: Dictionary) -> bool:
 	return int(d.get("from", 0)) <= stage_no()
 
 
-## Buildings ILLYOS can put up here.
+## Buildings that can be put up here.
 static func build_list() -> Array:
 	return BUILD_ORDER.filter(func(k: String) -> bool: return open(BUILDINGS[k]))
-
-
-## How many builders may live in this city, ILLYOS included.
-static func builders() -> int:
-	return mini(2 + stage_no(), 3)
 
 
 static func trains(kind: String) -> Array:
 	return BUILDINGS[kind].get("trains", []).filter(func(k: String) -> bool: return open(UNITS[k]))
 
 
+const FOE_NEAR := 430.0          # no building closer than this to a house of the enemy
 const RIVER_H := 100.0
 const FORD_W := 240.0
 const RING := {"income": 0.25, "hero": 0.10}   # RING OF JU, reward of NEW AMSTERDAM

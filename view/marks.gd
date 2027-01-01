@@ -23,14 +23,13 @@ static func _make_ring(r: float, w: float) -> Texture2D:
 
 
 func ring(p: Vector2, r: float, c: Color, fat := false) -> void:
-	draw_texture_rect(_ring_fat if fat else _ring, Rect2(p.x - r, p.y - r * 0.62, r * 2.0, r * 1.24), false, c)
+	draw_texture_rect(_ring_fat if fat else _ring, Rect2(p.x - r, p.y - r, r * 2.0, r * 2.0), false, c)
 
 
 func _draw() -> void:
 	var sim: Sim = battle.sim
-	var view: Rect2 = battle.cam.rect().grow(80.0)
 	for u in sim.units:
-		if not view.has_point(u.pos) or battle.unseen(u):
+		if not battle.sees(u.pos) or battle.unseen(u):
 			continue
 		var p := u.prev.lerp(u.pos, battle.alpha)
 		if u.team == 0 and battle.sel.has(u.sq.id):
@@ -44,12 +43,11 @@ func _draw() -> void:
 	for id: int in [battle.sel_building, battle.hover_b]:
 		var b: Sim.Bld = sim.buildings.get(id)
 		if b != null:
-			ring(b.pos + Vector2(0, 6), Defs.BUILDINGS[b.kind].w * 0.62, Color(0.35, 0.68, 1.0, 0.9) if b.team == 0 else Color(1.0, 0.25, 0.18, 0.9), true)
+			ring(b.pos, (Defs.BUILDINGS[b.kind].w + Defs.BUILDINGS[b.kind].h) * 0.36, Color(0.35, 0.68, 1.0, 0.9) if b.team == 0 else Color(1.0, 0.25, 0.18, 0.9), true)
 	for m: Dictionary in battle.markers:
-		var k: float = 1.0 - m.t / 0.6
-		ring(m.pos, 10.0 + 18.0 * (1.0 - k), Color(m.col, k))
+		_target(m)
 	var d := sim.current_district()
-	if d != "" and d != "townhall" and sim.state == "play":
+	if d != "" and d != "townhall" and sim.district_seen(d) and sim.state == "play":
 		var def: Dictionary = Defs.DISTRICTS[d]
 		var c := Color(0.95, 0.80, 0.42, 0.5) if sim.stage[d] == 0 else Color(0.35, 0.68, 1.0, 0.6)
 		ring(def.pos, def.capture_r + 60.0, c, true)
@@ -59,10 +57,8 @@ func _draw() -> void:
 			var pts := PackedVector2Array()
 			for i in int(48 * part) + 2:
 				var a := -PI / 2.0 + TAU * part * float(i) / (int(48 * part) + 1)
-				pts.append(def.pos + Vector2(cos(a) * r, sin(a) * r * 0.62))
+				pts.append(def.pos + Vector2(cos(a) * r, sin(a) * r))
 			draw_polyline(pts, Color(0.45, 0.72, 1.0, 0.9), 5.0, true)
-	if battle.mode != "place" and battle.hud.cards.dragging >= 0:
-		_territory(sim)
 	if battle.mode == "place":
 		var need: String = Defs.BUILDINGS[battle.place_kind].get("works", "")
 		for id: String in Defs.PLACES:                    # rich ground for this very building
@@ -72,20 +68,28 @@ func _draw() -> void:
 		for b: Sim.Bld in sim.buildings.values():
 			if b.team == 0:
 				draw_rect(b.rect(8.0), Color(0.9, 0.4, 0.3, 0.14))
-		_territory(sim)
+		for b: Sim.Bld in sim.buildings.values():          # too close to the enemy
+			if b.team == 1 and sim.is_seen(b.pos) and battle.sees(b.pos, 600.0):
+				draw_circle(b.pos, Defs.FOE_NEAR, Color(0.95, 0.20, 0.12, 0.10))
+				draw_arc(b.pos, Defs.FOE_NEAR, 0.0, TAU, 72, Color(0.95, 0.25, 0.15, 0.30), 3.0, true)
 		var kd: Dictionary = Defs.BUILDINGS[battle.place_kind]
 		if kd.radius > 0:
 			ring(battle.ghost_pos, kd.radius, Color(1.0, 0.86, 0.45, 0.55), true)
 
 
-## Where building and deployment are allowed.
-func _territory(sim: Sim) -> void:
-	for b: Sim.Bld in sim.buildings.values():
-		if b.team == 0 and b.kind in ["camp", "humanhall", "tower"] and b.progress >= 1.0:
-			_area(b.pos, Defs.BUILDINGS[b.kind].radius)
-	for q: String in sim.captured:
-		_area(Defs.DISTRICTS[q].pos, Defs.DISTRICTS[q].radius)
-
-
-func _area(p: Vector2, r: float) -> void:
-	draw_arc(p, r, 0.0, TAU, 96, Color(0.40, 0.70, 1.0, 0.55), 3.0, true)
+## Where the men were sent: a bright disc, waves that run together on the point and four arrows that point at it.
+func _target(m: Dictionary) -> void:
+	var t: float = m.t
+	var k := clampf((battle.MARK - t) / 0.45, 0.0, 1.0)
+	var c: Color = m.col
+	draw_circle(m.pos, 46.0, Color(c, 0.26 * k))
+	ring(m.pos, 52.0, Color(0.02, 0.04, 0.08, 0.55 * k), true)
+	ring(m.pos, 50.0, Color(c.lightened(0.25), k))
+	var wave := 0.0 if Game.settings.reduced_motion else fmod(t * 1.6, 1.0)
+	ring(m.pos, lerpf(92.0, 46.0, wave), Color(c.lightened(0.35), k * wave), true)
+	for i in 4:
+		var d := Vector2.from_angle(PI * 0.25 + i * PI * 0.5)
+		var n := d.orthogonal()
+		var at: Vector2 = m.pos + d * (34.0 + 12.0 * (1.0 - wave))
+		draw_colored_polygon(PackedVector2Array([at - d * 21.0, at + n * 12.0, at - n * 12.0]), Color(1, 1, 1, 0.92 * k))
+	draw_circle(m.pos, 6.0, Color(1, 1, 1, k))

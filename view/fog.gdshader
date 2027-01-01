@@ -6,6 +6,8 @@ uniform sampler2D cloud : filter_linear_mipmap, repeat_enable;
 uniform float mix_t = 1.0;
 uniform vec2 cells = vec2(104.0, 150.0);
 uniform vec2 map_size = vec2(3200.0, 4600.0);
+uniform vec2 land = vec2(3200.0, 4600.0);
+uniform float wide = 0.0;              // it also covers the frame around the land
 
 vec2 look(vec2 uv) {
 	vec2 q = 0.62 / cells;
@@ -17,9 +19,10 @@ vec2 look(vec2 uv) {
 }
 
 void fragment() {
-	vec2 p = UV * map_size;
+	vec2 p = UV * (map_size + 2.0 * wide) - wide;
+	vec2 uv = clamp(p, vec2(40.0), land - 40.0) / map_size;      // the frame is as dark as the land next to it
 	vec2 n = texture(cloud, p / 1500.0).rg - 0.45;
-	vec2 v = look(UV + n * 0.9 / cells);
+	vec2 v = look(uv + n * 0.9 / cells);
 	float seen = smoothstep(0.25, 0.85, v.x + n.x * 0.25);
 	float eye = smoothstep(0.15, 0.9, v.y);
 	float puff = texture(cloud, p / 900.0 + 0.3).r;

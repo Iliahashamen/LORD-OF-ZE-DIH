@@ -83,7 +83,7 @@ func _sane(s: Object) -> void:
 			bad = "%s inside a solid cell at %s" % [u.kind, u.pos]
 		elif u.hp > u.max_hp + 0.01:
 			bad = "%s has more than full health" % u.kind
-		elif not s.squads.has(u.sq.id) or s.reserves.has(u.sq.id):
+		elif not s.squads.has(u.sq.id):
 			bad = "%s on the field without a squad" % u.kind
 	for k: String in Defs.RES:
 		if s.res[k] < 0:
@@ -145,7 +145,7 @@ func test_place_rules() -> void:
 	eq(s.place_error("house", c), "err_place", "on the camp")
 	eq(s.place_error("house", Defs.DISTRICTS.farms.pos), "err_dark", "in the dark")
 	s.seen.fill(255)
-	eq(s.place_error("house", Defs.DISTRICTS.farms.pos), "err_territory", "in orc land")
+	eq(s.place_error("house", Defs.DISTRICTS.farms.pos), "err_foe", "in orc land")
 	eq(s.place_error("house", c + Vector2(0, -250)), "err_place", "on the main road")
 	eq(s.place_error("house", c + Vector2(-300, -100)), "", "free ground")
 	eq(s.build_block("tower"), "err_locked", "tower before the Farms")
@@ -159,9 +159,9 @@ func test_place_rules() -> void:
 	eq(s.buildings.size(), n, "overlapping house refused")
 	eq(s.res.gold, 8940, "refused house costs nothing")
 	s.captured = ["farms", "market"]
-	eq(s.place_error("tower", Defs.GATE_POS + Vector2(100, -60)), "err_territory", "behind the closed wall")
+	eq(s.place_error("tower", Defs.GATE_POS + Vector2(100, -60)), "err_foe", "behind the closed wall")
 	var foe: Object = s._spawn_squad("grunts", 1, c + Vector2(-300, 60))
-	eq(s.place_error("house", foe.center), "err_place", "on top of the enemy")
+	ok(s.place_error("house", foe.center) in ["err_foe", "err_place"], "on top of the enemy")
 
 
 func test_no_money() -> void:
@@ -181,86 +181,75 @@ func test_no_money() -> void:
 	ok(s.res.gold >= 90 and s.res.wood >= 60, "a broke player recovers enough for a mine, has %d gold %d wood" % [s.res.gold, s.res.wood])
 
 
-func test_builder() -> void:
+## The blessing of ILLYOS: everything starts when it is ordered, all at the same time, and nobody has to be there.
+func test_magic() -> void:
 	var s := rich()
-	s.cmd({"t": "place", "kind": "house", "pos": Defs.CAMP_POS + Vector2(-300, -100)})
+	peace(s)
+	for i in 4:
+		s.cmd({"t": "place", "kind": ["house", "goldmine", "farm", "house"][i], "pos": Defs.CAMP_POS + [Vector2(-300, -100), Vector2(300, -100), Vector2(-330, 130), Vector2(360, 130)][i]})
+	run(s, 2.0)
+	var mine: Array = s.buildings.values().filter(func(b: Object) -> bool: return b.team == 0 and b.kind != "camp")
+	eq(mine.size(), 4, "four sites")
+	ok(mine.all(func(b: Object) -> bool: return b.progress > 0.1 and s.busy(b)), "all of them grow at once")
+	run(s, 20.0)
+	ok(mine.all(func(b: Object) -> bool: return b.progress == 1.0 and not s.busy(b)), "and are finished")
+	eq(s.pop_cap, 68, "houses give room")
+	# upgrades take time, can be called off and do not stop the work
+	var mine1 := bld(s, "goldmine")
+	var income: int = s.income.gold
+	var gold: int = s.res.gold
+	var cost: Dictionary = s.upgrade_cost(mine1.id)
+	s.cmd({"t": "upgrade", "b": mine1.id})
+	s.step()
+	eq([mine1.tier, s.res.gold], [0, gold - cost.gold], "paid at once, not there at once")
+	eq(s.upgrade_block(mine1.id), "err_busy", "one after the other")
+	eq(s.income.gold, income, "it goes on earning")
+	s.cmd({"t": "cancel_upgrade", "b": mine1.id})
+	s.step()
+	eq(s.res.gold, gold, "called off: all money back")
+	s.cmd({"t": "upgrade", "b": mine1.id})
 	run(s, 3.0)
-	kill(s, func(u: Object) -> bool: return u.kind == "v_builder")
-	run(s, 1.0)
+	round_trip(s, "half way through an upgrade")
+	run(s, 30.0)
+	eq(mine1.tier, 1, "upgraded")
+	ok(s.income.gold > income, "and brings more")
+	# repairs: only when asked, for a little gold
 	var camp := bld(s, "camp")
-	eq(s.builders(), 0, "ILLYOS is gone")
-	for k: String in s.res:
-		s.res[k] = 0.0
-	eq(s.train_block(camp.id, "v_builder"), "", "a player without money or builders still gets one")
-	s.cmd({"t": "train", "b": camp.id, "kind": "v_builder"})
-	run(s, 0.1)
-	eq(s.train_block(camp.id, "v_builder"), "err_gold", "but the second one costs money")
-	run(s, 45.0)
-	eq(s.builders(), 1, "the new builder is there")
-	ok(s.reserves.is_empty(), "and does not wait on the cards")
-	eq(bld(s, "house").progress, 1.0, "he finishes the house by himself")
-	eq(s.pop_cap, 54, "house gives room")
+	eq(s.repair_cost(camp.id), {}, "nothing to repair")
 	camp.hp = camp.max_hp * 0.4
-	run(s, 60.0)
-	ok(camp.hp > camp.max_hp * 0.95, "builder repairs the camp")
+	run(s, 20.0)
+	ok(camp.hp < camp.max_hp * 0.45, "nothing mends by itself")
+	gold = s.res.gold
+	var price: int = s.repair_cost(camp.id).gold
+	s.cmd({"t": "repair", "b": camp.id})
+	s.cmd({"t": "repair", "b": camp.id})
+	s.step()
+	eq(s.res.gold, gold - price, "paid once")
+	run(s, 20.0)
+	eq(camp.hp, camp.max_hp, "whole again")
 
 
-func test_more_builders() -> void:
-	for t: Array in [["rizhon", 2], ["amsterdam", 3]]:
-		var s: Object = load("res://sim/sim.gd").new("normal", {}, t[0])
-		for k: String in Defs.RES:
-			s.res[k] = 9000
-		var camp := bld(s, "camp")
-		var pop: int = s.pop
-		for i in 4:
-			s.cmd({"t": "train", "b": camp.id, "kind": "v_builder"})
-		run(s, 40.0)
-		eq(s.builders(), t[1], "builders in " + t[0])
-		eq(s.train_block(camp.id, "v_builder"), "err_builders", "no more in " + t[0])
-		eq(s.pop, pop, "they take no soldier's bed")
-		var mine: Array = s.squads.values().filter(func(q: Object) -> bool: return q.kind == "v_builder")
-		eq(mine.filter(func(q: Object) -> bool: return q.nick == "illyos").size(), 1, "only the first is ILLYOS")
-		# orders from the player do not reach them
-		s.cmd({"t": "move", "ids": mine.map(func(q: Object) -> int: return q.id), "pos": Defs.CAMP_POS + Vector2(0, -900)})
-		run(s, 2.0)
-		ok(mine.all(func(q: Object) -> bool: return q.units[0].pos.distance_to(Defs.CAMP_POS) < 500.0), "builders stay")
-		# two sites: they spread; one site: they work together and it goes faster
-		s.cmd({"t": "place", "kind": "house", "pos": Defs.CAMP_POS + Vector2(-300, -100)})
-		s.cmd({"t": "place", "kind": "house", "pos": Defs.CAMP_POS + Vector2(300, -100)})
-		run(s, 0.2)
-		var at := {}
-		for q: Object in mine:
-			at[q.tgt_b] = true
-		eq(at.size(), 2, "both sites get a builder")
-		run(s, 30.0)
-		var one: float = tick_to_build(s, Vector2(-300, -240))
-		while mine.size() > 1:
-			var q: Object = mine.pop_back()
-			kill(s, func(u: Object) -> bool: return u.sq == q)
-		run(s, 1.0)
-		var two: float = tick_to_build(s, Vector2(300, -240))
-		ok(one < two * 0.85, "together they are faster: %.1f and %.1f s" % [one, two])
-	Defs.use_town("rizhon")
+## Build wherever our men have been, but not beside the enemy.
+func test_build_anywhere() -> void:
+	var s := rich()
+	var far := Defs.CAMP_POS + Vector2(-1700, -500)
+	var p := Vector2.INF
+	for i in 200:
+		var q: Vector2 = ((far + Vector2(i % 20, i / 20) * 40.0) / 8.0).round() * 8.0
+		s._light(s.seen, q, 500.0)
+		if s.place_error("house", q) == "":
+			p = q
+			break
+	ok(p != Vector2.INF, "a house far from the camp")
+	s.seen.fill(0)
+	eq(s.place_error("house", p), "err_dark", "but not in the dark")
+	s.seen.fill(255)
+	var t: Object = s.buildings.values().filter(func(b: Object) -> bool: return b.team == 1 and b.kind == "orc_hut")[0]
+	eq(s.place_error("tower", t.pos + Vector2(0, 200)), "err_foe", "nor beside an orc hut")
+	eq(s.place_error("house", Defs.HALL_POS + Vector2(0, 250)), "err_foe", "nor behind the wall")
 
 
-func tick_to_build(s: Object, at: Vector2) -> float:
-	s.cmd({"t": "place", "kind": "barracks", "pos": Defs.CAMP_POS + at})
-	run(s, 0.1)
-	var b: Object = null
-	for q: Object in s.buildings.values():
-		if q.kind == "barracks" and q.progress < 1.0:
-			b = q
-	if b == null:
-		ok(false, "barracks placed")
-		return 0.0
-	var t := 0.0
-	while b.progress < 1.0 and t < 60.0:
-		run(s, 0.5)
-		t += 0.5
-	return t
-
-
-func test_train_deploy() -> void:
+func test_train() -> void:
 	var s := rich()
 	var b := built(s, "barracks", Defs.CAMP_POS + Vector2(-300, -100))
 	s.cmd({"t": "train", "b": b.id, "kind": "footmen"})
@@ -274,19 +263,14 @@ func test_train_deploy() -> void:
 	s.step()
 	eq(s.res.gold, 9000, "cancel gives the price back")
 	eq(s.pop, 12, "population is free again")
+	var before: int = s.squads.size()
 	s.cmd({"t": "train", "b": b.id, "kind": "footmen"})
 	s.cmd({"t": "upgrade", "b": b.id})
-	ok(run(s, 12.0, func() -> bool: return not s.reserves.is_empty()), "trained while upgraded")
-	var id: int = s.reserves[0]
-	s.cmd({"t": "deploy", "ids": [id], "pos": Defs.DISTRICTS.farms.pos})
-	s.step()
-	eq(s.reserves.size(), 1, "no deploying into orc land")
-	s.cmd({"t": "attack_move", "ids": [id], "pos": Defs.DISTRICTS.farms.pos})
-	s.step()
-	eq(s.squads[id].order, "idle", "reserves take no orders")
-	s.cmd({"t": "deploy", "ids": [id], "pos": Defs.CAMP_POS + Vector2(0, -200)})
-	s.step()
-	eq(s.units.filter(func(u: Object) -> bool: return u.sq.id == id).size(), 12, "squad on the field")
+	ok(run(s, 16.0, func() -> bool: return s.squads.size() > before), "trained while upgraded")
+	var q: Object = s.squads.values()[-1]
+	eq(s.units.filter(func(u: Object) -> bool: return u.sq == q).size(), 12, "the squad is on the field")
+	ok(q.goal.distance_to(b.pos) < 260.0, "right beside its barracks, %d away" % int(q.goal.distance_to(b.pos)))
+	s.cmd({"t": "cancel_upgrade", "b": b.id})
 	s.cmd({"t": "train", "b": b.id, "kind": "footmen"})
 	s.step()
 	var gold: int = s.res.gold
@@ -308,12 +292,11 @@ func test_population() -> void:
 	eq(b.queue.size(), 2, "40 places hold three squads of twelve")
 	eq(s.train_block(b.id, "footmen"), "err_pop", "full")
 	run(s, 42.0)
-	s.cmd({"t": "deploy", "ids": s.reserves.duplicate(), "pos": Vector2(100, 100)})
-	s.step()
-	eq(s.reserves.size(), 0, "deploy all never fails, even with a bad point")
-	for q: Object in s.squads.values():
-		if q.team == 0:
-			ok(s.in_territory(q.center), "%s deployed at home" % q.kind)
+	var at: Array = s.squads.values().filter(func(q: Object) -> bool: return q.kind == "footmen").map(func(q: Object) -> Vector2: return q.goal)
+	eq(at.size(), 3, "three squads")
+	for i in 3:
+		for j in i:
+			ok(at[i].distance_to(at[j]) > 70.0, "each has its own place")
 	kill(s, func(u: Object) -> bool: return u.kind == "footmen")
 	s.step()
 	eq(s.pop, 0, "the dead free their places")
@@ -353,7 +336,7 @@ func test_move_building() -> void:
 	m.progress = 1.0
 	m.hp = m.max_hp
 	s.cmd({"t": "upgrade", "b": m.id})
-	run(s, 1.0)
+	run(s, 12.0)
 	eq(m.tier, 1, "second tier")
 	var gold: int = s.prod(m.id).gold
 	var old: Vector2 = m.pos
@@ -379,7 +362,7 @@ func test_move_building() -> void:
 	ok(not s.solid(s.cell(old)), "the old place is free")
 	ok(s.res.gold >= had.gold, "moving is free")
 	round_trip(s, "moving house")
-	ok(run(s, 60.0, func() -> bool: return n.progress >= 1.0), "the builder finishes it")
+	ok(run(s, 60.0, func() -> bool: return n.progress >= 1.0), "it rises again")
 	eq(s.prod(n.id).gold, gold, "and it earns as before")
 	ok(n.hp >= n.max_hp * 0.98, "whole again, no flames")
 	ok(s.squads.has(ids[0]) and s.squads[ids[0]].units.size() == 12, "nobody was buried")
@@ -391,7 +374,7 @@ func test_move_building() -> void:
 	ok(bld(s, "goldmine") == null and absi(int(s.res.gold) - g0 - 45) <= 2, "demolished and paid back")
 
 
-## Treasures: they lie where one can walk, out of sight; soldiers open them, builders do not; they work for their time only.
+## Treasures: they lie where one can walk, out of sight; soldiers open them by walking there; they work for their time only.
 func test_treasures() -> void:
 	for t: String in ["rizhon", "amsterdam"]:
 		var s: Object = load("res://sim/sim.gd").new("normal", {}, t)
@@ -408,10 +391,6 @@ func test_treasures() -> void:
 	var gold: int = s.income.gold
 	var p: Vector2 = s.free_near(Defs.CAMP_POS + Vector2(-1500, -300))
 	s.loot = [[7001, "magnet", p]]
-	var il: Object = s.squads.values().filter(func(q: Object) -> bool: return q.kind == "v_builder")[0]
-	il.units[0].pos = p
-	run(s, 1.5)
-	ok(not s.boosts.has("magnet"), "a builder has no time for treasures")
 	var ids := army(s, ["footmen"], p + Vector2(300, 0))
 	s.cmd({"t": "move", "ids": ids, "pos": p})
 	ok(run(s, 15.0, func() -> bool: return s.boosts.has("magnet")), "soldiers pick it up by walking there")
@@ -460,7 +439,7 @@ func test_arrive_and_rest() -> void:
 	peace(s)
 	var ids := army(s, ["footmen", "archers", "pikemen", "knights", "footmen", "catapult"], Defs.CAMP_POS + Vector2(0, -330))
 	for q: Object in s.squads.values():
-		if q.team == 0 and not Defs.UNITS[q.kind].get("worker", false) and not ids.has(q.id):
+		if q.team == 0 and not ids.has(q.id):
 			ids.append(q.id)
 	for goal: Vector2 in [Vector2(4000, 5672), Vector2(2303, 5061), Vector2(2103, 5811), Vector2(3515, 4629)]:
 		s.cmd({"t": "move", "ids": ids, "pos": goal})
@@ -495,6 +474,28 @@ func test_idle_answers_archers() -> void:
 	var foe: Object = s._spawn_squad("bone_archers", 1, s.squads[id].center + Vector2(0, -330))
 	run(s, 25.0, func() -> bool: return foe.units.is_empty())
 	ok(foe.units.size() < 8, "idle footmen charge the archers that shoot them (%d left)" % foe.units.size())
+
+
+func test_raid_is_met() -> void:
+	var s := game()
+	peace(s)
+	var post := Defs.CAMP_POS + Vector2(-60, -330)
+	var ids := army(s, ["footmen", "archers"], post)
+	kill(s, func(u: Object) -> bool: return u.team == 0 and not ids.has(u.sq.id))
+	var scout: Object = s._spawn_squad("footmen", 0, post + Vector2(-150, 0))
+	scout.from = 999
+	run(s, 1.0)
+	var home: Vector2 = s.squads[ids[0]].center
+	built(s, "goldmine", Defs.CAMP_POS + Vector2(380, 160))
+	var raid: Object = s._spawn_squad("grunts", 1, Defs.CAMP_POS + Vector2(520, 160))
+	raid.raid = true
+	run(s, 2.0)
+	ok(s.squads[ids[0]].alarm and not scout.alarm, "the squads see the raid, a man sent out does not care")
+	ok(run(s, 40.0, func() -> bool: return raid.units.is_empty()), "the raid is beaten without an order (%d left)" % raid.units.size())
+	run(s, 15.0)
+	ok(s.squads[ids[0]].center.distance_to(home) < 60.0, "back at the post, %d away" % s.squads[ids[0]].center.distance_to(home))
+	var mine: float = bld(s, "goldmine").hp / bld(s, "goldmine").max_hp
+	ok(mine > 0.6, "the mine stands, %.2f" % mine)
 
 
 func test_archers_keep_distance() -> void:
@@ -618,18 +619,16 @@ func test_town_hall_and_after() -> void:
 	var hall := bld(s, "humanhall")
 	kill(s, func(u: Object) -> bool: return u.kind == "knights")      # room for new men
 	s._recount()
+	var had: Array = s.squads.keys()
 	for k: String in ["footmen", "archers"]:
 		s.cmd({"t": "train", "b": hall.id, "kind": k})
-	kill(s, func(u: Object) -> bool: return u.kind in ["dyson", "v_builder"])
+	kill(s, func(u: Object) -> bool: return u.kind == "dyson")
 	s.cmd({"t": "place", "kind": "house", "pos": Defs.HALL_POS + Vector2(-330, 200)})
 	run(s, 60.0)
-	eq(s.reserves.size(), 2, "the human hall trains")
-	s.cmd({"t": "train", "b": hall.id, "kind": "v_builder"})
-	s.cmd({"t": "deploy", "ids": s.reserves.duplicate(), "pos": Defs.HALL_POS + Vector2(0, 230)})
+	eq(s.squads.values().filter(func(q: Object) -> bool: return q.team == 0 and q.goal.distance_to(hall.pos) < 420.0 and q.units.size() >= 10 and not had.has(q.id)).size(), 2, "the human hall trains")
 	s.cmd({"t": "yablaka"})
 	s.cmd({"t": "roar"})
 	run(s, 120.0)
-	eq(s.reserves.size(), 0, "deployed at the hall")
 	ok(squad(s, "dyson") != null, "Dyson is back")
 	eq(bld(s, "house").progress, 1.0, "free play goes on building")
 	eq(s.items.yablaka, 1, "yablaka used")
@@ -676,9 +675,9 @@ func test_start() -> void:
 	var s := game()
 	var mine: Array = s.squads.values().filter(func(q: Object) -> bool: return q.team == 0).map(func(q: Object) -> String: return q.kind)
 	mine.sort()
-	eq(mine, ["dyson", "footmen", "v_builder"], "DYSON, twelve footmen and ILLYOS")
+	eq(mine, ["dyson", "footmen"], "DYSON and twelve footmen")
 	eq(squad(s, "footmen").units.size(), 12, "twelve")
-	eq(Defs.trains("humanhall"), ["v_builder", "footmen", "archers"], "only footmen and archers in RIZHON")
+	eq(Defs.trains("humanhall"), ["footmen", "archers"], "only footmen and archers in RIZHON")
 	ok(not Defs.build_list().has("siegeyard"), "no war yard yet")
 	for k: String in ["goldmine", "lumberyard", "quarry"]:
 		var c: Dictionary = Defs.BUILDINGS[k].cost
@@ -722,14 +721,14 @@ func test_places() -> void:
 		ok(not s.solid(s.cell(s.free_near(o.pos))) and s.free_near(o.pos).distance_to(o.pos) < 60.0, id + " can be stood on")
 		ok(not s.grid.get_id_path(s.cell(Defs.CAMP_POS + Vector2(0, -220)), s.cell(s.free_near(o.pos))).is_empty(), id + " can be reached")
 	s.seen.fill(255)
-	eq(s.place_error("goldmine", Defs.PLACES.goldhill.pos), "err_territory", "guarded")
+	eq(s.place_error("goldmine", Defs.PLACES.goldhill.pos), "err_foe", "guarded")
 	kill(s, func(u: Object) -> bool: return u.team == 1)
 	var p: Vector2 = Defs.PLACES.goldhill.pos
 	army(s, ["footmen"], p)
 	run(s, 2.0)
 	ok(s.found.has("goldhill"), "claimed")
 	eq(s.place_error("goldmine", s.free_near(p)), "", "a mine may stand here")
-	eq(s.place_error("house", s.free_near(p)), "err_territory", "a house may not")
+	eq(s.place_error("house", s.free_near(p)), "", "and so may a house")
 	s.cmd({"t": "place", "kind": "goldmine", "pos": p})
 	s.step()
 	var m := bld(s, "goldmine")
@@ -758,7 +757,6 @@ func script_step(s: Object, i: int) -> void:
 		var b := bld(s, "barracks")
 		if b != null:
 			s.cmd({"t": "train", "b": b.id, "kind": "footmen"})
-		s.cmd({"t": "deploy", "ids": s.reserves.duplicate(), "pos": Defs.CAMP_POS + Vector2(0, -200)})
 	if i % 700 == 600:
 		var ids: Array = []
 		for q: Object in s.squads.values():
@@ -787,7 +785,7 @@ func round_trip(s: Object, what: String) -> void:
 	var d: Dictionary = JSON.parse_string(JSON.stringify(s.snapshot()))
 	var r: Object = load("res://sim/sim.gd").new("casual", d)
 	eq(r.state_hash(), s.state_hash(), what + ": same state after loading")
-	eq([r.res, r.pop, r.pop_cap, r.income, r.reserves, r.difficulty], [s.res, s.pop, s.pop_cap, s.income, s.reserves, s.difficulty], what + ": books")
+	eq([r.res, r.pop, r.pop_cap, r.income, r.difficulty], [s.res, s.pop, s.pop_cap, s.income, s.difficulty], what + ": books")
 	var first := -1
 	for i in 600:
 		s.step()
@@ -803,7 +801,7 @@ func test_save_load() -> void:
 		script_step(s, i)
 		s.step()
 	s.cmd({"t": "train", "b": bld(s, "barracks").id, "kind": "footmen"})
-	round_trip(s, "queue, reserves and march")
+	round_trip(s, "queue and march")
 	for i in range(1300, 2300):
 		script_step(s, i)
 		s.step()
@@ -867,7 +865,7 @@ func test_random_orders() -> void:
 				12: s.cmd({"t": ["cancel_train", "upgrade", "demolish"][r.randi() % 3], "b": bid})
 				13: s.cmd({"t": "learn", "node": Defs.TREE.keys()[r.randi() % 9]}); s.cmd({"t": "gear", "id": Defs.GEAR.keys()[r.randi() % 4]})
 				14: s.cmd({"t": ["roar", "yablaka"][r.randi() % 2]})
-				15: s.cmd({"t": "deploy", "ids": s.reserves.duplicate(), "pos": p})
+				15: s.cmd({"t": ["repair", "cancel_upgrade"][r.randi() % 2], "b": bid})
 		s.step()
 		if i % 40 == 0:
 			_sane(s)
@@ -881,7 +879,7 @@ func test_second_town() -> void:
 	var s: Object = load("res://sim/sim.gd").new("normal", {}, "amsterdam", c)
 	eq(s.town, "amsterdam", "town")
 	eq(s.level, 5, "level carried")
-	eq(s.reserves.size(), 2, "two squads march along")
+	eq(s.squads.values().filter(func(q: Object) -> bool: return q.team == 0).size(), 5, "DYSON and four squads")
 	ok(s.income.gold >= 10, "RIZHON pays tribute")
 	eq(s.current_district(), "farms", "first district")
 	# Every garrison and yard can be reached from the camp through the gate or the bridges.

@@ -3,6 +3,7 @@ extends Node2D
 
 const CLICK_SLOP := 7.0
 const DOUBLE := 0.35
+const MARK := 1.5              # seconds that the place of an order stays marked
 
 var sim: Sim
 var cam: CameraRig
@@ -11,7 +12,8 @@ var fx: FxLayer
 var minimap_tex: Texture2D
 var sel: Array[int] = []
 var sel_building := -1
-var sel_builder := -1         # the builder whose arc is open
+var build_open := false       # the pictures of all buildings are on the screen
+var ring_on := false          # the circle of choices around the selected squads is open
 var move_id := -1             # the building that looks for a new place
 var mode := ""
 var place_kind := ""
@@ -29,6 +31,10 @@ var markers: Array = []
 
 var _acc := 0.0
 var _world: Node2D
+var _flat: Node2D
+var _rim: Rim
+var _bridges: Node2D
+var _seen_rect := Rect2()
 var _marks: Node2D
 var _overlay: Node2D
 var _views := {}
@@ -73,7 +79,6 @@ func _ready() -> void:
 	Game.town = sim.town
 	minimap_tex = load("res://assets/terrain/minimap%s.png" % _suffix())
 	cam = CameraRig.new()
-	cam.bounds = Rect2(Vector2.ZERO, Defs.MAP)
 	_build_world()
 	add_child(cam)
 	cam.make_current()
@@ -150,15 +155,21 @@ func _build_world() -> void:
 	m.set_shader_parameter("ash", float(Defs.TOWNS[sim.town].get("ash", 0.0)))
 	m.set_shader_parameter("thaw", float(Defs.TOWNS[sim.town].thaw))
 	g.material = m
-	add_child(g)
+	_flat = _ground_node()
+	_flat.add_child(g)
 	var under := Node2D.new()
 	add_child(under)
+	_bridges = under
+	_rim = Rim.new()
+	_rim.setup(self)
+	add_child(_rim)
+	move_child(_rim, 0)
 	for i in Defs.RIVERS.size():
 		for x: float in Defs.RIVERS[i].fords:
-			_static(under, Sprites.building("bridge"), Vector2(x, MapRizhon.river_y(x, i)))
+			_bridge(Vector2(x, MapRizhon.river_y(x, i)))
 	_marks = preload("res://view/marks.gd").new()
 	_marks.battle = self
-	add_child(_marks)
+	_ground_node().add_child(_marks)
 	_world = Node2D.new()
 	_world.y_sort_enabled = true
 	add_child(_world)
@@ -168,12 +179,23 @@ func _build_world() -> void:
 	fx.shake.connect(cam.shake)
 	fog = FogLayer.new()
 	fog.setup(sim)
-	add_child(fog)
+	_ground_node().add_child(fog)
 	_overlay = preload("res://view/overlay.gd").new()
 	_overlay.battle = self
 	add_child(_overlay)
 	var dec := Sprites.decor()
+	var hills: Array[Vector2] = []
+	var wind := {}
+	for w: Array in [["tree", 0.028, 1.3], ["bush", 0.050, 1.0], ["shroom", 0.022, 0.0]]:
+		wind[w[0]] = ShaderMaterial.new()
+		wind[w[0]].shader = preload("res://view/wind.gdshader")
+		wind[w[0]].set_shader_parameter("lean", w[1])
+		wind[w[0]].set_shader_parameter("leaves", w[2])
 	for d: Array in sim.decor:
+		if d[0] in ["rock_a", "rock_b", "rock_c", "rock_d"]:          # the mountains inside the land are of the same kind as those around it
+			if hills.all(func(h: Vector2) -> bool: return h.distance_to(d[1]) > 105.0):
+				hills.append(d[1])
+			continue
 		var it: Dictionary = dec.items[d[0]]
 		var s := Sprite2D.new()
 		s.texture = dec.tex
@@ -182,22 +204,36 @@ func _build_world() -> void:
 		s.centered = false
 		s.offset = Vector2(-it.foot[0], -it.foot[1]) * dec.k
 		s.scale = Vector2.ONE / dec.k
-		s.position = d[1]
+		s.position = Iso.to(d[1])
 		if d[2] and it.kind != "prop":
 			s.scale.x = -s.scale.x
-		s.visible = false
-		_world.add_child(s)
-		var h := Vector2i(d[1] / 512.0)
-		if not _chunks.has(h):
-			_chunks[h] = []
-		_chunks[h].append(s)
+		s.material = wind.get("shroom" if d[0].begins_with("shroom") else it.kind)
+		_later(s)
+	for i in hills.size():
+		var s := Sprite2D.new()
+		Sprites.put(s, Sprites.building(_rim.names[(i * 7) % 3]), [0.40, 0.52, 0.34, 0.46][i % 4] * (1.0 if sim.town != "amsterdam" else 1.5))
+		s.position = Iso.to(hills[i])
+		if i % 2 == 1:
+			s.scale.x = -s.scale.x
+		_later(s)
 	_build_wall()
+	_world.add_child(IllyosView.new())
 	for d: String in Defs.DISTRICT_ORDER:
 		var f := Sprite2D.new()
 		f.centered = false
-		f.position = Defs.DISTRICTS[d].pos if d != "townhall" else Defs.HALL_POS + Vector2(170, 90)
+		f.position = Iso.to(Defs.DISTRICTS[d].pos if d != "townhall" else Defs.HALL_POS + Vector2(20, 170))
 		_flags[d] = f
 		_world.add_child(f)
+
+
+## Something that stands still: it is only drawn when it is near the screen.
+func _later(s: Sprite2D) -> void:
+	s.visible = false
+	_world.add_child(s)
+	var h := Vector2i((s.position / 512.0).floor())
+	if not _chunks.has(h):
+		_chunks[h] = []
+	_chunks[h].append(s)
 
 
 func _show_chunks() -> void:
@@ -229,33 +265,75 @@ func _suffix() -> String:
 	return "" if sim.town == "rizhon" else "_" + sim.town
 
 
+## Everything inside is laid flat on the ground, in the measures of the map.
+func _ground_node() -> Node2D:
+	var n := Node2D.new()
+	n.transform = Iso.T
+	add_child(n)
+	return n
+
+
+## Is this point of the map on the screen?
+func sees(p: Vector2, more := 80.0) -> bool:
+	return _seen_rect.grow(more).has_point(Iso.to(p))
+
+
 func _static(parent: Node2D, info: Dictionary, p: Vector2) -> Sprite2D:
 	var s := Sprite2D.new()
 	Sprites.put(s, info)
-	s.position = p
+	s.position = Iso.to(p)
 	parent.add_child(s)
 	return s
+
+
+## A long thing that soldiers can stand before and behind: cut into upright strips, each with its own place in the row.
+## run: the direction on the map in which it lies.
+func _strips(info: Dictionary, p: Vector2, run := Vector2.RIGHT, parent: Node2D = _world) -> Node2D:
+	var all := Node2D.new()
+	all.y_sort_enabled = true
+	parent.add_child(all)
+	strips(all, info, p, run)
+	return all
+
+
+static func strips(all: Node2D, info: Dictionary, p: Vector2, run := Vector2.RIGHT) -> void:
+	var o := Iso.to(p)
+	var d := Iso.to(run)
+	var x := 0.0
+	while x < info.sz.x:
+		var w := minf(24.0, info.sz.x - x)
+		var s := Sprite2D.new()
+		s.texture = info.tex
+		s.centered = false
+		s.region_enabled = true
+		s.region_rect = Rect2(x * info.k, 0, w * info.k, info.tex.get_height())
+		s.scale = Vector2.ONE / info.k
+		var sx: float = x + w * 0.5 - info.f.x
+		var sy := sx * d.y / d.x
+		s.position = o + Vector2(x - info.f.x, sy)
+		s.offset = Vector2(0, (-info.f.y - sy) * info.k)
+		all.add_child(s)
+		x += w
+
+
+func _bridge(p: Vector2) -> void:
+	_static(_bridges, Sprites.building("bridge"), p)
 
 
 func _build_wall() -> void:
 	var info := Sprites.building(Defs.skin("wall"))
 	var tw: float = info.tile_w
 	for side in 2:
-		var x := Defs.WALL_X0 if side == 0 else Defs.GATE_POS.x + 90.0
-		var end := Defs.GATE_POS.x - 90.0 if side == 0 else Defs.WALL_X1
-		while x < end:
-			var w := minf(tw, end - x)
-			var s := _static(_world, info, Vector2(x, Defs.WALL_Y))
-			s.region_enabled = true
-			s.region_rect = Rect2(0, 0, w * info.k, info.tex.get_height())
-			x += w
+		var n := int(ceilf(((Defs.GATE_POS.x - 92.0 - Defs.WALL_X0) if side == 0 else (Defs.WALL_X1 - Defs.GATE_POS.x - 92.0)) / tw))
+		for i in n:                       # from the gate outwards, the last piece ends in the rocks
+			_static(_world, info, Vector2(Defs.GATE_POS.x - 92.0 - tw * (i + 0.5) if side == 0 else Defs.GATE_POS.x + 92.0 + tw * (i + 0.5), Defs.WALL_Y))
 	var t := Sprites.building(Defs.skin("walltower"))
 	for side in 2:
 		var x := Defs.WALL_X0 if side == 0 else Defs.WALL_X1
 		for i in int(round((absf(x - Defs.GATE_POS.x) - 440.0) / 300.0)) + 1:
-			_static(_world, t, Vector2(x + (300.0 if side == 0 else -300.0) * i, Defs.WALL_Y + 4.0))
+			_static(_world, t, Vector2(x + (300.0 if side == 0 else -300.0) * i, Defs.WALL_Y + 6.0))
 	if sim.gate_hp <= 0.0:
-		_static(_world, Sprites.building(Defs.skin("gate_broken")), Defs.GATE_POS)
+		_strips(Sprites.building(Defs.skin("gate_broken")), Defs.GATE_POS)
 
 
 # ---------------------------------------------------------------- frame
@@ -272,21 +350,20 @@ func _process(dt: float) -> void:
 	elif sim.state != "lost":
 		sim.flush()         # orders given while paused show at once
 	alpha = clampf(_acc / Defs.TICK, 0.0, 1.0)
+	_seen_rect = cam.rect()
+	_rim.look(_seen_rect)
 	_show_chunks()
 	_sync_units()
 	_sync_buildings()
 	_sync_loot()
 	for i in range(markers.size() - 1, -1, -1):
 		markers[i].t += dt
-		if markers[i].t > 0.6:
+		if markers[i].t > MARK:
 			markers.remove_at(i)
 	for i in range(sel.size() - 1, -1, -1):
 		if not sim.squads.has(sel[i]):
 			sel.remove_at(i)
 			Bus.selection_changed.emit()
-	if sel_builder >= 0 and not sim.squads.has(sel_builder):
-		sel_builder = -1
-		Bus.selection_changed.emit()
 	if mode == "place" and move_id >= 0 and not sim.buildings.has(move_id):
 		cancel_mode()
 	if sel_building >= 0 and not sim.buildings.has(sel_building):
@@ -297,7 +374,7 @@ func _process(dt: float) -> void:
 		Bus.selection_changed.emit()
 	_hover()
 	_marks.queue_redraw()
-	Audio.set_listener(cam.position, cam.rect().size * 0.5)
+	Audio.set_listener(Iso.from(cam.position), _seen_rect.size * Vector2(0.5 / Iso.X, 0.5 / Iso.Y) * 0.7)
 	_update_music(dt)
 	if not paused:
 		_save_t -= dt
@@ -327,7 +404,6 @@ func _sync_units() -> void:
 				v = _pool.pop_back()
 			v.setup(u)
 			_views[u.id] = v
-	var view := cam.rect().grow(120.0)
 	for id: int in _views.keys():
 		var v: UnitView = _views[id]
 		if not v.u.alive and v.u.anim_t >= 12.0 or v.u.alive and not sim.squads.has(v.u.sq.id):
@@ -335,7 +411,7 @@ func _sync_units() -> void:
 			_pool.append(v)
 			_views.erase(id)
 			continue
-		v.visible = view.has_point(v.u.pos) and not unseen(v.u)
+		v.visible = sees(v.u.pos, 120.0) and not unseen(v.u)
 		if v.visible:
 			v.sync(alpha, extra)
 
@@ -394,7 +470,6 @@ func _sync_loot() -> void:
 
 
 func _sync_buildings() -> void:
-	var view := cam.rect().grow(160.0)
 	for id: int in sim.buildings:
 		var o: Sim.Bld = sim.buildings[id]
 		var hot := o.hp < o.max_hp * 0.5 and o.progress >= 1.0 and sim.state != "finale"
@@ -402,7 +477,7 @@ func _sync_buildings() -> void:
 			# repaired houses stop burning, damaged ones burn again after loading
 			if hot:
 				_burning[id] = true
-				fx.spawn("burn_start", o.pos, {"id": id, "w": Defs.BUILDINGS[o.kind].w, "h": Defs.BUILDINGS[o.kind].h})
+				fx.spawn("burn_start", o.pos, {"id": id, "w": Iso.half(o.kind) * 1.7, "h": 60.0})
 			else:
 				_burning.erase(id)
 				fx.spawn("burn_stop", o.pos, {"id": id})
@@ -421,12 +496,12 @@ func _sync_buildings() -> void:
 		if o.team == 1:
 			_blds[id].visible = sim.is_seen(o.pos) or o.kind in ["gate", "orchall"] and sim.state == "finale"
 		if _works.has(id):
-			_works[id].visible = view.has_point(o.pos) and (o.team == 0 or sim.is_visible(o.pos))
+			_works[id].visible = sees(o.pos, 200.0) and (o.team == 0 or sim.is_visible(o.pos))
 	for id: int in _blds.keys():
 		if not sim.buildings.has(id):
 			var v: BldView = _blds[id]
 			if v.b.kind == "gate":
-				_static(_world, Sprites.building(Defs.skin("gate_broken")), Defs.GATE_POS)
+				_strips(Sprites.building(Defs.skin("gate_broken")), Defs.GATE_POS)
 			_blds.erase(id)
 			_burning.erase(id)
 			if _works.has(id):
@@ -475,12 +550,12 @@ func _finale() -> void:
 	cancel_mode()
 	paused = false
 	_drop_input()
-	cam.goal = cam.clamped(Defs.HALL_POS + Vector2(0, -40) - cam.free_offset())
+	cam.goal = cam.clamped(Iso.to(Defs.HALL_POS) + Vector2(0, -90) - cam.free_offset())
 	for i in 12:
 		Bus.fx.emit("dust", Defs.HALL_POS + Vector2(-200 + 36 * i, 90), {})
 	_play("victory")
 	_rise_t = 0.0
-	fx.finale(Defs.HALL_POS, _hall_down, func() -> void:
+	fx.finale(Iso.to(Defs.HALL_POS), _hall_down, func() -> void:
 		_rise_t = -1.0
 		if _hall_rise != null:
 			_hall_rise.queue_free()
@@ -496,7 +571,7 @@ func _hall_down() -> void:
 		if _blds[id].b.kind == "orchall":
 			_blds[id].hide()
 	var r := _static(_world, Sprites.building("rubble"), Defs.HALL_POS)
-	_hall_rise = _static(_world, Sprites.building("humanhall"), Defs.HALL_POS + Vector2(0, 1))
+	_hall_rise = _static(_world, Sprites.building("humanhall"), Defs.HALL_POS + Vector2(1, 1))
 	_hall_rise.region_enabled = true
 	_hall_rise.visible = false
 	get_tree().create_timer(5.8).timeout.connect(r.queue_free)
@@ -508,8 +583,17 @@ func input_blocked() -> bool:
 	return hud != null and hud.has_method("has_dialog") and hud.has_dialog()
 
 
-func to_world(p: Vector2) -> Vector2:
+func to_pic(p: Vector2) -> Vector2:
 	return get_canvas_transform().affine_inverse() * p
+
+
+func to_world(p: Vector2) -> Vector2:
+	return Iso.from(to_pic(p))
+
+
+## Where a point of the map is on the screen.
+func to_screen(p: Vector2) -> Vector2:
+	return get_canvas_transform() * Iso.to(p)
 
 
 func _over_ui(p: Vector2) -> bool:
@@ -545,9 +629,7 @@ func _on_button(e: InputEventMouseButton) -> void:
 	# Ctrl+click is the right click of a Mac; its release counts as right even when Ctrl went up first
 	var right := e.button_index == MOUSE_BUTTON_RIGHT or e.button_index == MOUSE_BUTTON_LEFT and (e.ctrl_pressed and e.pressed or not e.pressed and _rpress != Vector2.INF)
 	if e.button_index == MOUSE_BUTTON_WHEEL_UP or e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-		if e.pressed and hud.wheel(e.position, -1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1):
-			pass
-		elif e.pressed and not _over_ui(e.position):
+		if e.pressed and not _over_ui(e.position):
 			cam.wheel(1.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0, e.factor if e.factor > 0.0 else 1.0)
 	elif e.button_index == MOUSE_BUTTON_MIDDLE:
 		_mdrag = e.pressed
@@ -594,7 +676,7 @@ func _on_motion(e: InputEventMouseMotion) -> void:
 	elif _press != Vector2.INF and mode == "":
 		if _boxing or e.position.distance_to(_press) > CLICK_SLOP:
 			_boxing = true
-			box = Rect2(to_world(_press), to_world(e.position) - to_world(_press))
+			box = Rect2(to_pic(_press), to_pic(e.position) - to_pic(_press))
 
 
 func _on_touch(e: InputEvent) -> void:
@@ -717,11 +799,12 @@ func _snap(p: Vector2) -> Vector2:
 func _unit_at(p: Vector2, team: int, reach := 1.0) -> Sim.Unit:
 	var best: Sim.Unit = null
 	var bd := 1e9
+	var at := Iso.to(p)
 	for u in sim.units:
 		if team >= 0 and u.team != team or unseen(u):
 			continue
 		var big: float = Defs.UNITS[u.kind].get("scale", 1.0)
-		var v := p - (u.pos + Vector2(0, -20.0 * big))
+		var v := at - Iso.to(u.pos) + Vector2(0, 20.0 * big)
 		var d := Vector2(v.x / (17.0 * big * reach), v.y / (28.0 * big * reach)).length_squared()
 		if d < 1.0 and d < bd:
 			bd = d
@@ -731,14 +814,12 @@ func _unit_at(p: Vector2, team: int, reach := 1.0) -> Sim.Unit:
 
 func _building_at(p: Vector2) -> Sim.Bld:
 	var best: Sim.Bld = null
+	var at := Iso.to(p)
 	for b: Sim.Bld in sim.buildings.values():
 		if b.team == 1 and not sim.is_seen(b.pos):
 			continue
 		var i := Sprites.building(Defs.sprite_of(b.kind))
-		var up: float = minf(i.f.y * 0.8, 190.0)
-		var q := b.rect()
-		q = Rect2(q.position.x, b.pos.y - up, q.size.x, up + q.size.y * 0.5)
-		if q.has_point(p) and (best == null or b.pos.y > best.pos.y):
+		if Iso.hits(at, b.pos, b.kind, minf(i.f.y * 0.8, 190.0)) and (best == null or b.pos.x + b.pos.y > best.pos.x + best.pos.y):
 			best = b
 	return best
 
@@ -749,18 +830,12 @@ func _click(p: Vector2, add: bool, touch: bool) -> void:
 	var own := _unit_at(p, 0, reach)
 	var foe := _unit_at(p, 1, reach)
 	var now := Time.get_ticks_msec() / 1000.0
-	if own != null and Defs.UNITS[own.kind].get("worker", false):       # he takes no orders, he asks what to build
-		if foe == null:
-			select_builder(own.sq.id)
-			return
-		own = null
 	if own != null and (foe == null or sel.is_empty()):
 		var id: int = own.sq.id
 		if id == _last_pick and now - _last_click < DOUBLE:
 			var same: Array = []
-			var view := cam.rect()
 			for s: Sim.Squad in sim.squads.values():
-				if s.team == 0 and s.kind == own.kind and not sim.reserves.has(s.id) and view.has_point(s.center):
+				if s.team == 0 and s.kind == own.kind and sees(s.center, 0.0):
 					same.append(s.id)
 			select_squads(same)
 		elif add:
@@ -798,7 +873,7 @@ func _click(p: Vector2, add: bool, touch: bool) -> void:
 func _box_select(q: Rect2, add: bool) -> void:
 	var ids: Array = sel.duplicate() if add else []
 	for u in sim.units:
-		if u.team == 0 and q.has_point(u.pos + Vector2(0, -14)) and not ids.has(u.sq.id):
+		if u.team == 0 and q.has_point(Iso.to(u.pos) + Vector2(0, -14)) and not ids.has(u.sq.id):
 			ids.append(u.sq.id)
 	select_squads(ids)
 
@@ -852,10 +927,9 @@ func _place(p: Vector2, keep: bool) -> void:
 		sel_building = -1
 		did["relocate"] = true
 	else:
-		sim.cmd({"t": "place", "kind": place_kind, "pos": p, "by": sel_builder})
+		sim.cmd({"t": "place", "kind": place_kind, "pos": p})
 	if move_id >= 0 or not keep:
 		cancel_mode()
-		sel_builder = -1
 		Bus.selection_changed.emit()
 
 
@@ -865,7 +939,9 @@ func confirm_place() -> void:
 		_place(ghost_pos, false)
 
 
+## Shows where an order goes. The circle of choices has done its work then.
 func _mark(p: Vector2, c: Color) -> void:
+	ring_on = false
 	markers.append({"pos": p, "col": c, "t": 0.0})
 
 
@@ -890,11 +966,9 @@ func start_move(id: int) -> void:
 
 func _open_place(kind: String) -> void:
 	mode = "place"
+	build_open = false
 	place_kind = kind
 	move_id = -1
-	var v := cam.free_rect()
-	if not sim.in_territory(v.get_center()) and not sim.in_territory(v.position) and not sim.in_territory(v.end):
-		focus(Defs.CAMP_POS if sim.captured.is_empty() else Defs.DISTRICTS[sim.captured[-1]].pos)     # nothing can be built in this view
 	ghost_pos = _snap(to_world(get_viewport_rect().size * Vector2(0.5, 0.4)))
 
 
@@ -933,7 +1007,7 @@ func _stand(t: String, c: Color) -> void:
 func send_one() -> void:
 	for id: int in sel:
 		var s: Sim.Squad = sim.squads.get(id)
-		if s != null and s.from < 0 and s.units.size() > 1:
+		if s != null and s.kind != "dyson" and s.from < 0 and s.units.size() > 1:
 			did["scout"] = true
 			sim.cmd({"t": "split", "id": id})
 			return
@@ -946,7 +1020,7 @@ func sparable() -> int:
 	var best := -1
 	var n := 1
 	for s: Sim.Squad in sim.squads.values():
-		if s.team == 0 and s.from < 0 and not sim.reserves.has(s.id):
+		if s.team == 0 and s.from < 0:
 			var k := s.units.size() + (100 if sel.has(s.id) and s.units.size() > 1 else 0)
 			if k > n:
 				n = k
@@ -997,34 +1071,47 @@ func rejoin() -> void:
 	Bus.sfx.emit("order", Vector2.INF)
 
 
+## DYSON's own gifts need DYSON.
+func hero() -> bool:
+	return sel.any(func(id: int) -> bool: return sim.squads.has(id) and sim.squads[id].kind == "dyson")
+
+
 func roar() -> void:
+	if not hero():
+		Bus.toast.emit("err_hero", [], "warn")
+		return
 	if sim.roar_cd > 0.0:
 		Bus.sfx.emit("error", Vector2.INF)
 	sim.cmd({"t": "roar"})
 
 
 func use_item(n: String) -> void:
+	if not hero():
+		Bus.toast.emit("err_hero", [], "warn")
+		return
 	sim.cmd({"t": n.to_lower()})
 
 
 func select_squads(ids: Array) -> void:
 	sel.clear()
 	for id: int in ids:
-		if sim.squads.has(id) and not sim.reserves.has(id) and not Defs.UNITS[sim.squads[id].kind].get("worker", false):
+		if sim.squads.has(id):
 			sel.append(id)
 	sel_building = -1
-	sel_builder = -1
+	build_open = false
 	focus_sq = -1
-	if not sel.is_empty():
+	ring_on = not sel.is_empty()
+	if ring_on:
 		did["select"] = true
 		Bus.sfx.emit("select", Vector2.INF)
 	Bus.selection_changed.emit()
 
 
 func select_army() -> void:
+	did["army"] = true
 	var ids: Array = []
 	for s: Sim.Squad in sim.squads.values():
-		if s.team == 0 and not Defs.UNITS[s.kind].get("worker", false) and s.from < 0:
+		if s.team == 0 and s.from < 0:
 			ids.append(s.id)
 	select_squads(ids)
 
@@ -1032,41 +1119,22 @@ func select_army() -> void:
 func select_building(id: int) -> void:
 	sel.clear()
 	sel_building = id
-	sel_builder = -1
+	build_open = false
 	focus_sq = -1
 	Bus.sfx.emit("select", Vector2.INF)
 	Bus.selection_changed.emit()
 
 
-func select_builder(id: int) -> void:
+## The Build button and the B key.
+func toggle_build() -> void:
+	var on := not build_open
+	cancel_mode()
 	select_squads([])
-	sel_builder = id
-	did["builder"] = true
+	build_open = on
+	if on:
+		did["build"] = true
 	Bus.sfx.emit("select", Vector2.INF)
 	Bus.selection_changed.emit()
-
-
-## The B key and the hammer of the camp: the nearest builder with nothing to do, or the camp when there is none.
-func pick_builder() -> void:
-	cancel_mode()
-	var best: Sim.Squad = null
-	var bd := INF
-	for s: Sim.Squad in sim.squads.values():
-		if s.kind == "v_builder" and not s.units.is_empty():
-			var d: float = s.center.distance_to(cam.position) + (0.0 if s.order != "build" else 1e5)
-			if d < bd:
-				bd = d
-				best = s
-	if best != null:
-		select_builder(best.id)
-		if not cam.free_rect().grow(-90.0).has_point(best.units[0].pos):
-			focus(best.units[0].pos)
-		return
-	for b: Sim.Bld in sim.buildings.values():
-		if b.kind == "camp" and b.team == 0:
-			select_building(b.id)
-			focus(b.pos)
-			Bus.toast.emit("toast_no_builder", [], "warn")
 
 
 func train(b: int, kind: String) -> void:
@@ -1082,6 +1150,14 @@ func upgrade(b: int) -> void:
 	sim.cmd({"t": "upgrade", "b": b})
 
 
+func cancel_upgrade(b: int) -> void:
+	sim.cmd({"t": "cancel_upgrade", "b": b})
+
+
+func repair(b: int) -> void:
+	sim.cmd({"t": "repair", "b": b})
+
+
 func demolish(b: int) -> void:
 	sim.cmd({"t": "demolish", "b": b})
 
@@ -1094,40 +1170,14 @@ func buy_gear(id: String) -> void:
 	sim.cmd({"t": "gear", "id": id})
 
 
-func deploy(id: int, screen: Vector2) -> void:
-	var p := to_world(screen)
-	sim.cmd({"t": "deploy", "ids": [id], "pos": p})
-	if sim.in_territory(p):
-		_mark(p, Color(0.45, 0.75, 1.0))
-
-
-func deploy_all() -> void:
-	deploy_home(sim.reserves.duplicate())
-
-
-## In front of the gate side of the camp; more rows go further out so nobody stands behind the house.
-func deploy_home(ids: Array) -> void:
-	if ids.is_empty():
-		return
-	var home := Defs.CAMP_POS + Vector2(0, -215 - 110 * ((ids.size() - 1) / 4))
-	if sim.state == "won":
-		home = Defs.HALL_POS + Vector2(0, 230)
-	elif not sim.captured.is_empty():
-		home = Defs.DISTRICTS[sim.captured[-1]].pos + Vector2(0, 170)     # new men join at the front
-	sim.cmd({"t": "deploy", "ids": ids, "pos": home})
-	_mark(home, Color(0.45, 0.75, 1.0))
-	if not cam.free_rect().grow(-40.0).has_point(home):
-		focus(home + Vector2(0, 60))
-
-
 func focus(p: Vector2) -> void:
 	cam.goal = Vector2.INF
-	cam.position = cam.clamped(p - cam.free_offset())    # centre of the area above the HUD
+	cam.position = cam.clamped(Iso.to(p) - cam.free_offset())    # centre of the area above the HUD
 
 
 func focus_squad(id: int) -> void:
 	var s: Sim.Squad = sim.squads.get(id)
-	if s != null and not sim.reserves.has(id):
+	if s != null:
 		focus(s.center)
 
 

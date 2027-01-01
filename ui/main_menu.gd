@@ -70,7 +70,14 @@ func _show(page: String) -> void:
 		c.queue_free()
 	var rows: Array = []
 	if page == "root":
-		rows = [["menu_single", _show.bind("single")], ["menu_sandbox", func() -> void: open(Dialogs.sandbox())], ["menu_settings", func() -> void: open(Dialogs.settings(open))], ["menu_quit", _quit]]
+		rows = [["menu_single", _show.bind("single")]]
+		if not Game.lore().is_empty():
+			rows.append(["menu_lore", _show.bind("lore")])
+		rows += [["menu_sandbox", func() -> void: open(Dialogs.sandbox())], ["menu_settings", func() -> void: open(Dialogs.settings(open))], ["menu_quit", _quit]]
+	elif page == "lore":
+		for tale: String in Game.lore():
+			rows.append(["lore_" + tale, _tell.bind(tale)])
+		rows.append(["back", _show.bind("root")])
 	else:
 		var slot := Game.latest_slot()
 		if slot != "":
@@ -89,6 +96,23 @@ func _show(page: String) -> void:
 	_layout()
 	if page != "root" or is_inside_tree() and _t > 0.5:
 		(_box.get_child(0) as Control).grab_focus.call_deferred(true)
+
+
+## A story part over the menu. All but the prologue lie in the second download.
+func _tell(tale: String) -> void:
+	if tale != "intro" and not Game.pack_ready():
+		open(Dialogs.info("menu_lore", "lore_wait"))
+		return
+	var s: Control = load("res://intro/intro.tscn").instantiate()
+	s.over = true
+	s.tale = tale
+	s.ended.connect(func() -> void:
+		s.queue_free()
+		_box.show()
+		_show("lore"))
+	_box.hide()
+	add_child(s)
+	s.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func _open_map() -> void:

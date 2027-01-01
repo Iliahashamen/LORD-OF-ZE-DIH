@@ -201,3 +201,9 @@ func _write(path: String, data: Variant) -> bool:
 	f.store_string(JSON.stringify(data))
 	f.close()
 	return true
+
+
+## The story parts the Lore button of the menu offers; none hides the button.
+## For now all of them, and only in ilia's own build (web/package.sh with LORE=1). Later: the parts this player has seen.
+func lore() -> Array:
+	return ["intro", "rizhon", "road", "amsterdam"] if "lore" in OS.get_cmdline_user_args() else []

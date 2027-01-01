@@ -397,6 +397,12 @@ isl_yorkinshtak_d,"The far end of DIH. The houses here were not built, they grew
 isl_batyah_d,"A quiet port on the south coast. Ships come in, nobody asks why.","Тихий порт на южном берегу. Корабли приходят, никто не спрашивает зачем."
 d_farms2,East Farms,Вост. фермы
 d_armybase,Army Base,База
+menu_lore,Story of ZE DIH,История ZE DIH
+lore_intro,The fall of DYSON,Падение DYSON
+lore_rizhon,After RIZHON,После RIZHON
+lore_road,The dead knight,Мёртвый рыцарь
+lore_amsterdam,After NEW AMSTERDAM,После NEW AMSTERDAM
+lore_wait,"These pictures are still loading. Try again in a moment.","Картинки ещё загружаются. Попробуй чуть позже."
 menu_map,Island map,Карта острова
 win_ring_d,"+25% gold income, DYSON hits harder and lives longer.","+25% дохода золота, DYSON бьёт сильнее и живёт дольше."
 b_orc_mill,Orc Windmill,Мельница орков

@@ -25,3 +25,5 @@ P
 ls -la build/site
 # the same files as one zip for itch.io (kind of project: HTML, played in the browser)
 rm -f build/lord-of-ze-dih-itch.zip; python3 -c "import shutil; shutil.make_archive('build/lord-of-ze-dih-itch','zip','build/site')"
+# LORE=1: the build for ilia alone, its menu has a Lore button with the whole story. Never in the zip or on the public page.
+if [ "$LORE" = 1 ]; then sed -i 's/const BUILD={/const BUILD={"lore": true, /' build/site/index.html; grep -q '"lore": true' build/site/index.html; fi

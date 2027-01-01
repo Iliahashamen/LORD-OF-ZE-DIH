@@ -324,6 +324,14 @@ func _gui_input(e: InputEvent) -> void:
 		accept_event()
 
 
+## Left arrow: one picture back. Before the buttons see it, they would only move the focus.
+func _input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_LEFT:
+		if index > 0 and not _done:
+			_show_panel(index - 1)
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not e.is_pressed() or e.is_echo():
 		return

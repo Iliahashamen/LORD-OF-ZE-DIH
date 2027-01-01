@@ -83,7 +83,7 @@ const more=async(list,to)=>{const parts=[];for(const u of list){for(;;){const ha
 const ready=Promise.all([engine.init("engine"),engine.preloadFile("game.pck","game.pck")]);
 ready.then(()=>{more(BUILD.more,"/battle.pck").then(()=>more(BUILD.last,"/later.pck"));const b=$("play");b.disabled=false;b.textContent="Play";$("fill").parentNode.style.visibility="hidden";
  b.onclick=()=>{b.disabled=true;b.textContent="Starting";
-  const c=$("canvas");engine.start({args:["--main-pack","game.pck"],canvas:c}).then(()=>{$("gate").remove();document.body.classList.add("on");c.focus();inFs=true;hand();watch()}).catch(fail)}}).catch(fail);
+  const c=$("canvas");engine.start({args:["--main-pack","game.pck",...(BUILD.lore?["--","lore"]:[])],canvas:c}).then(()=>{$("gate").remove();document.body.classList.add("on");c.focus();inFs=true;hand();watch()}).catch(fail)}}).catch(fail);
 addEventListener("contextmenu",e=>e.preventDefault());
 }
 </script>

@@ -82,7 +82,7 @@ save_failed,Could not save the game,Не удалось сохранить
 load_failed,This save cannot be loaded,Это сохранение не загрузить
 intro_01,Many years ago DYSON BELL ruled the island of ZE DIH.,Много лет назад островом ZE DIH правил DYSON BELL.
 intro_02,"Parties, cold beer, hot women and no taxes: paradise!","Вечеринки, холодное пиво, горячие женщины и никаких налогов: рай!"
-intro_03,The night before his 40th birthday a weird flying saucer shot past his window.,В ночь перед его сорокалетием мимо окна пронеслась странная летающая тарелка.
+intro_03,"The night before his 40th birthday a weird flying saucer shot past his window. ""Oh my goodiness!""",В ночь перед его сорокалетием мимо окна пронеслась странная летающая тарелка. «Ох ты божечки!»
 intro_04,The next day an army of ugly orcs stormed his birthday party.,На следующий день на его праздник ворвалась армия уродливых орков.
 intro_05,They killed everyone.,Они перебили всех.
 intro_06,And they threw DYSON off his own throne.,А DYSON'а скинули с его же трона.
@@ -119,7 +119,7 @@ st_lapa_5,"""THE DWARFS SAID WHAT?! WHERE DO THEY HIDE?""","«ЧТО СКАЗА�
 st_lapa_6,"""They don't hide. They live in the villas of BAT YAH.""","«Они не прячутся. Они живут на виллах BAT YAH»."
 st_lapa_7,"Those were the last words of LAPA UCHI.","Это были последние слова LAPA UCHI."
 st_lapa_8,"Then 20 dwarfs stormed the hall: ""KILL GAY DYSON! KILL GAY DYSON!""","И тут в зал ворвались 20 гномов: «УБИТЬ ГЕЯ DYSON'А! УБИТЬ ГЕЯ DYSON'А!»"
-st_lapa_9,"DYSON beat them all and burned the body of LAPA UCHI.","DYSON перебил их всех и сжёг тело LAPA UCHI."
+st_lapa_9,"DYSON beat them all and burned the body of LAPA UCHI outside his new hall.","DYSON перебил их всех и сжёг тело LAPA UCHI перед своей новой ратушей."
 st_lapa_10,"Next stop: BAT YAH.","Следующая остановка: BAT YAH."
 intro_skip,Skip,Пропустить
 intro_next,Next,Дальше

@@ -41,14 +41,29 @@ GREY = np.array((92, 97, 107), 'f4') / 255
 # where paint_flux.py painted a new face: the part of the 4x portrait, and the outline of the face in it (of 768)
 FACE = {'dwarves/lord': ((250, 130, 950, 830), [(278, 290), (300, 268), (395, 262), (412, 330), (424, 352), (437, 330), (437, 268), (500, 272), (522, 300), (520, 470), (512, 585), (440, 600), (310, 600), (268, 585), (288, 470), (296, 380)]),
     'humans/swordsman-2': ((450, 20, 1310, 880), [(315, 175), (430, 165), (512, 190), (525, 318), (512, 430), (452, 495), (378, 475), (318, 320)]), 'humans/bowman': ((500, 60, 1200, 760), [(281, 238), (384, 217), (494, 232), (499, 371), (458, 505), (396, 527), (313, 476), (279, 345)]), 'humans/sergeant': ((420, 40, 1120, 740), [(288, 400), (481, 365), (504, 541), (457, 667), (370, 675), (299, 588)]), 'undead/ghoul': ((300, 0, 1300, 1000), [(0, 0), (768, 0), (768, 768), (0, 768)])}
-HOLES = {'prop_p_yeev': [(.483, .5)]}      # background seen through an arm
+HANDS = {'dwarves/lord': [[(685, 940), (762, 858), (830, 850), (934, 903), (934, 1014), (900, 1052), (770, 1077), (748, 1000)]]}      # DYSON's bare hands, in pixels of the big picture
+_P = {'beer': [[(443, 482), (505, 478), (524, 540), (505, 590), (462, 580), (438, 545)], [(593, 335), (625, 328), (625, 388), (598, 368)], [(762, 335), (800, 333), (824, 365), (824, 400), (814, 453), (770, 448), (756, 380)]],
+      'drink': [[(258, 141), (260, 116), (348, 116), (348, 146)], [(226, 133), (250, 126), (229, 185), (226, 205), (240, 230), (275, 251), (318, 252), (325, 235), (347, 226), (350, 252), (330, 267), (290, 277), (262, 285), (250, 266), (214, 241), (221, 180)], [(560, 860), (612, 830), (658, 845), (658, 896), (560, 896)]],
+      'look': [[(648, 438), (653, 380), (678, 335), (702, 342), (694, 368), (735, 358), (775, 343), (782, 360), (768, 395), (771, 420), (742, 448), (698, 473), (680, 440)], [(400, 470), (497, 500), (482, 540), (467, 592), (425, 540)]],
+      'fall': [[(113, 80), (143, 38), (200, 38), (263, 80), (232, 145), (182, 174), (113, 142)], [(593, 195), (670, 189), (706, 232), (702, 270), (640, 264), (598, 232)]],
+      'wand': [[(376, 482), (430, 470), (514, 518), (514, 562), (460, 604), (433, 572), (384, 548)], [(576, 500), (600, 456), (640, 466), (684, 488), (686, 592), (600, 600)]],
+      'torch': [[(106, 375), (140, 333), (190, 330), (224, 330), (224, 360), (207, 400), (192, 442), (120, 457), (110, 415)], [(700, 288), (760, 280), (808, 350), (802, 387), (772, 410), (703, 392), (700, 345)]],
+      'point': [[(720, 237), (760, 213), (790, 193), (876, 166), (880, 184), (817, 212), (823, 265), (814, 288), (790, 288), (765, 272), (745, 281)], [(168, 738), (172, 712), (184, 690), (188, 658), (225, 646), (270, 653), (281, 690), (277, 737), (225, 745)]]}
+HANDS.update({'prop_p_' + k: [[(x * 4, y * 4) for x, y in q] for q in v] for k, v in _P.items()})
+def skin(c, name):
+    """DYSON's hands as light as his face: only warm brown pixels inside the outlines, by their brightness."""
+    if name not in HANDS: return c
+    m = Image.new('L', (c.shape[1], c.shape[0])); [ImageDraw.Draw(m).polygon(p, fill=255) for p in HANDS[name]]; m = i2f(m.filter(ImageFilter.GaussianBlur(2))); l = c[..., :3].max(-1); w = gb(ss(0, .05, c[..., 0] - c[..., 2]), 1.2) * (1 - ss(.62, .72, c[..., 1] / np.maximum(l, .02)) * ss(.62, .78, (c[..., 0] - c[..., 2]) / np.maximum(l, .02))) * m; x = np.clip(l * SKIN.get(name, 1.), 0, 1)
+    f = np.dstack([np.interp(x, [0, .10, .22, .42, .62, 1], v) for v in ([0, .16, .58, .90, .98, 1], [0, .09, .36, .68, .82, .92], [0, .07, .27, .56, .72, .86])]); return np.dstack([c[..., :3] * (1 - w[..., None]) + f * w[..., None], c[..., 3:]]) if c.shape[2] == 4 else c * (1 - w[..., None]) + f * w[..., None]
+SKIN = {'prop_p_fall': 1.7, 'prop_p_beer': 1.7, 'prop_p_point': 1.4, 'prop_p_wand': 1.3, 'prop_p_torch': 1.5, 'prop_p_drink': 1.4, 'prop_p_look': 1.2}
+HOLES = {'prop_p_yeev': [(.483, .5)], 'prop_p_horse3': [(.33, .8), (.35, .84)]}      # background seen through an arm
 def figure(name, tint=None):
     """4x portrait as premultiplied RGBA. name@face: the same figure with a face painted by paint_flux.py (fx_*.png). prop_x: a thing, painted on GREY too if ai_x.png is there."""
     if '@' in name:
         n, face = name.split('@'); q = figure(n, tint); p = Image.open('%s/fx_%s_%s.png' % (WORK, n.split('/')[-1], face)).convert('RGB'); x0, y0, x1, y1 = FACE[n][0]; f = Image.new('RGB', (q.shape[1], q.shape[0])); f.paste(p.resize((x1 - x0, y1 - y0), Image.LANCZOS), (x0, y0))
         m = Image.new('L', f.size); ImageDraw.Draw(m).polygon([(x0 + x / 768 * (x1 - x0), y0 + y / 768 * (y1 - y0)) for x, y in FACE[n][1]], fill=255); m = i2f(m.filter(ImageFilter.GaussianBlur(7)))[..., None]; a = np.clip(q[..., 3:], 0, 1); return np.dstack([q[..., :3] * (1 - m) + i2f(f) * a * m, a])
     def painted():
-        im = Image.open('%s/ai_%s.png' % (WORK, name[5:])).convert('RGB'); c = np.clip(sr.up(i2f(im), SMALL), 0, 1); im = f2i(c); e = np.concatenate([c[:8].reshape(-1, 3), c[-8:].reshape(-1, 3), c[:, :8].reshape(-1, 3), c[:, -8:].reshape(-1, 3)]); g = np.median(e, 0)
+        im = Image.open('%s/ai_%s.png' % (WORK, name[5:])).convert('RGB'); c = np.clip(sr.up(i2f(im), SMALL), 0, 1); c = skin(c, name); im = f2i(c); e = np.concatenate([c[:8].reshape(-1, 3), c[-8:].reshape(-1, 3), c[:, :8].reshape(-1, 3), c[:, -8:].reshape(-1, 3)]); g = np.median(e, 0)
         far = np.abs(c - g).max(-1); near = Image.fromarray(((far < .075) * 255).astype('u1')).convert('L'); near = near.copy()
         for x, y in [(1, 1), (im.width - 2, 1), (1, im.height - 2), (im.width - 2, im.height - 2), (im.width // 2, 1), (im.width // 2, im.height - 2), (1, im.height // 2), (im.width - 2, im.height // 2)] + [(int(x * im.width), int(y * im.height)) for x, y in HOLES.get(name, [])]:
             if near.getpixel((x, y)) == 255: ImageDraw.floodfill(near, (x, y), 128)
@@ -63,7 +78,7 @@ def figure(name, tint=None):
         if tint == 'alien': l = c.mean(2, keepdims=True); c = np.clip(np.dstack([c[..., 0] * .62 + c[..., 2] * .25, c[..., 1] * .92, c[..., 2] * .7 + c[..., 1] * .45]), 0, 1)
         if tint == 'green': l = c.mean(2, keepdims=True); k = ((c[..., 0] - c[..., 2]) > .10)[..., None]; c = np.where(k, l * C(178, 226, 120) * 1.12 * .7 + c * .3, c)
         if tint == 'bones': l = c.mean(2, keepdims=True); k = gb(((np.ptp(c, axis=2) < .09) & (l[..., 0] < .42)), 1.2)[..., None]; c = c * (1 - k) + np.clip(l * C(255, 176, 104) * 1.5, 0, 1) * k
-        r = sr.up(np.clip(c, 0, 1), SMALL); al = np.asarray(Image.fromarray(a).resize((r.shape[1], r.shape[0]), Image.BICUBIC)); al = ss(.15, .85, al); return np.dstack([r * al[..., None], al]).astype('f2')
+        r = sr.up(np.clip(c, 0, 1), SMALL); al = np.asarray(Image.fromarray(a).resize((r.shape[1], r.shape[0]), Image.BICUBIC)); al = ss(.15, .85, al); return np.dstack([skin(r, name) * al[..., None], al]).astype('f2')
     return keep('p_%s_%s' % (name.replace('/', '_'), tint), make)
 
 
@@ -138,11 +153,14 @@ SNOW = C(244, 244, 250), C(120, 138, 176), C(255, 250, 236) * .5
 FIRE = C(255, 190, 136) * 1.02, C(96, 88, 116), C(255, 130, 50)
 NIGHT = C(170, 190, 226) * .8, C(66, 78, 120), C(120, 255, 200) * .9
 CAMP = C(255, 196, 132) * 1.04, C(70, 70, 100), C(255, 160, 80) * .8
-def who(L, name, x, bottom, h, t, side=.5, flip=False, tint='blue', rot=0., k=1., **o): put(L, name, x, bottom, h, t[0] * k, t[1] * k, side, tint, flip, rot, rim=t[2] * o.pop('r', 1.), **o)
+def plain(t):
+    """DYSON's skin stays light in every light: fire, forest and night colour him only a little."""
+    f = lambda c, k: c * (1 - k) + np.full(3, c.max() * .96, 'f4') * k; return f(t[0], .72), f(t[1], .6) * 1.12, t[2] * .8
+def who(L, name, x, bottom, h, t, side=.5, flip=False, tint='blue', rot=0., k=1., **o): t = plain(t) if name.startswith(K) else t; put(L, name, x, bottom, h, t[0] * k, t[1] * k, side, tint, flip, rot, rim=t[2] * o.pop('r', 1.), **o)
 def thing(L, name, x, bottom, h, t, rot=0., glow=None, flip=False): prop(L, name, x, bottom, h, t[0], t[1], -.5, rot, glow, flip)
 
 
-def pose(L, name, x, bottom, h, t, side=.5, flip=False, rot=0., k=1.): put(L, 'prop_p_' + name, x, bottom, h, t[0] * k, t[1] * k, side, None, flip, rot, rim=t[2], sat=.96)
+def pose(L, name, x, bottom, h, t, side=.5, flip=False, rot=0., k=1.): t = plain(t) if name in _P else t; put(L, 'prop_p_' + name, x, bottom, h, t[0] * k, t[1] * k, side, None, flip, rot, rim=t[2], sat=.96)
 HIDE = 20      # busts end below the picture
 
 
@@ -152,7 +170,7 @@ def i02():
     L = view('1'); who(L, 'elves/sorceress', 1340, 800, 600, SUN, .6, True, None); who(L, 'elves/lady', 270, 800, 620, SUN, .6, False, None); pose(L, 'beer', 760, 930, 800, SUN, .7)
     table(L, 700, 1.); [thing(L, 'mug', x, y, h, SUN, 0, None, f) for x, y, h, f in ((470, 790, 150, 1), (1100, 790, 150, 0), (120, 780, 140, 0))]; thing(L, 'pack', 1420, 800, 210, SUN); return L
 def i03():
-    L = view('room.png'); streak(L, 1120, 235, 420, -9); pose(L, 'look', 330, 930, 850, NIGHT, .7); light(L, 1120, 240, 420, C(110, 255, 190), .18); return L
+    L = view('room.png'); streak(L, 1120, 235, 420, -9); pose(L, 'look', 330, 930, 850, (C(226, 226, 238), C(118, 120, 152), NIGHT[2] * .6), .7); light(L, 1120, 240, 420, C(110, 255, 190), .18); return L
 def streak(L, x, y, w, rot):
     """The saucer, so fast that it leaves a trail; only inside the window."""
     m = np.asarray(Image.open(WORK + '/room_hole.png').resize((W, H), Image.BICUBIC)).astype('f4')[..., None] / 255; T = [np.zeros((H, W, 3), 'f4'), np.zeros((H, W), 'f4')]; q = figure('prop_saucer'); s = w * Z / q.shape[1]; h = q.shape[0] * s / Z
@@ -192,7 +210,7 @@ def r2():
 def r3():
     L = view('fallen', 800, 400, 1.3, 1.5, .9); who(L, K + '@shout', 980, 1850, 1950, FIRE, .3); return L
 def r4():
-    L = view('fallen'); pose(L, 'monach', 800, 800, 520, FIRE, -.5, k=.95); return L
+    L = view('fallen'); pose(L, 'monach', 915, 800, 420, FIRE, -.5, k=.95); return L
 def r5():
     L = view('fallen', 900, 400, 1.2, 1); who(L, K + '@smug', 860, 1440, 1480, FIRE, .4); return L
 def r6():
@@ -202,7 +220,7 @@ def w1():
 def w2():
     L = view('knight.png', 1000, 400, 1.35, 2); who(L, K + '@laugh', 1170, 1230, 1130, SNOW, -.5, True); thing(L, 'plan', 480, 800, 500, SNOW, -6); return L
 def a1():
-    L = view('goblin'); pose(L, 'yeev', 1080, 860, 620, SUN, -.5, k=1.25); light(L, 1060, 700, 150, C(90, 255, 160), .5); who(L, K + '@proud', 330, 1030, 880, SUN, .5); return L
+    L = view('goblin', 760, 470, 1.6, 1.4, .95); pose(L, 'yeev', 1090, 885, 680, SUN, -.5, k=1.25); light(L, 1070, 705, 150, C(90, 255, 160), .5); who(L, K + '@proud', 330, 1030, 880, SUN, .5); return L
 def a2():
     L = view('goblin', 800, 420, 1.2, 1); light(L, 1085, 190, 420, C(90, 255, 170), .45); pose(L, 'wand', 830, 930, 860, SUN, .4); light(L, 1085, 190, 190, C(120, 255, 180), .4); sparks(L, 1085, 300, 120, 150, 50, C(110, 255, 170)); return L
 def a3():
@@ -219,7 +237,7 @@ def h1():
 def h2():
     L = view('wood', 800, 420, 1.3, 1.5); pose(L, 'horse', 1020, 1560, 1500, MAGIC, -.5); return L
 def h3():
-    L = view('wood'); [(light(L, x, 560, 300, PINK, .35), pose(L, n, x, y, h, MAGIC, -.5, f)) for n, x, y, h, f in (('horse', 300, 780, 480, 1), ('horse', 1320, 780, 480, 0), ('horse', 810, 890, 760, 0))]; sparks(L, 800, 820, 480, 400, 160, PINK); return L
+    L = view('wood'); [(light(L, x, 560, 300, PINK, .35), pose(L, n, x, y, h, MAGIC, -.5, f)) for n, x, y, h, f in (('horse3', 290, 800, 470, 0), ('horse', 1330, 790, 490, 0), ('horse2', 810, 890, 800, 0))]; sparks(L, 800, 820, 480, 400, 160, PINK); return L
 def h4():
     L = view('wood'); pose(L, 'rider', 1060, 890, 820, MAGIC, -.5); who(L, K + '@laugh', 340, 1010, 840, WOOD, .5); return L
 def l1():
@@ -229,18 +247,15 @@ def l2():
 def l3():
     L = view('s_alley.png', 960, 420, 1.15); pose(L, 'lapa3', 1230, 1010, 870, HALL, -.4); who(L, K + '@smug', 330, 1020, 880, HALL, .5); return L
 def l4():
-    L = view('s_hall.png', 900, 380, 1.3, 1.5, .9); who(L, K + '@shock', 420, 1050, 930, HALL, .5); pose(L, 'lapa2', 1180, 1140, 1020, HALL, -.4); return L
+    L = view('s_hall.png', 900, 380, 1.3, 1.5, .9); who(L, K + '@shock', 420, 1050, 930, HALL, .5); pose(L, 'lapa2', 1190, 1240, 1000, HALL, -.4); return L
 def l5():
     L = view('s_hall.png', 700, 380, 1.4, 2, .7, C(255, 180, 160)); who(L, K + '@shout', 860, 1850, 1950, FIRE, .3); return L
 def l6(): return view('s_batyah.png')
 def l7():
     L = view('s_hall.png', 800, 420, 1.2, 2, .45, C(255, 190, 170)); who(L, K + '@angry', 860, 1440, 1480, FIRE, -.4, k=.85); return L
-def l8():
-    L = view('s_hall.png')
-    for x, y, h, f, k, c in ((600, 700, 300, 0, .62, C(255, 214, 180)), (1010, 700, 300, 1, .62, C(214, 226, 255)), (800, 715, 330, 0, .7, C(255, 240, 210)), (290, 800, 470, 0, .85, C(255, 206, 176)), (1330, 800, 470, 1, .85, C(206, 222, 255)), (800, 890, 680, 0, 1, C(255, 255, 255))): pose(L, 'dwarf', x, y, h, (HALL[0] * c, HALL[1] * c, HALL[2]), .3, f, k=k)
-    return L
+def l8(): return view('s_storm.png')
 def l9():
-    L = view('s_hall.png', 800, 450, 1., 0, .6, C(255, 200, 170)); pose(L, 'torch', 430, 930, 935, FIRE, .5); light(L, 1120, 700, 520, C(255, 120, 30), .4); [fire(L, x, y, h, .22) for x, y, h in ((960, 960, 230), (1300, 960, 250), (1130, 1010, 420))]; sparks(L, 1120, 600, 160, 320, 90, C(255, 170, 70)); return L
+    L = view('s_pyre.png', 0, 500, 1.12); pose(L, 'torch', 205, 930, 800, CAMP, .6, True); light(L, 800, 560, 420, C(255, 130, 40), .18); sparks(L, 800, 420, 110, 260, 60, C(255, 170, 70)); return L
 def l10():
     L = view('s_batyah.png'); who(L, K + '@proud', 360, 1020, 860, SUN, .5); return L
 SCENES = {'intro_%02d' % n: globals()['i%02d' % n] for n in range(1, 16)}; SCENES.update({'rizhon_%d' % n: globals()['r%d' % n] for n in range(1, 7)}); SCENES.update(road_1=w1, road_2=w2, amsterdam_1=a1, amsterdam_2=a2, amsterdam_3=a3, amsterdam_4=a4, **{'horse_%d' % n: globals()['h%d' % n] for n in range(1, 5)}, **{'lapa_%d' % n: globals()['l%d' % n] for n in range(1, 11)})

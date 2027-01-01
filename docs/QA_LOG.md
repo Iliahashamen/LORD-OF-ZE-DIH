@@ -120,3 +120,4 @@ Four story parts in `intro/intro.gd` (`TALES`): before RIZHON, after MONACH, on 
 
 ## Faces, added lore and sharper buttons, 1 January 2027, night
 All faces and poses painted again with FLUX.2 klein (`intro/dev/paint_flux.py`), 41 pictures in 6 parts; `horse` and `lapa` are only in the menu of ilia's own build. `tests/lore_flow.mjs`: passed. Yellow is brighter (`UiTheme.GOLD`), the outline is solid, pictures on side buttons keep 15 units from the edge (`FitButton.EDGE`).
+One style, same night: every face in the look of the old portraits (no photo look), DYSON with fair skin and blue eyes in all pictures and in his portrait (`plain()` and `skin()` in `intro/dev/cast.py` keep him light in every light), dwarfs and horses without copies, LAPA UCHI burned outside before the human hall, "Oh my goodiness!" at the saucer.

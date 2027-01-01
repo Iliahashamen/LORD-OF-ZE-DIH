@@ -5,7 +5,8 @@ import numpy as np
 from PIL import Image
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."); OUT = ROOT + "/assets/ui/portraits"; W, H = 320, 372
 # name: source, centre x, top y, width of the crop in source pixels, recolour red cloth to our blue
-F = {"dyson": ("dwarves/lord", 128, 30, 210, 1), "archer": ("humans/longbowman", 160, 0, 230, 1), "shieldman": ("humans/swordsman", 175, 18, 250, 1),
+# DYSON is not in the list: his face (light skin, blue eyes) was painted afterwards, see docs/CONTRACT.md
+F = {"archer": ("humans/longbowman", 160, 0, 230, 1), "shieldman": ("humans/swordsman", 175, 18, 250, 1),
      "swordsman": ("humans/swordsman-2", 192, 12, 220, 1), "footman": ("humans/pikeman", 125, 110, 235, 1), "axeman": ("dwarves/fighter", 140, 50, 235, 1),
      "knight": ("humans/royal-guard", 185, 18, 240, 1), "healer": ("humans/mage-light", 222, 0, 235, 0), "farmer": ("humans/peasant", 142, 15, 235, 0),
      "lumberjack": ("dwarves/scout", 120, 75, 220, 0), "miner": ("dwarves/explorer", 175, 50, 235, 0),

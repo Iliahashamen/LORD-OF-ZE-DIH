@@ -23,6 +23,8 @@ let g=1; for(const n of ['gesturestart','gesturechange','gestureend'])addEventLi
 addEventListener('keydown',e=>{ if(/^(F5|F9|Space|Tab|Arrow.*|Slash|Quote)$/.test(e.code)&&!/^(INPUT|TEXTAREA|BUTTON|A)$/.test(e.target.tagName||''))e.preventDefault() },{capture:true});
 addEventListener('blur',()=>send(3,0,0)); document.addEventListener('visibilitychange',()=>{if(document.hidden)send(4,0,0)}); addEventListener('pagehide',()=>send(4,0,0));
 const s=document.createElement('div'); s.style.cssText='position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.append(s);
+let soft=1; const pr=Object.getOwnPropertyDescriptor(window,'devicePixelRatio')||Object.getOwnPropertyDescriptor(Window.prototype,'devicePixelRatio');
+L.sharp=k=>{ if(!pr||!pr.get)return; soft=k; Object.defineProperty(window,'devicePixelRatio',{configurable:true,get:()=>pr.get.call(window)*soft}); dispatchEvent(new Event('resize')) };
 L.insets=()=>{const c=getComputedStyle(s),w=innerWidth; return [c.paddingLeft,c.paddingTop,c.paddingRight,c.paddingBottom].map(v=>parseFloat(v)/w).join(',')};
 })()"""
 
@@ -50,6 +52,12 @@ static func take() -> Array:
 	var q := _queue
 	_queue = []
 	return q
+
+
+## Part of the screen's pixels that are really drawn, see Smooth.
+static func set_sharpness(k: float) -> void:
+	if _lozd != null:
+		_lozd.sharp(k)
 
 
 ## Safe area as fractions of the window width: x left, y top, z right, w bottom.

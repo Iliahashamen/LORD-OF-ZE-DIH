@@ -114,3 +114,6 @@ Rules 3303 passed; every button in the menus, with the army and on every buildin
 ## The story of ilia, 1 January 2027, night
 Four story parts in `intro/intro.gd` (`TALES`): before RIZHON, after MONACH, on the road to NEW AMSTERDAM, after YEEV REYS. Pictures: `intro/dev/scenes.py`, `props.py`, `cast.py`; the last four lie in `assets/hd/story`. ILLYOS is a skeleton now, his potion explains the building magic. JOHN BLACK is YEEV REYS (unit id still `john`). BOMBOKLAT keeps its orcs and cyborgs until the elves are built.
 `tests/campaign_flow.mjs` plays the whole way through all three towns with the story parts: passed.
+
+## Story pictures again, 1 January 2027, evening
+27 pictures, one sentence each. `tests/campaign_flow.mjs` played all of them: passed. Rules 3311 passed. `tests/smooth_flow.mjs` (new): at 65 percent of the pixels the battle ran twice as fast with the software renderer (8 instead of 4 pictures per second), buttons and clicks stay in place. English, Russian and the phone view of the story were looked at.

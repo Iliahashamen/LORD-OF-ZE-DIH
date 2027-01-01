@@ -1051,3 +1051,23 @@ func test_performance() -> void:
 	var avg := (Time.get_ticks_usec() - t0) / 800.0 / 1000.0
 	print("     average tick %.2f ms, worst %.1f ms, %d soldiers left" % [avg, worst / 1000.0, s.units.size()])
 	ok(avg < 3.0, "average tick %.2f ms" % avg)
+
+
+func test_smooth_lowers_and_returns() -> void:
+	var s := Smooth.new()
+	s._judge(60.0)
+	eq(Smooth.level, 0, "a fast computer keeps every pixel")
+	s._judge(20.0)
+	eq(Smooth.level, 1, "a slow one draws fewer")
+	s._judge(30.0)
+	eq(Smooth.level, 2, "it helped and is still slow: fewer again")
+	s._judge(45.0)
+	eq(Smooth.level, 2, "fluid now: stays")
+	Smooth.level = 0
+	s._judge(20.0)
+	s._judge(20.5)
+	eq(Smooth.level, 0, "no gain: one step back")
+	ok(Smooth._done, "and no more trying")
+	Smooth.level = 0
+	Smooth._done = false
+	s.free()

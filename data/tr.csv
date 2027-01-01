@@ -80,12 +80,33 @@ slot_empty,Empty,Пусто
 slot_info,"%s, %s, districts %s/%s","%s, %s, районы %s/%s"
 save_failed,Could not save the game,Не удалось сохранить
 load_failed,This save cannot be loaded,Это сохранение не загрузить
-intro_1,"Many years ago DYSON BELL ruled the island of ZE DIH. Parties, cold beer, hot women and no taxes. Paradise!","Много лет назад островом ZE DIH правил DYSON BELL. Вечеринки, холодное пиво, горячие женщины и никаких налогов. Рай!"
-intro_2,"The night before his 40th birthday he saw a weird flying saucer. It shot over his head, really fast, and was gone.",В ночь перед своим сорокалетием он увидел странную летающую тарелку. Она очень быстро пронеслась над ним и исчезла.
-intro_3,"The next day, in the middle of the big birthday party, an army of ugly orcs stormed his palace. Nobody had invited them.","На следующий день, в разгар большого праздника, во дворец ворвалась армия уродливых орков. Их никто не приглашал."
-intro_4,They killed everyone and threw DYSON off his own throne.,"Они перебили всех, а DYSON'а скинули с его же трона."
-intro_5,"DYSON gathered 12 strong men and ran away to the snowy mountains, with 1 pair of socks and a few packs of beer.",DYSON собрал 12 крепких мужиков и сбежал в снежные горы. С собой: одна пара носков и несколько упаковок пива.
-intro_6,They hid for years. Now DYSON is angry and wants it all back. But not as the king this time. He will be the LORD OF ZE DIH!,Они прятались много лет. Теперь DYSON зол и хочет вернуть своё. Но уже не королём. Он станет LORD OF ZE DIH!
+intro_01,Many years ago DYSON BELL ruled the island of ZE DIH.,Много лет назад островом ZE DIH правил DYSON BELL.
+intro_02,"Parties, cold beer, hot women and no taxes: paradise!","Вечеринки, холодное пиво, горячие женщины и никаких налогов: рай!"
+intro_03,The night before his 40th birthday a weird flying saucer shot past his window.,В ночь перед его сорокалетием мимо окна пронеслась странная летающая тарелка.
+intro_04,The next day an army of ugly orcs stormed his birthday party.,На следующий день на его праздник ворвалась армия уродливых орков.
+intro_05,They killed everyone.,Они перебили всех.
+intro_06,And they threw DYSON off his own throne.,А DYSON'а скинули с его же трона.
+intro_07,DYSON gathered 12 strong men and ran away to the snowy mountains.,DYSON собрал 12 крепких мужиков и сбежал в снежные горы.
+intro_08,They had 1 pair of socks and a few packs of beer.,У них была одна пара носков и несколько упаковок пива.
+intro_09,They hid in a cave for years.,Они прятались в пещере много лет.
+intro_10,DYSON got angrier every day. He wanted back what was his.,DYSON злился всё сильнее. Он хотел вернуть своё.
+intro_11,But he will not be the king again. He will be the LORD OF ZE DIH!,Но королём он больше не будет. Он станет LORD OF ZE DIH!
+intro_12,"On the way he found the skeleton of his old friend ILLYOS, who had built all of ZE DIH.","По дороге он нашёл скелет старого друга ILLYOS, который построил весь ZE DIH."
+intro_13,ILLYOS still had a map of the island and a builder potion.,У ILLYOS остались карта острова и зелье строителя.
+intro_14,DYSON drank it. Now he can raise any building from the ground!,DYSON выпил его. Теперь он может поднять из земли любое здание!
+intro_15,"First stop: RIZHON, full of orcs.","Первая остановка: RIZHON, где полно орков."
+st_rizhon_1,"MONACH was beaten. ""WHO SENT YOU?!""",MONACH был разбит. «КТО ТЕБЯ ПОСЛАЛ?!»
+st_rizhon_2,"""The goblins! They paid us 1 million coins to take you down!""","«Гоблины! Они заплатили нам миллион монет, чтобы тебя убрать!»"
+st_rizhon_3,"""WHERE ARE THEY?!""",«ГДЕ ОНИ?!»
+st_rizhon_4,"""New... new ams..."" And he died.",«Нью... нью амс...» И умер.
+st_rizhon_5,"""Wow, what a pidar.""","«Ого, вот пидар»."
+st_rizhon_6,DYSON knew the place: NEW AMSTERDAM. Goblins had attacked from there before.,DYSON знал это место: NEW AMSTERDAM. Гоблины уже нападали оттуда.
+st_road_1,On the way he found a dead knight beside a catapult.,По дороге он нашёл мёртвого рыцаря рядом с катапультой.
+st_road_2,The knight had old blueprints. Now DYSON can have knights and catapults too!,У рыцаря были старые чертежи. Теперь у DYSON'а тоже будут рыцари и катапульты!
+st_amsterdam_1,YEEV REYS was beaten too. Something was glowing in his pocket.,YEEV REYS тоже разбит. В его кармане что-то светилось.
+st_amsterdam_2,"A magic wand! It said: ""This does not belong to the elves.""",Волшебная палочка! На ней написано: «Это не принадлежит эльфам».
+st_amsterdam_3,So the elves had betrayed him too!,"Значит, эльфы его тоже предали!"
+st_amsterdam_4,DYSON knew where they live: in the woods of BOMBOKLAT.,"DYSON знал, где они живут: в лесах BOMBOKLAT."
 intro_skip,Skip,Пропустить
 intro_next,Next,Дальше
 res_gold,Gold,Золото
@@ -434,13 +455,6 @@ hover_iron,"Cyborg, health %s%%","Киборг, здоровье %s%%"
 pack_wait,The armies are on their way,Войска уже в пути
 pack_open,Sharpening swords,Точим мечи
 hud_foe,Enemy,Враг
-intro_7,"On the way they found the skeleton of his old friend ILLYOS, who once built all of ZE DIH. On him: a map of the island and a builder potion.",По дороге они нашли скелет его старого друга ILLYOS. Когда-то он построил весь ZE DIH. При нём были карта острова и зелье строителя.
-intro_8,"DYSON drank the potion. Now he can raise any building from the ground! First stop: RIZHON, under the snowy mountains, full of orcs.","DYSON выпил зелье. Теперь он может поднять из земли любое здание! Первая остановка: RIZHON под снежными горами, где полно орков."
-st_rizhon_1,"Before MONACH died, DYSON made him talk. ""The goblins... paid us 1 million coins... to take you down."" ""Where are they?"" ""New... new ams...""",Перед смертью MONACH заговорил. «Гоблины... заплатили нам миллион монет... чтобы тебя убрать». «Где они?» «Нью... нью амс...»
-st_rizhon_2,"And he died. ""Wow, what a pidar"", said DYSON. But he knew the place: NEW AMSTERDAM. Goblins used to attack from there, back in the day.","И умер. «Ого, вот пидар», сказал DYSON. Но место он узнал: NEW AMSTERDAM. Оттуда гоблины нападали ещё в старые времена."
-st_road_1,"On the road lay a dead knight, next to a catapult. He carried old blueprints: barracks for knights, and catapults. DYSON can use those!","У дороги лежал мёртвый рыцарь рядом с катапультой. При нём были старые чертежи: казармы рыцарей и катапульты. DYSON'у пригодятся!"
-st_amsterdam_1,"YEEV REYS is beaten. In his pocket DYSON found a magic wand. On it was written: ""This does not belong to the elves.""",YEEV REYS повержен. В его кармане DYSON нашёл волшебную палочку. На ней написано: «Это не принадлежит эльфам».
-st_amsterdam_2,So the elves betrayed him too! DYSON was mad. He remembered where they live: in the woods of BOMBOKLAT. And off he went...,"Значит, эльфы его тоже предали! DYSON был в ярости. Он вспомнил, где они живут: в лесах BOMBOKLAT. И пошёл туда..."
 hud_rich,"Tier %s, rich spot: double yield","Ур. %s, богатое место: вдвое больше"
 hud_scout,Lone scout,Одинокий разведчик
 cmd_scout,Send one man,Отправить одного

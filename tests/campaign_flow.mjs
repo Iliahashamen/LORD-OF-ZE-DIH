@@ -8,7 +8,7 @@ export default async (t) => {
     const at = name === 'road' ? 'q.get_tree().current_scene' : 'hud._tale.get_child(0)';
     for (let i = 0; i < 20 && name !== 'road' && !await t.qa('return hud._tale != null'); i++) await t.wait(500);
     t.ok(await t.qa(`return ${at}.tale`) === name, 'story ' + name); await t.wait(1500); await t.shot('tale_' + name);
-    for (let i = 0; i < 6; i++) { if (!await t.qa(name === 'road' ? 'return q.get_tree().current_scene.get("tale") != null' : 'return hud._tale != null')) break; await t.key('Enter'); await t.wait(700); }
+    for (let i = 0; i < 18; i++) { if (!await t.qa(name === 'road' ? 'return q.get_tree().current_scene.get("tale") != null' : 'return hud._tale != null')) break; await t.key('Enter'); await t.wait(700); }
     await t.wait(2500);
   };
   await t.qa('Game.new_game()'); await t.wait(500); await t.qa('Game.to_menu()'); await t.wait(1500);

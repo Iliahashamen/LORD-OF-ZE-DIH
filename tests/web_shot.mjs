@@ -1,21 +1,22 @@
-// Usage: node tests/web_shot.mjs <outdir> <script.json|scenario.mjs|-> [w h] [touch] [site=<dir>]   Serves build/site and drives it in Chrome.
+// Usage: node tests/web_shot.mjs <outdir> <script.json|scenario.mjs|-> [w h] [touch] [site=<dir>] [url=<public page>]   Serves build/site and drives it in Chrome.
 // JSON steps: ["click",x,y] ["rclick",x,y] ["dbl",x,y] ["sclick",x,y] ["drag",x1,y1,x2,y2] ["rdrag",...] ["key",k] ["wait",ms] ["shot",name] ["move",x,y] ["wheel",dy]
 //   ["tap",x,y] ["swipe",x1,y1,x2,y2] ["pinch",cx,cy,from,to] ["size",w,h] ["qa","return Game.battle.sel"]   (qa needs a build from tests/qa_build.sh)
 // scenario.mjs: export default async (t) => { await t.click(1,2); t.ok(await t.qa('return b.sel.size()') === 1, 'selected'); }
 import { createRequire } from 'module'; import http from 'http'; import fs from 'fs'; import path from 'path'; import { pathToFileURL } from 'url';
 const require = createRequire('/opt/node22/lib/node_modules/'); const { chromium } = require('playwright');
 const args = process.argv.slice(2), touch = args.includes('touch'), siteArg = args.find(a => a.startsWith('site='));
-const [out, script, w = 1280, h = 720] = args.filter(a => a !== 'touch' && !a.startsWith('site=')); fs.mkdirSync(out, { recursive: true });
+const pub = args.find(a => a.startsWith('url='));
+const [out, script, w = 1280, h = 720] = args.filter(a => a !== 'touch' && !/^(site|url)=/.test(a)); fs.mkdirSync(out, { recursive: true });
 const root = siteArg ? siteArg.slice(5) + '/' : new URL('../build/site/', import.meta.url).pathname;
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.jpg': 'image/jpeg' };
 const srv = http.createServer((q, r) => { const f = path.join(root, q.url.split('?')[0] === '/' ? 'index.html' : path.basename(q.url)); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); }
   r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(0);
-const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--mute-audio'] });
+const b = await chromium.launch({ ...(pub && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {}), executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox', '--mute-audio'] });
 const ctx = await b.newContext({ viewport: { width: +w, height: +h }, ...(touch ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {}) });
 const p = await ctx.newPage(); const cdp = await ctx.newCDPSession(p); let bad = 0, loads = 0;
 p.on('console', m => { if (m.type() === 'error' || /ERROR|TEST/.test(m.text())) console.log('[page]', m.text().slice(0, 600)); }); p.on('pageerror', e => { bad++; console.log('[pageerror]', String(e).slice(0, 400)); });
 p.on('load', () => loads++);
-const url = `http://127.0.0.1:${srv.address().port}/`;
+const url = pub ? pub.slice(4) : `http://127.0.0.1:${srv.address().port}/`;
 const tp = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
 const t = {
   p, cdp, url, w: +w, h: +h, loads: () => loads, wait: ms => p.waitForTimeout(ms),

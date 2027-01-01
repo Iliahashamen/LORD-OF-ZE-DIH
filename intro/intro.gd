@@ -4,8 +4,8 @@ extends Control
 ## Click, tap, Space or Enter goes on, Esc or the Skip button ends it.
 signal ended                     # only when it runs over a battle (over = true)
 
-const ART := "res://intro/art/%s_%s.webp"       # in the first download
-const ART2 := "story/%s_%s"                     # in the second one, see Sprites.pic
+const ART := "res://intro/art/%s.webp"       # in the first download
+const ART2 := "story/%s"                     # in the second one, see Sprites.pic
 const PANEL := Vector2(1600, 900)
 const FADE := 1.1
 const DRIFT := 16.0              # seconds of camera movement in one panel
@@ -15,25 +15,39 @@ const ATLAS := preload("res://fx/atlas.png")
 const TITLE := {"intro": "RIZHON", "road": "NEW AMSTERDAM"}     # shown over the last picture
 const TALES := {
 	"intro": [
-		{"art": "intro_1", "text": "intro_1", "focus": Vector2(860, 380), "pan": Vector2(1, 0.2), "zoom": [1.06, 1.0], "weather": ["dust", 26]},
-		{"art": "intro_2", "text": "intro_2", "focus": Vector2(840, 400), "pan": Vector2(-1, 0), "zoom": [1.0, 1.05], "weather": ["dust", 10]},
-		{"art": "intro_3", "text": "intro_3", "focus": Vector2(800, 430), "pan": Vector2(-1, 0), "zoom": [1.0, 1.06], "weather": ["ember", 34], "sfx": "horn"},
-		{"art": "intro_4", "text": "intro_4", "focus": Vector2(880, 420), "pan": Vector2(1, 0.3), "zoom": [1.0, 1.06], "weather": ["ember", 70], "glow": [520, 400, 560, 0.16], "sfx": "collapse"},
-		{"art": "intro_5", "text": "intro_5", "focus": Vector2(620, 440), "pan": Vector2(-1, -0.2), "zoom": [1.08, 1.0], "weather": ["snow", 190]},
-		{"art": "intro_6", "text": "intro_6", "focus": Vector2(810, 440), "pan": Vector2(0.4, 0), "zoom": [1.06, 1.0], "weather": ["spark", 34], "glow": [800, 740, 520, 0.24]},
-		{"art": "intro_7", "text": "intro_7", "focus": Vector2(840, 440), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["snow", 60], "glow": [900, 650, 260, 0.14]},
-		{"art": "intro_8", "text": "intro_8", "focus": Vector2(700, 430), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["snow", 70], "glow": [530, 650, 240, 0.14], "sfx": "capture"},
+		{"art": "intro_01", "text": "intro_01", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["dust", 20]},
+		{"art": "intro_02", "text": "intro_02", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["dust", 20]},
+		{"art": "intro_03", "text": "intro_03", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["dust", 8]},
+		{"art": "intro_04", "text": "intro_04", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["ember", 34], "sfx": "horn"},
+		{"art": "intro_05", "text": "intro_05", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["ember", 60], "sfx": "collapse"},
+		{"art": "intro_06", "text": "intro_06", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["ember", 60], "sfx": "club"},
+		{"art": "intro_07", "text": "intro_07", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["snow", 170]},
+		{"art": "intro_08", "text": "intro_08", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["snow", 60]},
+		{"art": "intro_09", "text": "intro_09", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["ember", 16]},
+		{"art": "intro_10", "text": "intro_10", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["ember", 24]},
+		{"art": "intro_11", "text": "intro_11", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["snow", 60], "sfx": "capture"},
+		{"art": "intro_12", "text": "intro_12", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["snow", 60]},
+		{"art": "intro_13", "text": "intro_13", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["dust", 20]},
+		{"art": "intro_14", "text": "intro_14", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["spark", 40], "sfx": "build"},
+		{"art": "intro_15", "text": "intro_15", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["snow", 70], "sfx": "capture"},
 	],
 	"rizhon": [
-		{"art": "rizhon_1", "text": "st_rizhon_1", "focus": Vector2(860, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["ember", 60], "glow": [800, 360, 620, 0.12]},
-		{"art": "rizhon_1", "text": "st_rizhon_2", "focus": Vector2(620, 420), "pan": Vector2(-1, 0), "zoom": [1.12, 1.18], "weather": ["ember", 60], "glow": [800, 360, 620, 0.12]},
+		{"art": "rizhon_1", "text": "st_rizhon_1", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["ember", 50]},
+		{"art": "rizhon_2", "text": "st_rizhon_2", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["dust", 16]},
+		{"art": "rizhon_3", "text": "st_rizhon_3", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["ember", 60]},
+		{"art": "rizhon_4", "text": "st_rizhon_4", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["ember", 30]},
+		{"art": "rizhon_5", "text": "st_rizhon_5", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["ember", 20]},
+		{"art": "rizhon_6", "text": "st_rizhon_6", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["dust", 20]},
 	],
 	"road": [
-		{"art": "rizhon_2", "text": "st_road_1", "focus": Vector2(820, 430), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["snow", 120]},
+		{"art": "road_1", "text": "st_road_1", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["snow", 120]},
+		{"art": "road_2", "text": "st_road_2", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["snow", 50]},
 	],
 	"amsterdam": [
-		{"art": "amsterdam_1", "text": "st_amsterdam_1", "focus": Vector2(840, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["dust", 26]},
-		{"art": "amsterdam_2", "text": "st_amsterdam_2", "focus": Vector2(810, 420), "pan": Vector2(0.3, 0), "zoom": [1.08, 1.0], "weather": ["dust", 40]},
+		{"art": "amsterdam_1", "text": "st_amsterdam_1", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["dust", 20]},
+		{"art": "amsterdam_2", "text": "st_amsterdam_2", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["dust", 30]},
+		{"art": "amsterdam_3", "text": "st_amsterdam_3", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["ember", 30]},
+		{"art": "amsterdam_4", "text": "st_amsterdam_4", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["dust", 30]},
 	],
 }
 
@@ -59,10 +73,9 @@ var _ui_scale := 1.0
 
 
 class Shot extends Control:
-	## One picture: back and front layer, fire glow and weather.
+	## One picture with fire glow and weather.
 	var shot := {}
 	var back: Texture2D
-	var front: Texture2D
 	var t := 0.0
 	var still := false
 	var bits: Array[PackedFloat32Array] = []      # x, y, depth, phase
@@ -70,8 +83,7 @@ class Shot extends Control:
 	func setup(s: Dictionary) -> void:
 		shot = s
 		var far: bool = not str(s.art).begins_with("intro")
-		back = Sprites.pic(ART2 % [s.art, "back"]) if far else load(ART % [s.art, "back"])
-		front = Sprites.pic(ART2 % [s.art, "front"]) if far else load(ART % [s.art, "front"])
+		back = Sprites.pic(ART2 % s.art) if far else load(ART % s.art)
 		if far:
 			Sprites.drop("story/")                 # big pictures: gone again when this one is
 		set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -99,7 +111,6 @@ class Shot extends Control:
 	func _draw() -> void:
 		draw_texture_rect(back, _layer(0.0), false)
 		var near := _layer(1.0)
-		draw_texture_rect(front, near, false)
 		if shot.has("glow"):
 			var g: Array = shot.glow
 			var f := 1.0 if still else 0.80 + 0.12 * sin(t * 7.3) + 0.08 * sin(t * 12.9 + 1.0)
@@ -225,7 +236,7 @@ func _layout() -> void:
 	_ui_scale = s
 	var m := 14.0
 	var w := minf(box.x - m * 2.0, 1020.0)
-	_text.add_theme_font_size_override("font_size", 23 if box.y > 480.0 else 17)
+	_text.add_theme_font_size_override("font_size", 25 if box.y > 480.0 else 19)
 	_caption.scale = Vector2(s, s)
 	_caption.custom_minimum_size = Vector2(w, 0)
 	_caption.reset_size()
@@ -327,7 +338,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 
 
 func _draw_dots() -> void:
-	var gap := 18.0
+	var gap := minf(18.0, 150.0 / shots.size())
 	var x := (_dots.size.x - gap * (shots.size() - 1)) * 0.5
 	if shots.size() < 2:
 		return

@@ -179,6 +179,7 @@ func _build_world() -> void:
 	_world = Node2D.new()
 	_world.y_sort_enabled = true
 	add_child(_world)
+	add_child(Smooth.new())
 	fx = FxLayer.new()
 	add_child(fx)
 	fx.ground.reparent(under)

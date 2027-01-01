@@ -23,3 +23,5 @@ h=re.sub(r"/\*BUILD\*/.*?/\*END\*/",lambda m:json.dumps(b).replace("<","\\u003c"
 open("build/site/index.html","w").write(h)
 P
 ls -la build/site
+# the same files as one zip for itch.io (kind of project: HTML, played in the browser)
+rm -f build/lord-of-ze-dih-itch.zip; python3 -c "import shutil; shutil.make_archive('build/lord-of-ze-dih-itch','zip','build/site')"

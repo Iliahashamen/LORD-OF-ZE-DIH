@@ -10,6 +10,8 @@ A free game made for friends. Thank you to everyone below. Sources and licences 
 | ohyhei | Smoke sheet (smoke, dust, and the puffs inside the explosion) | CC0 1.0 | https://opengameart.org/content/smoke-sprite-sheet |
 | jellyfizh | Fireworks sheet | CC0 1.0 | https://opengameart.org/content/fireworks-effect-spritesheet |
 
+**Story pictures:** the expressions on the faces, ILLYOS, the dead knight, the castle window and the things people hold were painted with Stable Diffusion XL base 1.0 (Stability AI, CreativeML Open RAIL++-M, https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) over the Wesnoth portraits and our own sketches, see `intro/dev/paint_ai.py`.
+
 Figures in the prologue and the portraits were enlarged from Reiner's sprites with Real-ESRGAN (Xintao Wang and others, BSD-3-Clause, https://github.com/xinntao/Real-ESRGAN).
 
 **Unit portraits:** The Battle for Wesnoth project, GPL-2.0-or-later, https://www.wesnoth.org, taken from the Ubuntu package `wesnoth-1.16-data`; cropped, lightened and partly recoloured in `tools/make_faces.py`. Artists: LordBob (Emilien Rotival): archer, pikeman, swordsman, shield bearer, knight, farmer, orcs, MONACH. Kitty (Kathrin Polikeit): builder, healer. thespaceinvader (Philip Barber): DYSON, axeman, lumberjack, miner. JustinOperable (Justin Nichols): ogre. Troll and wolf: Wesnoth portrait artists. The licence text is in `LICENSES/GPL-2.0.txt`. Cyborg portraits: Wesnoth portrait artists (halberdier, heavy infantry, cavalier, drake warden, iron mauler), with fire added.

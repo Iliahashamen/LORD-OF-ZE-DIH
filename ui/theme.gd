@@ -120,7 +120,7 @@ static func scale_for(vp: Viewport, max_scale: float) -> float:
 	var size := vp.get_visible_rect().size
 	if win.x < 1.0 or size.y < 1.0:
 		return 1.0
-	var dpr := maxf(DisplayServer.screen_get_scale(), 1.0) if OS.has_feature("web") else 1.0
+	var dpr := maxf(DisplayServer.screen_get_scale() / Smooth.factor(), 1.0) * Smooth.factor() if OS.has_feature("web") else 1.0
 	var stretch := win.y / size.y
 	var s := clampf(dpr / stretch, 1.0, max_scale)
 	# Glyphs are rasterised for the window stretch only; an enlarged interface needs sharper ones.

@@ -40,16 +40,14 @@ if K in (1, 3):          # a closer camera: the throne and whoever holds it
     eye, tgt = (-1.25, 2.55, -4.3), (-1.25, 2.22, .6); fov = np.radians(62); b.CAMS['terrace'] = b.cam(eye, tgt, fov); sd = b.sdf_render
     b.sdf_render = lambda scene, e, t, f, *a, **k: sd(scene, eye, tgt, fov, *a, **k); b.HOR = int(450 - b.FOC * .33 / 4.9)
 def night():
-    """The terrace of picture 1 in the dark, lights in the town, and something round that flies much too fast."""
+    """The terrace of picture 1 in the dark, lights in the town. The saucer comes as a picture of its own (saucer.png)."""
+    o = [np.zeros((b.H, b.W, 3)), np.ones((b.H, b.W, 3))]; [b.saucer(q, 800, 450, 330, .0001) for q in o]; a = np.clip(1 - (o[1] - o[0]).mean(-1), 0, 1); Image.fromarray((np.clip(np.dstack([o[0] / np.maximum(a, .02)[..., None], a]), 0, 1) * 255).astype('u1')).crop((420, 300, 1180, 560)).save(OUT + '/saucer.png')
     z = np.load(OUT + '/s1.npz'); B, F, A = (z[i].astype('f4') for i in 'BFA'); C = b.C; yy, xx = np.mgrid[0:b.H, 0:b.W]; rg = np.random.default_rng(9)
     def dark(c, k): g = c.mean(-1, keepdims=True); return (g + (c - g) * .45) ** 1.35 * C(66, 92, 150) * k
     up = b.ss(430, 120, yy)[..., None]; B = dark(B, .95) * (1 - .45 * up)
     for _ in range(420): x, y = rg.integers(2, b.W - 3), int(rg.random() ** 1.3 * 300); B[y:y + 2, x:x + 2] += rg.random() ** 3 * .9 * (1 - min(1, B[y, x].mean() * 3))
     for _ in range(70): x, y, s = rg.uniform(190, 740), rg.uniform(395, 480), rg.uniform(1.6, 3); B += C(255, 170, 70) * (np.exp(-((xx - x) ** 2 + (yy - y) ** 2) / s ** 2) * .9 + np.exp(-((xx - x) ** 2 + (yy - y) ** 2) / (s * 5) ** 2) * .16)[..., None]
-    X, Y, S = 455, 165, 215; d = (xx - X) * .94 - (yy - Y) * -.34; e = (xx - X) * -.34 * -1 * -1 + (yy - Y) * .94                          # the trail behind it
-    t = b.ss(0, 60, -d) * b.ss(620, 60, -d); 
-    for o, w, a in ((0, 30, .34), (-26, 5, .5), (22, 4, .5), (4, 3, .7)): B += (C(120, 255, 205) * a * (t * np.exp(-((e - o) / w) ** 2))[..., None])
-    b.saucer(B, X, Y, S, 1.9); F = dark(F, 1.5) * (1 + .5 * np.exp(-((xx - 600) / 420) ** 2))[..., None] + F * C(60, 255, 180) * (.16 * np.exp(-((xx - 560) ** 2 + (yy - 420) ** 2) / 420 ** 2))[..., None]; return np.clip(B, 0, 1), np.clip(F, 0, 1), A
+    F = dark(F, 1.5) * (1 + .5 * np.exp(-((xx - 600) / 420) ** 2))[..., None] + F * C(60, 255, 180) * (.16 * np.exp(-((xx - 560) ** 2 + (yy - 420) ** 2) / 420 ** 2))[..., None]; return np.clip(B, 0, 1), np.clip(F, 0, 1), A
 
 
 def fallen():

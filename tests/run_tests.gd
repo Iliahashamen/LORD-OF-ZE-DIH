@@ -332,6 +332,14 @@ func test_population() -> void:
 	s.step()
 	eq(b.queue.size(), 2, "40 places hold three squads of twelve")
 	eq(s.train_block(b.id, "footmen"), "err_pop", "full")
+	var beds: Variant = s._fx.pop
+	s._fx.pop = 900
+	s._recount()
+	eq(s.pop_cap, 350, "350 men at most")
+	s.pop = 345
+	eq(s.train_block(b.id, "footmen"), "err_most", "the most there can be")
+	s._fx.pop = beds
+	s._recount()
 	run(s, 42.0)
 	var at: Array = s.squads.values().filter(func(q: Object) -> bool: return q.kind == "footmen").map(func(q: Object) -> Vector2: return q.goal)
 	eq(at.size(), 3, "three squads")

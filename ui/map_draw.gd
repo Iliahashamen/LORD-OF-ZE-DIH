@@ -7,6 +7,8 @@ const FOE := Color(1.0, 0.36, 0.26)
 static var _dark: ImageTexture
 static var _dark_tick := -99
 static var _dark_sim: Object
+static var _around: Texture2D
+static var _around_of := ""
 
 
 ## The dark as a small picture, made anew twice a second at most.
@@ -49,6 +51,10 @@ static func draw(c: CanvasItem, r: Rect2, big: bool, t: float, target := Vector2
 	var xf := lay(r)
 	var sc := xf.get_scale()
 	c.draw_rect(r, Rim.tint())                                 # what holds the land
+	if _around == null or _around_of != Defs.TOWN:             # kept: a drawn picture must live on
+		_around_of = Defs.TOWN
+		_around = load("res://assets/ui/corners_%s.webp" % Defs.TOWN)
+	c.draw_texture_rect(_around, r, false)
 	c.draw_set_transform_matrix(xf)
 	c.draw_rect(Rect2(Vector2.ZERO, Defs.MAP).grow(3.0 / sc.x), Color(0.10, 0.09, 0.08))
 	if b.minimap_tex != null:
@@ -58,6 +64,7 @@ static func draw(c: CanvasItem, r: Rect2, big: bool, t: float, target := Vector2
 	for i in range(1, 8):                                      # squares of an old map
 		c.draw_line(Vector2(Defs.MAP.x * i / 8.0, 0), Vector2(Defs.MAP.x * i / 8.0, Defs.MAP.y), ink, 1.0 / sc.x)
 		c.draw_line(Vector2(0, Defs.MAP.y * i / 8.0), Vector2(Defs.MAP.x, Defs.MAP.y * i / 8.0), ink, 1.0 / sc.x)
+	c.draw_rect(Rect2(Vector2.ZERO, Defs.MAP), Color(0.80, 0.64, 0.36, 0.9), false, (2.5 if big else 1.5) / sc.x)
 	c.draw_set_transform_matrix(Transform2D.IDENTITY)
 	if big:
 		_rose(c, r.position + Vector2(66, 66), 38.0)

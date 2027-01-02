@@ -29,7 +29,7 @@ func ring(p: Vector2, r: float, c: Color, fat := false) -> void:
 func _draw() -> void:
 	var sim: Sim = battle.sim
 	for u in sim.units:
-		if not battle.sees(u.pos) or battle.unseen(u):
+		if not battle.shown(u):
 			continue
 		var p := u.prev.lerp(u.pos, battle.alpha)
 		if u.team == 0 and battle.sel.has(u.sq.id):

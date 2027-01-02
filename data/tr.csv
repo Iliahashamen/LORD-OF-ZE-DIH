@@ -103,8 +103,10 @@ st_rizhon_5,"""Wow, what a pidar.""","«Ого, вот пидар»."
 st_rizhon_6,DYSON knew the place: NEW AMSTERDAM. Goblins had attacked from there before.,DYSON знал это место: NEW AMSTERDAM. Гоблины уже нападали оттуда.
 st_road_1,On the way he found a dead knight beside a catapult.,По дороге он нашёл мёртвого рыцаря рядом с катапультой.
 st_road_2,The knight had old blueprints. Now DYSON can have knights and catapults too!,У рыцаря были старые чертежи. Теперь у DYSON'а тоже будут рыцари и катапульты!
+st_road_3,"Next stop: NEW AMSTERDAM, the city of the goblins.","Следующая остановка: NEW AMSTERDAM, город гоблинов."
 st_amsterdam_1,YEEV REYS was beaten too. Something was glowing in his pocket.,YEEV REYS тоже разбит. В его кармане что-то светилось.
-st_amsterdam_2,"A magic wand! It said: ""This does not belong to the elves.""",Волшебная палочка! На ней написано: «Это не принадлежит эльфам».
+st_amsterdam_2,A magic wand! Somebody had burned words into it with a laser.,Волшебная палочка! Кто-то выжег на ней слова лазером.
+st_amsterdam_2b,"""This does not belong to the elves.""",«Это не принадлежит эльфам».
 st_amsterdam_3,So the elves had betrayed him too!,"Значит, эльфы его тоже предали!"
 st_amsterdam_4,DYSON knew where they live: in the woods of BOMBOKLAT.,"DYSON знал, где они живут: в лесах BOMBOKLAT."
 st_horse_1,"In the woods DYSON met a dirty magical pink horse.","В лесу DYSON встретил грязного волшебного розового коня."
@@ -321,6 +323,7 @@ err_locked_market,Capture the Market first,Сначала захвати Рын�
 err_locked_townhall,Capture the Town Hall first,Сначала захвати Ратушу
 err_place,Something is in the way,Тут что-то мешает
 err_max,Already at the top tier,Уже высший уровень
+err_most,350 soldiers is the most you can have,"350 солдат, больше нельзя"
 err_queue,The queue is full,Очередь заполнена
 err_points,No free points,Нет свободных очков
 err_tier,Learn the previous one first,Сначала изучи предыдущее
@@ -614,6 +617,7 @@ cmd_move_d,Free. It sinks into the ground and rises somewhere else.,Беспла
 why_locked,Later,Позже
 why_max,Maximum,Максимум
 why_pop,No beds,Нет мест
+why_most,350 is the most,Максимум 350
 why_queue,Queue full,Полно
 why_owned,Owned,Есть
 why_smithy,No smithy,Нет кузницы

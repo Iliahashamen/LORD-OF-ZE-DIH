@@ -121,3 +121,8 @@ Four story parts in `intro/intro.gd` (`TALES`): before RIZHON, after MONACH, on 
 ## Faces, added lore and sharper buttons, 1 January 2027, night
 All faces and poses painted again with FLUX.2 klein (`intro/dev/paint_flux.py`), 41 pictures in 6 parts; `horse` and `lapa` are only in the menu of ilia's own build. `tests/lore_flow.mjs`: passed. Yellow is brighter (`UiTheme.GOLD`), the outline is solid, pictures on side buttons keep 15 units from the edge (`FitButton.EDGE`).
 One style, same night: every face in the look of the old portraits (no photo look), DYSON with fair skin and blue eyes in all pictures and in his portrait (`plain()` and `skin()` in `intro/dev/cast.py` keep him light in every light), dwarfs and horses without copies, LAPA UCHI burned outside before the human hall, "Oh my goodiness!" at the saucer.
+
+## 2 January 2027, 13:50
+- Story up to YEEV REYS painted again in oil, 31 pictures, two of them new (`road_3`, `amsterdam_2b`). `lore_flow.mjs` 28 ok, `campaign_flow.mjs` 25 ok, unit tests 3309 checks, 0 failed.
+- Player limit `Defs.MOST` = 350, enemies have none. ilia's PC lagged at about 572 men. `tests/crowd.gd`: 576 men 4.3 to 2.8 ms per tick, 1042 men 16.0 to 6.6 ms. Not measured on a real graphics card.
+- Minimap corners are filled (`tools/map_corners.py`), frames match the land (`tools/map_frames.py`).

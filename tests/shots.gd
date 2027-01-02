@@ -15,6 +15,39 @@ func _ready() -> void:
 	await _wait(0.6)
 	b.hud._tut.visible = false
 	match a[1]:
+		"crowd":                               # 350 against 350: what the drawing side costs
+			for i in 32:
+				var q: Variant = b.sim._spawn_squad("footmen", 0, Defs.CAMP_POS + Vector2(250 + i % 8 * 70, -200 + i / 8 * 70))
+				q.order = "attack_move"
+				q.goal = Defs.CAMP_POS + Vector2(800, 0)
+				q = b.sim._spawn_squad("grunts", 1, Defs.CAMP_POS + Vector2(850 + i % 8 * 70, -200 + i / 8 * 70))
+				q.raid = true
+				q.order = "attack_move"
+				q.goal = Defs.CAMP_POS
+			for u: Variant in b.sim.units:
+				u.max_hp = 9000.0
+				u.hp = 9000.0
+			b.focus(Defs.CAMP_POS + Vector2(550, 0))
+			await _wait(4.0)
+			var cost := {}
+			for i in 30:
+				for f: String in ["_sync_units", "_sync_flat", "_sync_buildings", "_hover"]:
+					var t0 := Time.get_ticks_usec()
+					b.call(f)
+					cost[f] = cost.get(f, 0) + Time.get_ticks_usec() - t0
+				var t1 := Time.get_ticks_usec()
+				b.sim.step()
+				cost.step = cost.get("step", 0) + Time.get_ticks_usec() - t1
+				await get_tree().process_frame
+			for f: String in cost:
+				print(f, " ", cost[f] / 30000.0, " ms")
+			print("nodes ", Performance.get_monitor(Performance.OBJECT_NODE_COUNT), " draws ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " process ", Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, " men ", b.sim.units.size())
+			await shot("crowd")
+		"maps":                                # only the framed map and the big one
+			await shot("small")
+			b.hud.open_city()
+			await _wait(0.5)
+			await shot("big")
 		"new":                                 # the dark map, the works, the framed map and the big one
 			await shot("start")
 			b.sim.res.gold = 5000; b.sim.res.food = 3000; b.sim.res.wood = 3000; b.sim.res.stone = 3000

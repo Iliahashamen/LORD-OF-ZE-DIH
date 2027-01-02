@@ -43,10 +43,12 @@ const TALES := {
 	"road": [
 		{"art": "road_1", "text": "st_road_1", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["snow", 120]},
 		{"art": "road_2", "text": "st_road_2", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["snow", 50]},
+		{"art": "road_3", "text": "st_road_3", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["dust", 25]},
 	],
 	"amsterdam": [
 		{"art": "amsterdam_1", "text": "st_amsterdam_1", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["dust", 20]},
 		{"art": "amsterdam_2", "text": "st_amsterdam_2", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["dust", 30]},
+		{"art": "amsterdam_2b", "text": "st_amsterdam_2b", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["spark", 30]},
 		{"art": "amsterdam_3", "text": "st_amsterdam_3", "focus": Vector2(800, 420), "pan": Vector2(1, 0), "zoom": [1.0, 1.05], "weather": ["ember", 30]},
 		{"art": "amsterdam_4", "text": "st_amsterdam_4", "focus": Vector2(800, 420), "pan": Vector2(-1, 0), "zoom": [1.05, 1.0], "weather": ["dust", 30]},
 	],

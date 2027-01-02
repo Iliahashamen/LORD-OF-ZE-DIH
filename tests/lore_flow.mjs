@@ -5,7 +5,7 @@ export default async (t) => {
   await btn('menu_lore', 'root');
   for (let i = 0; i < 60 && !await t.qa('return Game.pack_ready()'); i++) await t.wait(500);
   for (let i = 0; i < 120 && !await t.qa('return Game.tale_ready("lapa")'); i++) await t.wait(500);
-  for (const [k, n] of [['intro', 15], ['rizhon', 6], ['road', 2], ['amsterdam', 4], ['horse', 4], ['lapa', 10]]) {
+  for (const [k, n] of [['intro', 15], ['rizhon', 6], ['road', 3], ['amsterdam', 5], ['horse', 4], ['lapa', 10]]) {
     await btn('lore_' + k, k === 'intro' ? 'lore' : ''); t.ok(await t.qa('return ' + open), 'plays ' + k); await t.wait(1500); await t.shot('p_' + k);
     const s = `var s = ${M}.get_child(-1)\n`; t.ok(await t.qa(s + 'return s.shots.size()') === n, n + ' pictures');
     if (k === 'intro') { await t.key('ArrowRight'); await t.wait(500); await t.key('ArrowRight'); await t.wait(600); t.ok(await t.qa(s + 'return s.index') === 1, 'next'); await t.key('ArrowLeft'); await t.wait(500); t.ok(await t.qa(s + 'return s.index') === 0, 'back'); await t.key('Escape'); }

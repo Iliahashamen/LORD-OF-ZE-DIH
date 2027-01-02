@@ -142,7 +142,7 @@ var decor: Array = []
 var flat: Array = []             # places the player has made flat, in order
 var _next := 1
 var _cmds: Array = []
-var _hash := {}
+const NEAR := 40.0               # side of a square in which men look for neighbours
 var _paths := 0
 var _shared := {}               # path searches of this tick
 var _fx := {"aura": 0.05, "pop": 0.0, "roar_cd": 0.0, "army_hp": 0.0, "army_atk": 0.0, "army_armor": 0.0, "hero": 0.0, "income": 0.0, "train_cost": 0.0, "train_time": 0.0, "speed": 0.0, "build": 0.0, "blast": 0.0}
@@ -272,7 +272,7 @@ func train_block(bid: int, kind: String) -> String:
 	if b.queue.size() >= 5:
 		return "err_queue"
 	if pop + int(Defs.UNITS[kind].pop) > pop_cap:
-		return "err_pop"
+		return "err_most" if pop_cap >= Defs.MOST else "err_pop"
 	return _missing(unit_cost(kind))
 
 
@@ -1271,7 +1271,7 @@ func _recount() -> void:
 	for n: String in boosts:
 		income.gold = int(income.gold * float(Defs.BOOSTS[n].get("gold", 1.0)))
 	pop = int(ceil(p))
-	pop_cap = int(cap)
+	pop_cap = mini(int(cap), Defs.MOST)
 
 
 # ---------------------------------------------------------------- tick
@@ -1291,14 +1291,8 @@ func step() -> void:
 		return
 	_paths = 0
 	_shared.clear()
-	_hash.clear()
 	for u in units:
 		u.prev = u.pos
-		var h := Vector2i(u.pos / 48.0)
-		if _hash.has(h):
-			_hash[h].append(u)
-		else:
-			_hash[h] = [u]
 	grace = maxf(0.0, grace - DT)
 	roar_cd = maxf(0.0, roar_cd - DT)
 	roar_t = maxf(0.0, roar_t - DT)
@@ -1639,6 +1633,9 @@ func _pick(u: Unit, s: Squad, aggro: float) -> Unit:
 	if u.tgt != null and u.tgt.alive:
 		var q := u.tgt.pos.distance_squared_to(u.pos)
 		if q < bd:
+			var hand := (u.reach if u.reach > 0.0 else 9.0) + u.r + u.tgt.r
+			if q <= hand * hand and q >= least * least:      # he can already hit this one: no need to look at everybody
+				return u.tgt
 			best = u.tgt
 			bd = q * 0.6
 	var ox: float = u.slot.x
@@ -2068,7 +2065,7 @@ func _find_path(from: Vector2, to: Vector2) -> PackedVector2Array:
 func _go(u: Unit, to: Vector2, stop: float) -> void:
 	u.repath -= DT
 	if u.goal == Vector2.INF or u.goal.distance_squared_to(to) > 1600.0 or u.repath <= 0.0:
-		if _paths < 8 or u.goal == Vector2.INF and _paths < 16:
+		if _paths < 5 or u.goal == Vector2.INF and _paths < 12:
 			u.goal = to
 			u.repath = 1.1 + 0.05 * (u.id % 10)
 			u.los = u.pos.distance_to(to) < 500.0 and _walkable(u.pos, to)
@@ -2116,30 +2113,66 @@ func _go(u: Unit, to: Vector2, stop: float) -> void:
 	_anim(u, "walk")
 
 
+## Men push each other apart. Plain numbers in flat lists: with a thousand men this was the most expensive part of a tick.
 func _separate() -> void:
-	for u in units:
-		if (tick + u.id) % 2 or not u.alive or u.sq.asleep:
+	var n := units.size()
+	var px := PackedFloat32Array()
+	var py := PackedFloat32Array()
+	var pr := PackedFloat32Array()
+	var at := PackedInt32Array()
+	var next := PackedInt32Array()
+	for a: Variant in [px, py, pr, at, next]:
+		a.resize(n)
+	var wide := int(Defs.MAP.x / NEAR) + 3
+	var head := PackedInt32Array()
+	head.resize(wide * (int(Defs.MAP.y / NEAR) + 3))
+	head.fill(-1)
+	var top := head.size() - wide - 2
+	var turn := PackedInt32Array()                             # whose turn it is: every second man
+	for i in n:
+		var u: Unit = units[i]
+		if not u.alive:
 			continue
-		var h := Vector2i(u.pos / 48.0)
-		var push := Vector2.ZERO
-		for y in range(h.y - 1, h.y + 2):
-			for x in range(h.x - 1, h.x + 2):
-				for o: Unit in _hash.get(Vector2i(x, y), []):
-					if o == u:
-						continue
-					var v := u.pos - o.pos
-					var need := (u.r + o.r) * 0.92
-					var q := v.length_squared()
-					if q < need * need:
+		var p := u.pos
+		px[i] = p.x
+		py[i] = p.y
+		pr[i] = u.r
+		var h := clampi((int(p.y / NEAR) + 1) * wide + int(p.x / NEAR) + 1, wide + 1, top)
+		at[i] = h
+		next[i] = head[h]
+		head[h] = i
+		if (tick + u.id) % 2 == 0 and not u.sq.asleep:
+			turn.append(i)
+	for i in turn:
+		var x := px[i]
+		var y := py[i]
+		var r := pr[i]
+		var sx := 0.0
+		var sy := 0.0
+		var h := at[i]
+		for row: int in [h - wide, h, h + wide]:
+			for c in range(row - 1, row + 2):
+				var j := head[c]
+				while j >= 0:
+					var dx := x - px[j]
+					var dy := y - py[j]
+					var need := (r + pr[j]) * 0.92
+					var q := dx * dx + dy * dy
+					if q < need * need and j != i:
 						if q < 0.01:
-							v = Vector2.from_angle(u.id * 2.4)
+							var v := Vector2.from_angle(units[i].id * 2.4)
+							dx = v.x
+							dy = v.y
 							q = 1.0
 						var l := sqrt(q)
-						push += v / l * (need - l) * (o.r / (u.r + o.r))
-		if push != Vector2.ZERO:
-			var p := u.pos + push.limit_length(7.0)
+						var k := (need - l) / l * pr[j] / (r + pr[j])
+						sx += dx * k
+						sy += dy * k
+					j = next[j]
+		if sx != 0.0 or sy != 0.0:
+			var p := Vector2(x, y) + Vector2(sx, sy).limit_length(7.0)
 			if not solid(cell(p)):
-				u.pos = p
+				units[i].pos = p
 
 
 func _step_shots() -> void:

@@ -317,6 +317,12 @@ func _ground_node() -> Node2D:
 
 
 ## Is this point of the map on the screen?
+## Is this man drawn at the moment?
+func shown(u: Sim.Unit) -> bool:
+	var v: UnitView = _views.get(u.id)
+	return v != null and v.visible
+
+
 func sees(p: Vector2, more := 80.0) -> bool:
 	return _seen_rect.grow(more).has_point(Iso.to(p))
 
@@ -387,9 +393,12 @@ func _process(dt: float) -> void:
 		_web_input(int(q[0]), float(q[1]), float(q[2]))
 	if not paused and sim.state != "lost" and not _upright():
 		_acc = minf(_acc + dt * speed, 0.25)
+		var t0 := Time.get_ticks_usec()
 		while _acc >= Defs.TICK:
 			_acc -= Defs.TICK
 			sim.step()
+			if Time.get_ticks_usec() - t0 > 22000:             # a huge battle on a slow computer: time goes slower instead of the picture standing still
+				_acc = minf(_acc, Defs.TICK * 0.99)
 	elif sim.state != "lost":
 		sim.flush()         # orders given while paused show at once
 	alpha = clampf(_acc / Defs.TICK, 0.0, 1.0)
@@ -448,6 +457,8 @@ func _sync_units() -> void:
 				v = _pool.pop_back()
 			v.setup(u)
 			_views[u.id] = v
+	var around := _seen_rect.grow(120.0)
+	var all: bool = sim.state == "finale"
 	for id: int in _views.keys():
 		var v: UnitView = _views[id]
 		if not v.u.alive and v.u.anim_t >= 12.0 or v.u.alive and not sim.squads.has(v.u.sq.id):
@@ -455,8 +466,11 @@ func _sync_units() -> void:
 			_pool.append(v)
 			_views.erase(id)
 			continue
-		v.visible = sees(v.u.pos, 120.0) and not unseen(v.u)
-		if v.visible:
+		var p := v.u.pos
+		var on := around.has_point(Vector2((p.x - p.y) * Iso.X, (p.x + p.y) * Iso.Y)) and (v.u.team == 0 or all or sim.is_visible(p))
+		if on != v.visible:
+			v.visible = on
+		if on:
 			v.sync(alpha, extra)
 
 
@@ -809,6 +823,8 @@ func _hover() -> void:
 	var s := get_viewport().get_mouse_position()
 	var over := _over_ui(s)
 	WebBridge.set_field(not over and not input_blocked() and sim.state != "finale")
+	if mode != "place" and sim.units.size() > 300 and Engine.get_process_frames() % 4 != 0:       # in a crowd every fourth picture is enough
+		return
 	hover_sq = -1
 	hover_b = -1
 	var shape := Input.CURSOR_ARROW

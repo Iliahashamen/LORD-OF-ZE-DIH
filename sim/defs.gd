@@ -325,6 +325,7 @@ static var RAID_FROM := {}
 static var RIVERS: Array = []
 static var PLACES := {}
 static var BOSS := "zazi"
+const MOST := 350                # so many men the player can have in the story, however many houses stand
 static var MAP := Vector2(3200, 4600)
 static var CAMP_POS := Vector2(1600, 4060)
 static var GATE_POS := Vector2(1600, 1240)

@@ -43,7 +43,10 @@ void fragment() {
 	c = mix(c, ro.rgb * mix(vec3(1.0), vec3(0.62, 0.55, 0.52), ash) * mix(0.86, 1.08, smoothstep(0.45, 0.7, slow)), a);
 	// roads and yards
 	float edge = m.r * (1.0 - m.r) * 4.0;
-	float r = smoothstep(0.42, 0.56, m.r + (di.a - h) * 0.34);
+	float rag = textureLod(dirt, p / 620.0 + 0.7, 3.0).a - 0.60;          // bites and tongues along the edge, so no road looks cut with a knife
+	float way_in = m.r + clamp(rag * 5.0, -0.34, 0.34) * edge;
+	float r = smoothstep(0.41, 0.57, way_in + (di.a - h) * 0.42);
+	c *= mix(vec3(1.0), mix(vec3(0.76, 0.73, 0.71), vec3(0.84, 0.80, 0.72), thaw), smoothstep(0.10, 0.44, way_in + (0.6 - h) * 0.3) * 0.75);      // trodden snow or grass beside it
 	vec3 way = di.rgb * mix(vec3(0.98, 1.0, 1.06), vec3(0.96, 0.95, 0.90), thaw) * mix(vec3(1.0), vec3(0.66, 0.60, 0.58), ash);
 	way *= mix(1.06, 0.88, smoothstep(0.9, 0.5, m.r));
 	c = mix(c, way, r * 0.95);

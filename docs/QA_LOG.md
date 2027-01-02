@@ -126,3 +126,9 @@ One style, same night: every face in the look of the old portraits (no photo loo
 - Story up to YEEV REYS painted again in oil, 31 pictures, two of them new (`road_3`, `amsterdam_2b`). `lore_flow.mjs` 28 ok, `campaign_flow.mjs` 25 ok, unit tests 3309 checks, 0 failed.
 - Player limit `Defs.MOST` = 350, enemies have none. ilia's PC lagged at about 572 men. `tests/crowd.gd`: 576 men 4.3 to 2.8 ms per tick, 1042 men 16.0 to 6.6 ms. Not measured on a real graphics card.
 - Minimap corners are filled (`tools/map_corners.py`), frames match the land (`tools/map_frames.py`).
+
+## 2 January 2027, 15:00
+- All 43 story pictures in oil. Old cut-and-paste picture scripts removed (they are in the history).
+- New checks: `shots.gd` sets `words` (found Save and Load windows without a title, one toast at 10 px) and `siege`; `tests/gate.gd`: 72 men at a closed gate stood 0.38 deep in each other, now 0.20, the gate falls as fast as before.
+- Road edges in `view/ground.gdshader` are ragged, with trodden snow beside them.
+- Unit tests 3313 checks, 0 failed. `lore_flow.mjs` 28 ok, `campaign_flow.mjs` 25 ok.

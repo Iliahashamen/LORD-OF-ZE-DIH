@@ -577,7 +577,7 @@ hud_enemy_amsterdam,Goblin-held,У гоблинов
 hud_grace_amsterdam,The goblins are still asleep: %s,Гоблины пока спят: %s
 toast_raid_amsterdam,Goblin raid on your camp!,Гоблины идут на твой лагерь!
 isl_goblins,goblins,гоблины
-toast_war_yard,The knight's blueprints work! New building: War Yard. It trains knights and catapults.,Чертежи рыцаря пригодились! Новое здание: военный двор. Там рыцари и катапульты.
+toast_war_yard,"New building: War Yard, for knights and catapults","Новое здание: военный двор, рыцари и катапульты"
 tag_new,NEW,НОВОЕ
 toast_tech_stew,The goblins invented mushroom stew. They run faster.,Гоблины сварили грибную похлёбку. Теперь бегают быстрее.
 toast_tech_powder,The goblins invented better powder. Bombs hit wider.,Гоблины улучшили порох. Бомбы бьют шире.
@@ -662,3 +662,5 @@ err_rough,Trees or rocks in the way. Flatten the land first,Мешают дер�
 err_flat,"Nothing to clear here, the land is flat","Здесь уже ровно, убирать нечего"
 hud_flat_hint,Click rough ground to flatten it. Right click or Esc cancels.,Кликни по неровной земле. Правый клик или Esc: отмена.
 hud_flat_hint_t,"Tap rough ground, then press the tick","Коснись неровной земли, потом жми галочку"
+save_title,Save game,Сохранить игру
+load_title,Load game,Загрузить игру

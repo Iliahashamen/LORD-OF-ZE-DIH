@@ -1711,13 +1711,28 @@ func _step_unit(u: Unit) -> void:
 				return
 	if u.tgt_b != null and s.order != "hold":
 		var p := u.tgt_b.near_point(u.pos)
-		if u.pos.distance_to(p) - u.r <= maxf(18.0, u.reach):
+		if u.pos.distance_to(p) - u.r <= maxf(28.0, u.reach):
 			_face(u, p)
 			if u.cd <= 0.0:
 				_begin_attack(u, d)
 			else:
 				_anim(u, "idle")
 			return
+		# No room at the wall: wait behind the others instead of pushing into them, and look again now and then.
+		var far := u.pos.distance_to(p)
+		if u.reach <= 0.0 and far < 130.0:
+			if far < u.near_d - 3.0:
+				u.near_d = far
+				u.stuck = 0.0
+			else:
+				u.stuck += DT
+				if u.stuck > 3.0:
+					u.near_d = 1e9
+					u.stuck = 0.0
+				elif u.stuck > 0.25:
+					_face(u, p)
+					_anim(u, "idle")
+					return
 		_go(u, p, 6.0)
 		return
 	if s.order in ["hold", "attack"]:

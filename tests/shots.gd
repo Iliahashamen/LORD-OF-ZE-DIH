@@ -43,6 +43,58 @@ func _ready() -> void:
 				print(f, " ", cost[f] / 30000.0, " ms")
 			print("nodes ", Performance.get_monitor(Performance.OBJECT_NODE_COUNT), " draws ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " process ", Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, " men ", b.sim.units.size())
 			await shot("crowd")
+		"siege":                               # ten squads at the closed gate, then through it
+			b.sim.seen.fill(255)
+			for i in 10:
+				var q: Variant = b.sim._spawn_squad("archers" if i > 6 else "footmen", 0, Defs.GATE_POS + Vector2(-300 + 150 * (i % 5), 420 + 120 * (i / 5)))
+				b.sim.cmd({"t": "attack_move", "ids": [q.id], "pos": Defs.GATE_POS + Vector2(0, -500)})
+			b.cam.zoom_goal = 0.9
+			b.focus(Defs.GATE_POS + Vector2(0, 60))
+			for i in 6:
+				run(4.0)
+				await _wait(0.8)
+				await shot("siege%d" % i)
+		"words":                               # every caption in both languages: shrunk a lot, cut off or outside the screen
+			b.sim.res.gold = 50000; b.sim.res.food = 30000; b.sim.res.wood = 30000; b.sim.res.stone = 30000
+			for q: Array in [["goldmine", -330, -60], ["barracks", 300, -40], ["farm", -400, 120], ["quarry", 330, 160], ["lumberyard", -230, -220], ["archery", 480, 60], ["smithy", 60, 330]]:
+				b.sim.cmd({"t": "place", "kind": q[0], "pos": Defs.CAMP_POS + Vector2(q[1], q[2])})
+			run(1.0)
+			for x: Object in b.sim.buildings.values():
+				x.progress = 1.0
+			b.sim._recount()
+			run(3.0)
+			for l: String in ["en", "ru"]:
+				Game.set_setting("locale", l)
+				await _wait(0.4)
+				words(l + " play")
+				b.toggle_build()
+				await _wait(0.5)
+				words(l + " build")
+				b.toggle_build()
+				for x: Object in b.sim.buildings.values():
+					if x.team == 0:
+						b.select_building(x.id)
+						await _wait(0.4)
+						words(l + " " + x.kind)
+				b.select_army()
+				await _wait(0.4)
+				words(l + " army")
+				b.select_squads([])
+				for f: String in ["open_menu", "open_save", "open_load", "open_settings", "open_tree", "open_city", "open_map"]:
+					b.hud.call(f)
+					await _wait(0.7)
+					words(l + " " + f)
+					await shot(l + "_" + f)
+					for m: Variant in [b.hud._city, b.hud._map]:
+						if m != null:
+							words(l + " " + f, m)
+							m.closed.emit()
+							await _wait(0.3)
+					for i in 3:
+						if b.hud.has_dialog():
+							b.hud.handle_escape()
+							await _wait(0.3)
+			Game.set_setting("locale", "en")
 		"maps":                                # only the framed map and the big one
 			await shot("small")
 			b.hud.open_city()
@@ -335,6 +387,24 @@ func _ready() -> void:
 			await _wait(4.5)
 			await shot("won")
 	get_tree().quit()
+
+func words(place: String, n: Node = null) -> void:
+	n = b.hud if n == null else n
+	if n is CanvasItem and not n.visible:
+		return
+	if (n is Label or n is Button) and n.text != "" and n.is_visible_in_tree():
+		var fs: int = n.get_theme_font_size("font_size")
+		var need: float = n.get_theme_font("font").get_string_size(n.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var room: float = n.text_width() if n is FitButton else n.size.x
+		var r: Rect2 = n.get_global_rect()
+		var why := ""
+		if "max_font" in n and fs < n.max_font * 0.72: why += " small %d of %d" % [fs, n.max_font]
+		if need > room + 2.0 and not (n is Label and n.autowrap_mode != 0) and n.clip_text: why += " cut %d > %d" % [need, room]
+		if not get_viewport().get_visible_rect().grow(1).encloses(r) and n.modulate.a > 0.1: why += " outside %s" % r
+		if "_" in n.text: why += " no words for this key"
+		if why != "": print("WORD ", place, " | ", n.text.left(60), " |", why)
+	for c in n.get_children():
+		words(place, c)
 
 func run(t: float) -> void:
 	for i in int(t / Defs.TICK):
